@@ -1,78 +1,206 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import * as P from "../../supabase/functions/find-garments/pieces.ts";
-import { handle, type Deps } from "../../supabase/functions/find-garments/handler.ts";
-import { cropRect, looksAlike, runLimited } from "../../src/lib/garment-pieces.ts";
-import * as W from "../../src/lib/wardrobe.ts";
+import {
+  findPieces,
+  nameColor,
+  toLab,
+  type Mark,
+  type Scene,
+} from "../../src/lib/garment-vision.ts";
+import { looksAlike, visibleRect } from "../../src/lib/garment-pieces.ts";
+import { CATEGORIES, COLORS } from "../../src/lib/wardrobe.ts";
 
-const square = [
-  [100, 100],
-  [500, 100],
-  [500, 600],
-  [100, 600],
-];
-const shirt = {
-  name: " Navy  shirt ",
-  category: "Shirts",
-  color: "Navy",
-  pattern: "Solid",
-  partial: false,
-  box_2d: [100, 100, 600, 500],
-  outlines: [square],
-};
-const read = (...pieces: unknown[]) => P.readPieces(JSON.stringify({ pieces }));
+type RGB = [number, number, number];
+const SKIN: RGB = [190, 140, 110];
 
-test("the server's allowed values match the app's", () => {
-  assert.deepEqual(P.CATEGORIES, [...W.CATEGORIES]);
-  assert.deepEqual(P.COLORS, [...W.COLORS]);
-  assert.deepEqual(P.PATTERNS, [...W.PATTERNS]);
-});
+/** A flat drawing of a standing person: 200 by 400, shoulders at 80, hips at 180, ankles at 350. */
+function person(paint: (x: number, y: number) => "skin" | RGB | null): Scene {
+  const width = 200;
+  const height = 400;
+  const n = width * height;
+  const scene = {
+    width,
+    height,
+    crop: { x: 0, y: 0, width, height },
+    rgba: new Uint8ClampedArray(n * 4).fill(255),
+    clothes: new Float32Array(n),
+    skin: new Float32Array(n),
+    other: new Float32Array(n),
+    face: new Float32Array(n),
+  };
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      const what = paint(x, y);
+      if (!what) continue;
+      const i = y * width + x;
+      scene.rgba.set(what === "skin" ? SKIN : what, i * 4);
+      (what === "skin" ? scene.skin : scene.clothes)[i] = 1;
+    }
+  const at = (x: number, y: number): Mark => ({ x, y, seen: 1 });
+  const marks = Array.from({ length: 33 }, () => at(100, 40));
+  Object.assign(marks, {
+    7: at(112, 40),
+    8: at(88, 40),
+    11: at(130, 80),
+    12: at(70, 80),
+    13: at(145, 130),
+    14: at(55, 130),
+    15: at(150, 180),
+    16: at(50, 180),
+    23: at(118, 180),
+    24: at(82, 180),
+    25: at(120, 265),
+    26: at(80, 265),
+    27: at(120, 350),
+    28: at(80, 350),
+    29: at(120, 358),
+    30: at(80, 358),
+    31: at(124, 372),
+    32: at(76, 372),
+  });
+  return { ...scene, marks };
+}
+const torso = (x: number, y: number) => y >= 75 && y < 185 && x > 65 && x < 135;
+const arm = (x: number, y: number) =>
+  y >= 80 && y < 185 && ((x > 40 && x <= 65) || (x >= 135 && x < 160));
+const legs = (x: number, y: number) =>
+  y >= 185 && y < 350 && ((x > 66 && x < 96) || (x > 104 && x < 134));
+const hips = (x: number, y: number) => y >= 185 && y < 215 && x > 66 && x < 134;
+const NAVY: RGB = [30, 40, 80];
+const WHITE: RGB = [240, 240, 240];
+const summary = (scene: Scene) => findPieces(scene).map((p) => p.name);
 
-test("a good piece is kept and cleaned", () => {
-  const [piece] = read(shirt);
-  assert.equal(piece!.name, "Navy shirt");
-  assert.deepEqual(piece!.outlines, [square]);
-});
-
-test("unknown categories and broken boxes are dropped, unknown colours are left blank", () => {
-  assert.equal(read({ ...shirt, category: "Spaceship" }, { ...shirt, box_2d: [1, 2] }).length, 0);
-  assert.equal(read({ ...shirt, color: "Octarine" })[0]!.color, null);
-});
-
-test("an outline outside its own box is dropped, so the piece falls back to a crop", () => {
-  const away = square.map(([x, y]) => [x! + 480, y! + 390]);
-  assert.deepEqual(read({ ...shirt, outlines: [away] })[0]!.outlines, []);
+test("a white T-shirt and blue jeans come out as two pieces, split where the colour changes", () => {
+  const blue: RGB = [60, 90, 150];
+  const pieces = findPieces(
+    person((x, y) =>
+      torso(x, y) ? WHITE : arm(x, y) ? "skin" : legs(x, y) || hips(x, y) ? blue : null,
+    ),
+  );
   assert.deepEqual(
-    read({
-      ...shirt,
-      outlines: [
-        [
-          [100, 100],
-          [101, 101],
-        ],
-      ],
-    })[0]!.outlines,
-    [],
+    pieces.map((p) => [p.name, p.category, p.color, p.pattern]),
+    [
+      ["White T-shirt", "T-Shirts", "White", "Solid"],
+      ["Blue jeans", "Jeans", "Blue", "Solid"],
+    ],
+  );
+  assert.ok(pieces.every((p) => !p.guessed && !p.partial));
+  const [top, bottom] = pieces;
+  for (const [y, expected] of [
+    [182, 0],
+    [188, 1],
+  ] as const) {
+    assert.equal(top!.alpha[y * 200 + 100]! > 127, expected === 0);
+    assert.equal(bottom!.alpha[y * 200 + 100]! > 127, expected === 1);
+  }
+});
+
+test("sleeves beside the hips stay with the shirt", () => {
+  const [shirt, trousers] = findPieces(
+    person((x, y) =>
+      torso(x, y) ||
+      (y < 210 && (arm(x, y) || (y >= 185 && ((x > 40 && x < 62) || (x > 138 && x < 160)))))
+        ? WHITE
+        : legs(x, y) || hips(x, y)
+          ? [20, 20, 20]
+          : null,
+    ),
+  );
+  assert.equal(shirt!.category, "Shirts");
+  assert.equal(trousers!.name, "Black trousers");
+});
+
+test("bare legs below short cloth make shorts", () => {
+  assert.deepEqual(
+    summary(
+      person((x, y) =>
+        torso(x, y)
+          ? NAVY
+          : arm(x, y)
+            ? "skin"
+            : (legs(x, y) && y < 245) || hips(x, y)
+              ? [200, 180, 140]
+              : legs(x, y)
+                ? "skin"
+                : null,
+      ),
+    ),
+    ["Navy T-shirt", "Beige shorts"],
   );
 });
 
-test("cut-off answers fail with a readable message", () => {
-  assert.throws(() => P.readPieces('{"pieces":[{'), /cut short/);
+test("one cloth from shoulder to knee is a dress, one cloth with two legs is split and marked as a guess", () => {
+  const red: RGB = [190, 30, 40];
+  assert.deepEqual(
+    summary(
+      person((x, y) =>
+        torso(x, y) || (y >= 185 && y < 270 && x > 60 && x < 140)
+          ? red
+          : arm(x, y) || legs(x, y)
+            ? "skin"
+            : null,
+      ),
+    ),
+    ["Red dress"],
+  );
+  const suit = findPieces(
+    person((x, y) => (torso(x, y) || hips(x, y) || legs(x, y) || arm(x, y) ? NAVY : null)),
+  );
+  assert.deepEqual(
+    suit.map((p) => p.guessed),
+    [true, true],
+  );
 });
 
-test("crops follow the outline and stay inside the photo", () => {
-  assert.deepEqual(cropRect({ box: [0, 0, 1000, 1000], outlines: [] }, 300, 200), {
-    x: 0,
-    y: 0,
-    width: 300,
-    height: 200,
-  });
-  assert.deepEqual(cropRect(read(shirt)[0]!, 1000, 1000), {
-    x: 100,
-    y: 100,
-    width: 400,
-    height: 500,
-  });
+test("someone else's clothes at the edge are left out, and no clothes means no pieces", () => {
+  const pieces = findPieces(
+    person((x, y) => (torso(x, y) || arm(x, y) ? NAVY : x < 12 ? WHITE : null)),
+  );
+  assert.ok(pieces.every((p) => !p.alpha[200 * 200 + 5]));
+  assert.deepEqual(summary(person(() => null)), []);
+});
+
+test("everything suggested exists in the app's own lists", () => {
+  for (let r = 0; r < 256; r += 15)
+    for (let g = 0; g < 256; g += 15)
+      for (let b = 0; b < 256; b += 15)
+        assert.ok((COLORS as readonly string[]).includes(nameColor(...toLab(r, g, b))));
+  assert.ok(
+    [
+      "T-Shirts",
+      "Shirts",
+      "Coats",
+      "Dresses",
+      "Skirts",
+      "Shorts",
+      "Jeans",
+      "Trousers",
+      "Shoes",
+      "Caps",
+      "Bags",
+    ].every((c) => (CATEGORIES as readonly string[]).includes(c)),
+  );
+});
+
+test("everyday cloth colours get the everyday name", () => {
+  const cases: [string, RGB][] = [
+    ["Black", [22, 22, 24]],
+    ["White", [242, 242, 240]],
+    ["Grey", [128, 128, 130]],
+    ["Navy", [28, 36, 72]],
+    ["Blue", [70, 110, 180]],
+    ["Red", [190, 30, 40]],
+    ["Green", [40, 120, 60]],
+    ["Olive", [95, 95, 50]],
+    ["Beige", [205, 185, 150]],
+    ["Brown", [110, 70, 45]],
+    ["Pink", [235, 160, 180]],
+    ["Yellow", [235, 200, 50]],
+    ["Orange", [230, 120, 40]],
+    ["Burgundy", [90, 20, 35]],
+    ["Purple", [110, 60, 150]],
+  ];
+  for (const [name, rgb] of cases) assert.equal(nameColor(...toLab(...rgb)), name, `${rgb}`);
 });
 
 test("lookalikes need the same category and a known, equal colour", () => {
@@ -82,87 +210,10 @@ test("lookalikes need the same category and a known, equal colour", () => {
   assert.ok(!looksAlike({ ...a, color: null }, { ...a, color: null }));
 });
 
-test("runLimited never exceeds its limit and visits everything once", async () => {
-  let live = 0;
-  let most = 0;
-  const seen: number[] = [];
-  await runLimited([1, 2, 3, 4, 5], 2, async (n) => {
-    most = Math.max(most, ++live);
-    await new Promise((r) => setTimeout(r, 2));
-    seen.push(n);
-    live--;
-  });
-  assert.equal(most, 2);
-  assert.deepEqual(seen.sort(), [1, 2, 3, 4, 5]);
-});
-
-const JPEG = "/9j/AAAA";
-function setup(over: Partial<Deps> = {}) {
-  const calls: { url: string; init: RequestInit }[] = [];
-  let reserved = 0;
-  const deps: Deps = {
-    key: "secret-key",
-    model: "test-model",
-    extraOrigins: [],
-    isSignedIn: async (a) => a === "Bearer good",
-    reserve: async () => (reserved++, null),
-    fetch: (async (url: string, init: RequestInit) => {
-      calls.push({ url, init });
-      return Response.json({
-        candidates: [{ content: { parts: [{ text: JSON.stringify({ pieces: [shirt] }) }] } }],
-      });
-    }) as unknown as typeof fetch,
-    ...over,
-  };
-  const send = async (body: unknown, headers: Record<string, string> = {}) => {
-    const res = await handle(
-      new Request("https://x.test/find-garments", {
-        method: "POST",
-        headers: {
-          authorization: "Bearer good",
-          origin: "https://drip-dock-ai.lovable.app",
-          ...headers,
-        },
-        body: JSON.stringify(body),
-      }),
-      deps,
-    );
-    return { status: res.status, body: await res.json() };
-  };
-  return { send, calls, reserved: () => reserved };
-}
-
-test("finds pieces, sending the key only in a header", async () => {
-  const s = setup();
-  const res = await s.send({ action: "find", image: JPEG });
-  assert.equal(res.status, 200);
-  assert.equal(res.body.pieces.length, 1);
-  assert.equal(s.reserved(), 1);
-  assert.ok(!s.calls[0]!.url.includes("secret-key"));
-  assert.ok(!JSON.stringify(res.body).includes("secret-key"));
-});
-
-test("nothing is spent without a session, a key, a valid photo or remaining allowance", async () => {
-  const cases: [Partial<Deps>, unknown, Record<string, string>, number][] = [
-    [{}, { action: "find", image: JPEG }, { authorization: "Bearer bad" }, 401],
-    [{}, { action: "find", image: JPEG }, { origin: "https://evil.test" }, 403],
-    [{ key: undefined }, { action: "find", image: JPEG }, {}, 503],
-    [{}, { action: "find", image: "PHN2Zz4=" }, {}, 400],
-    [{ reserve: async () => "limit" }, { action: "find", image: JPEG }, {}, 429],
-  ];
-  for (const [over, body, headers, status] of cases) {
-    const s = setup(over);
-    assert.equal((await s.send(body, headers)).status, status);
-    assert.equal(s.calls.length, 0);
-  }
-});
-
-test("a Gemini failure becomes a plain message", async () => {
-  const s = setup({
-    fetch: (async () =>
-      new Response("internal detail", { status: 500 })) as unknown as typeof fetch,
-  });
-  const res = await s.send({ action: "find", image: JPEG });
-  assert.equal(res.status, 502);
-  assert.ok(!res.body.error.includes("internal detail"));
+test("the visible rectangle ignores empty space", () => {
+  const alpha = new Uint8ClampedArray(20);
+  assert.equal(visibleRect(alpha, 5, 4), null);
+  alpha[7] = 255;
+  alpha[13] = 255;
+  assert.deepEqual(visibleRect(alpha, 5, 4), { x: 2, y: 1, width: 2, height: 2 });
 });

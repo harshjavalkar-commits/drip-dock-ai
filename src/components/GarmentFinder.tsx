@@ -15,7 +15,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { findGarments, MAX_FINDER_PHOTOS } from "@/lib/garment-finder";
-import { looksAlike, runLimited } from "@/lib/garment-pieces";
+import { loadModels } from "@/lib/garment-models";
+import { looksAlike } from "@/lib/garment-pieces";
 import { saveSticker, validatePhoto } from "@/lib/stickers";
 import { supabase } from "@/lib/supabase";
 
@@ -62,6 +63,8 @@ export function GarmentFinder({
   useEffect(() => {
     const live = urls.current;
     mounted.current = true;
+    // Start the download while the person is choosing. A failure is reported when a photo is read.
+    void loadModels().catch(() => {});
     return () => {
       mounted.current = false;
       live.forEach((url) => URL.revokeObjectURL(url));
@@ -84,8 +87,10 @@ export function GarmentFinder({
   async function scan(files: File[]) {
     if (!files.length || progress) return;
     setProgress({ done: 0, total: files.length });
-    await runLimited(files, 2, async (file) => {
+    for (const file of files) {
       if (!mounted.current) return;
+      // Reading a photo blocks the page briefly, so let the progress bar draw first.
+      await new Promise((resolve) => setTimeout(resolve, 30));
       try {
         validatePhoto(file);
         const found = await findGarments(file);
@@ -126,7 +131,7 @@ export function GarmentFinder({
       } finally {
         if (mounted.current) setProgress((p) => (p ? { ...p, done: p.done + 1 } : p));
       }
-    });
+    }
     if (!mounted.current) return;
     setScanned((n) => n + files.length);
     setProgress(null);
@@ -193,7 +198,7 @@ export function GarmentFinder({
     try {
       const cutout = await editedBlob.current();
       drop(editing.url);
-      change(editing.id, { cutout, url: preview(cutout), outlined: true });
+      change(editing.id, { cutout, url: preview(cutout), tidied: true });
       setEditing(null);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not keep this edit.");
@@ -215,7 +220,7 @@ export function GarmentFinder({
       <PageHeader
         eyebrow="From photos you already have"
         title="Find my clothes."
-        description="Pick photos where your outfit is easy to see. You check every piece before it is added."
+        description="Pick photos of you, standing, with your outfit easy to see. You check every piece before it is added."
       />
       <input
         ref={input}
@@ -241,8 +246,10 @@ export function GarmentFinder({
             Choose photos
           </Button>
           <p className="mt-5 max-w-md text-xs leading-relaxed text-muted-foreground">
-            A smaller copy of each photo you pick is sent to Google's Gemini AI to find the clothes.
-            Nothing is saved to your wardrobe until you add it.
+            Photos are read on this device, for free, and not sent to an AI service. The first time
+            downloads about 40 MB, so use Wi-Fi if you can. Google's MediaPipe, which does the
+            reading, sends Google usage statistics but never your photos. When you add a piece, its
+            photo is saved to your private wardrobe.
           </p>
         </div>
       )}

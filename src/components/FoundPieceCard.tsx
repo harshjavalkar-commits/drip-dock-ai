@@ -11,7 +11,7 @@ export type ReviewPiece = CutPiece & {
   /** Set once the person has ticked or unticked it, so nothing changes their choice. */
   touched?: boolean;
   /** Set once the person has tidied the edges by hand. */
-  outlined?: boolean;
+  tidied?: boolean;
   alike: string | null;
 };
 
@@ -28,8 +28,8 @@ export function FoundPieceCard({
 }) {
   const note =
     piece.alike ??
-    (!piece.outlines.length && !piece.outlined
-      ? "Background not removed. Tidy the edges"
+    (piece.guessed && !piece.tidied
+      ? "The waistline is a guess. Tidy the edges"
       : piece.partial
         ? "Partly hidden in this photo"
         : piece.small

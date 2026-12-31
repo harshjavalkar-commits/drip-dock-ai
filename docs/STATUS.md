@@ -35,7 +35,7 @@ Plans saved east of UTC before the fix may sit one day early. They were not chan
 | Five-part navigation, Home | Done, tested |
 | Upload: camera, gallery, drop, paste, up to 12 at a time | Working, tested |
 | Background removal | **Partial.** Lifts plain backdrops only, plus an erase brush. No garment detection |
-| Clothes finder: pieces, category, colour and pattern from everyday photos | Built, **not switched on**. See [CLOTHES_FINDER.md](CLOTHES_FINDER.md) |
+| Clothes finder: pieces, category and colour from everyday photos | Built, tested on desktop. Coarse categories, no layers. See [CLOTHES_FINDER.md](CLOTHES_FINDER.md) |
 | Garment details, search, filters, favourites | Working. Secondary colours, size and subcategory missing |
 | Sorting, archive, bulk edit, several photos per item, duplicate detection | Missing |
 | Dock Studio: drag, resize, rotate, multi-select, group, layers, lock, guides, grid, zoom, undo, text, sizes, backgrounds | Done. Tested, except grid snapping and pinch zoom |

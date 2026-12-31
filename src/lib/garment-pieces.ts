@@ -1,17 +1,4 @@
-/** Pure helpers for the clothes finder. No browser or network access, so they are unit tested. */
-export type Point = [number, number];
-
-/** One piece as the find-garments function returns it. Coordinates run 0 to 1000 across the photo. */
-export type FoundPiece = {
-  name: string;
-  category: string;
-  color: string | null;
-  pattern: string | null;
-  partial: boolean;
-  box: [number, number, number, number];
-  outlines: Point[][];
-};
-
+/** Pure helpers for reviewing found pieces. No browser access, so they are unit tested. */
 type Traits = { category: string; color: string | null; pattern: string | null };
 
 /**
@@ -29,46 +16,24 @@ export function looksAlike(a: Traits, b: Traits) {
 
 export type PixelRect = { x: number; y: number; width: number; height: number };
 
-/** The crop for a piece in pixels, following its outlines when there are any. */
-export function cropRect(
-  piece: Pick<FoundPiece, "box" | "outlines">,
-  width: number,
-  height: number,
-): PixelRect {
-  let [top, left, bottom, right] = piece.box as [number, number, number, number];
-  const points = piece.outlines.flat();
-  if (points.length) {
-    left = Math.min(...points.map((p) => p[0]));
-    right = Math.max(...points.map((p) => p[0]));
-    top = Math.min(...points.map((p) => p[1]));
-    bottom = Math.max(...points.map((p) => p[1]));
-  }
-  const x = Math.floor((left / 1000) * width);
-  const y = Math.floor((top / 1000) * height);
-  return {
-    x,
-    y,
-    width: Math.max(1, Math.min(width, Math.ceil((right / 1000) * width)) - x),
-    height: Math.max(1, Math.min(height, Math.ceil((bottom / 1000) * height)) - y),
-  };
+/** The smallest rectangle holding every visible pixel of a mask, or null when it is empty. */
+export function visibleRect(alpha: Uint8ClampedArray, width: number, height: number) {
+  let left = width;
+  let top = height;
+  let right = -1;
+  let bottom = -1;
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++)
+      if (alpha[y * width + x]! > 12) {
+        left = Math.min(left, x);
+        right = Math.max(right, x);
+        top = Math.min(top, y);
+        bottom = y;
+      }
+  if (right < 0) return null;
+  return { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
 }
 
 /** Below this, a piece looks soft on the Studio canvas. */
 export const isSmall = (rect: Pick<PixelRect, "width" | "height">) =>
   Math.max(rect.width, rect.height) < 240;
-
-/** Runs tasks a few at a time, in order, without letting one failure stop the rest. */
-export async function runLimited<T>(
-  items: T[],
-  limit: number,
-  task: (item: T, index: number) => Promise<void>,
-) {
-  let next = 0;
-  const worker = async () => {
-    while (next < items.length) {
-      const index = next++;
-      await task(items[index]!, index);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
-}
