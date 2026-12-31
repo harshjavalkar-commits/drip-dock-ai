@@ -1,0 +1,210 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { useAuth } from "@/hooks/useAuth";
+import { localDate } from "@/lib/lookbook";
+import { logWears } from "@/lib/outfits";
+import { useItems, usePlans } from "@/lib/queries";
+import { slotOf } from "@/lib/styling";
+import { supabase } from "@/lib/supabase";
+import { pickToday, type TodayFit } from "@/lib/today";
+import { getWeather, type Weather } from "@/lib/weather";
+
+/** Small per-device setting that survives reloads. */
+export function useDeviceState<T>(key: string, fallback: T) {
+  const [value, setValue] = useState<T>(() => {
+    try {
+      const saved = localStorage.getItem(key);
+      return saved ? (JSON.parse(saved) as T) : fallback;
+    } catch {
+      return fallback;
+    }
+  });
+  const store = useCallback(
+    (next: T) => {
+      setValue(next);
+      try {
+        localStorage.setItem(key, JSON.stringify(next));
+      } catch {
+        // Private browsing: the setting lasts until the page closes.
+      }
+    },
+    [key],
+  );
+  return [value, store] as const;
+}
+
+/** The current time, updated on the minute. Drives the clock and the change of day. */
+export function useMinute() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    let timer = 0;
+    const next = () => {
+      timer = window.setTimeout(
+        () => {
+          setNow(new Date());
+          next();
+        },
+        60_050 - (Date.now() % 60_000),
+      );
+    };
+    // Timers are paused while the phone sleeps, so catch up on return.
+    const wake = () => document.visibilityState === "visible" && setNow(new Date());
+    next();
+    document.addEventListener("visibilitychange", wake);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", wake);
+    };
+  }, []);
+  return now;
+}
+
+const ORDER = ["outer", "full", "top", "bottom", "shoes", "accessory"];
+
+export function useToday({ live = false }: { live?: boolean } = {}) {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const now = useMinute();
+  const date = localDate(now);
+  const wardrobe = useItems();
+  const plans = usePlans();
+  const [swap, setSwap] = useDeviceState("dripdock:today-swaps", { date, count: 0 });
+  const swaps = swap.date === date ? swap.count : 0;
+
+  const city = useQuery({
+    queryKey: ["home-city", user?.id],
+    enabled: !!user,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("home_city")
+        .eq("id", user!.id)
+        .maybeSingle();
+      if (error) throw error;
+      return (data as { home_city: string | null } | null)?.home_city || null;
+    },
+  });
+  const weather = useQuery({
+    queryKey: ["weather", city.data, date],
+    enabled: !!city.data,
+    staleTime: 1000 * 60 * 30,
+    refetchInterval: 1000 * 60 * 30,
+    queryFn: () => getWeather(city.data!),
+  });
+
+  // Forecasts drift during the day. The first one decides the outfit, so the pick stays put.
+  const [morning, setMorning] = useDeviceState<{ key: string; weather: Weather } | null>(
+    "dripdock:today-weather",
+    null,
+  );
+  const key = `${date}:${city.data}`;
+  const pickWeather = !city.data
+    ? null
+    : morning?.key === key
+      ? morning.weather
+      : (weather.data ?? null);
+  useEffect(() => {
+    if (weather.data && city.data && morning?.key !== key)
+      setMorning({ key, weather: weather.data });
+  }, [weather.data, city.data, morning, key, setMorning]);
+
+  // An unattended display has to notice plans, new clothes and wears made on another device.
+  const { refetch: refetchItems } = wardrobe;
+  const { refetch: refetchPlans } = plans;
+  useEffect(() => {
+    if (!live) return;
+    const timer = setInterval(
+      () => {
+        void refetchItems();
+        void refetchPlans();
+      },
+      1000 * 60 * 5,
+    );
+    return () => clearInterval(timer);
+  }, [live, refetchItems, refetchPlans]);
+
+  const items = useMemo(() => wardrobe.data ?? [], [wardrobe.data]);
+  const plan = plans.data?.find((p) => p.plan_date === date && p.item_ids.length);
+  // Hold the pick until plans, city and weather have answered, or the outfit would change on screen.
+  const settled =
+    !!wardrobe.data &&
+    !plans.isLoading &&
+    !city.isLoading &&
+    !!user &&
+    (!city.data || !!pickWeather || weather.isError);
+  const picked = useMemo(
+    () => (settled ? pickToday({ items, date, weather: pickWeather, plan, swaps }) : null),
+    [settled, items, date, pickWeather, plan, swaps],
+  );
+  // While a new city's or a new day's forecast loads, the previous outfit stays on screen.
+  const [shown, setShown] = useState<TodayFit | null>(null);
+  useEffect(() => {
+    if (settled) setShown(picked);
+  }, [settled, picked]);
+  const fit = settled ? picked : shown;
+  const ready = settled || !!shown;
+  const pieces = useMemo(() => {
+    const byId = new Map(items.map((item) => [item.id, item]));
+    return (fit?.ids ?? [])
+      .map((id) => byId.get(id))
+      .filter((item) => !!item)
+      .sort((a, b) => ORDER.indexOf(slotOf(a.category)) - ORDER.indexOf(slotOf(b.category)));
+  }, [items, fit]);
+
+  const saveCity = useMutation({
+    mutationFn: async (label: string | null) => {
+      const { error } = await supabase
+        .from("profiles")
+        .update({ home_city: label })
+        .eq("id", user!.id);
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["home-city"] }),
+    onError: (error: Error) =>
+      toast.error("Couldn't save the city", { description: error.message }),
+  });
+
+  const wear = useMutation({
+    mutationFn: async () => {
+      if (!user || !fit) throw new Error("Nothing to log yet");
+      // Saved as today's plan first, so every device then shows the same outfit.
+      if (fit.source === "pick") {
+        const { error } = await supabase.from("calendar_plans").insert({
+          user_id: user.id,
+          plan_date: date,
+          title: fit.title,
+          occasion: null,
+          outfit_id: null,
+          item_ids: fit.ids,
+        });
+        if (error) throw new Error(error.message);
+      }
+      await logWears(user.id, fit.ids, date);
+    },
+    onSuccess: () => toast.success("Logged as worn today"),
+    onError: (error: Error) =>
+      toast.error("Couldn't log this outfit", { description: error.message }),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ["items"] });
+      void queryClient.invalidateQueries({ queryKey: ["plans"] });
+    },
+  });
+
+  return {
+    now,
+    date,
+    ready,
+    failed: wardrobe.isError,
+    empty: wardrobe.data?.length === 0,
+    fit,
+    pieces,
+    city: city.data ?? null,
+    weather: weather.data ?? null,
+    weatherFailed: weather.isError,
+    worn: pieces.length > 0 && pieces.every((p) => p.last_worn_at?.slice(0, 10) === date),
+    swap: () => setSwap({ date, count: swaps + 1 }),
+    saveCity,
+    wear,
+  };
+}

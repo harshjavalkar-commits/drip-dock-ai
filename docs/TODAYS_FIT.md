@@ -1,62 +1,59 @@
-# Today's fit: proposal
+# Today's fit
 
-Status: planned, not built. Inspired by the "my tv picks my outfits" reel, seen as stills only, without sound.
+One outfit each morning, chosen for the weather, worn by a character that turns around, on a phone that stands on a
+shelf. The idea comes from the "my tv picks my outfits" reel. Here a phone replaces the custom hardware, and the
+character is dressed automatically instead of by hand in Blender.
 
-## What the reel shows
+## Built
 
-A small desk display that shows one outfit each morning at 7. A character wears it and turns through 360 degrees,
-beside the garment names, the feels-like temperature and an umbrella hint. The maker photographs clothes front and
-back, then models every outfit by hand in Blender and captures it every few degrees.
+| Part | How it works |
+| --- | --- |
+| Daily pick (`src/lib/today.ts`) | Rules on the device, no AI. Same outfit all day. Today's plan always wins. Tops worn in the last 6 days rest. An unsuitable piece is only used when its slot has nothing else. |
+| Weather (`src/lib/weather.ts`) | Open-Meteo, for a city the person types, saved in `profiles.home_city`. The day's first forecast decides the outfit, so later changes don't swap it. With no city or no answer, the season decides and Home says so. |
+| Character (`src/lib/figure.ts`) | A 3D figure whose clothes are shaped by category. The front is painted with the real cutout. Pixel or smooth style, with skin tone, hair and hair colour. |
+| Phone display (`/today`) | Full screen, keeps the screen on, changes at midnight, checks for changes every 5 minutes, dims from 11 PM to 6 AM, and drifts a few pixels to protect OLED screens. Portrait and landscape. |
+| Home card | The same outfit, with Wear this, Swap, Open in Studio, Phone display and Settings. |
 
-## What to take from it
+**Wear this** saves the outfit as today's plan and logs the wear, so every device then shows the same one. A **swap**
+stays on the device where it was made until then. Character settings are also per device.
 
-- **One answer, not a gallery.** Home gives three ideas today. A single confident pick is quicker to act on.
-- **The weather is the reason.** "Feels like 9°, rain later" explains a coat better than a match score.
-- **It is there every morning** without being asked for.
-- **Seeing it on a person** is more fun than seeing it laid flat.
+## Honest limits of the character
 
-The hand-made 3D doesn't carry over: nobody will model their own wardrobe. Nor should the pixel-art TV look, since
-DripDock needs its own identity. Hardware is out of scope.
+- It is a stylised figure, not a fitting. It shows colour, print and type of garment, not fit or drape.
+- Only the front of each garment is photographed. The back uses the main colour, or repeats the front for stripes,
+  checks and similar patterns. A back photo would fix this.
+- A photo that still has its background is not painted on. The garment's labelled colour is used.
+- Earrings, rings and other small accessories are listed by name but not drawn.
+- MiniYou pictures are flat images, so they can't turn. The figure is separate for now.
 
-## Steps
+## Setting up the phone
 
-### 1. Today's fit on Home
+1. Open DripDock in the phone's browser, sign in, and choose **Phone display** on Home.
+2. Turn off battery saver, plug the phone in, and tap **Start**.
+3. Optional: choose **Add to Home screen** in the browser menu.
 
-One large card at the top of Home: the outfit, the feels-like temperature, rain, and one line of reasoning.
-Actions: **Wear this** (logs it), **Swap** (next pick, keeping locked pieces) and **Open in Studio**.
+### OnePlus 5T
 
-- An outfit already planned for today always wins.
-- The pick stays the same all day, and avoids what was worn in the last week.
-- The styling engine gains temperature and rain: layers when cold, no sandals in rain, no shorts below a set temperature.
-- The person types a city, kept in the existing `profiles.home_city`. No location tracking. Only the city goes to the weather service.
-- With no city or no weather, the card still works from the season and says so.
-- `MiniYou` stands beside the real garment cutouts. It is not shown wearing them yet.
+From published specifications, not tried on the phone itself:
 
-No AI is needed, and nothing is invented.
+- Its [last official version is Android 10](https://www.gsmarena.com/oneplus_5t-8912.php), and
+  [Chrome needs Android 10 or later](https://support.google.com/chrome/a/answer/7100626?hl=en). A phone still on
+  Android 8 or 9 needs updating first. When Chrome drops Android 10, the installed version should keep working for a
+  while without security updates.
+- Keeping the screen on has worked [since Chrome 84](https://developer.chrome.com/docs/capabilities/web-apis/wake-lock).
+- The figure avoids shadows and effects, draws about 170 pixel rows in pixel style, and is limited to 25 frames a
+  second to keep an always-on phone cool. Heat over a full day needs checking on the real phone.
+- Leaving any old phone charging all the time wears its battery. A timer plug helps.
 
-### 2. MiniYou wearing it
+## Next
 
-Generate one illustration of MiniYou in today's outfit. The recovered `image-studio` backend already does this,
-with a daily limit of 10, caching, and approval by the person before anything is kept.
+1. **Try it on the real phone** for a day: smoothness, heat, and whether it stays on overnight.
+2. **Clothes without manual photos.** In progress separately. The character is only as good as the cutouts, categories
+   and colours that this step produces.
+3. **Back photos,** where the import can find one.
+4. **Morning reminder** on the person's main phone.
+5. **MiniYou wearing the outfit,** as a labelled AI illustration through `recovered/image-studio`. It costs money per
+   picture and needs a Gemini key.
 
-- Always labelled as an illustration, with the real garments shown beside it.
-- Made when the person taps, not automatically, since each image costs money.
-- Used only for MiniYou pictures. Its other mode, which replaces a garment's own photo with a generated one, stays off:
-  it breaks the rule that garment photos are never redrawn.
-
-### 3. Morning reminder
-
-A notification at a time the person picks. On iPhone, web notifications work only after adding the app to the Home Screen.
-
-### 4. Turning around
-
-A 360-degree view needs a back photo for each garment and many matching images per outfit. Generated angles tend to
-disagree with each other, so a logo or a pattern would shift as the figure turns. Collect optional back photos first,
-offer a front and back flip, and revisit a full spin if quality allows.
-
-## Needed before starting
-
-- **A weather service.** The reel's screen credits Open-Meteo. Its [free service](https://open-meteo.com/en/terms) is for
-  non-commercial use only; an app with subscriptions or adverts needs a paid plan.
-- **For step 2,** a Gemini API key on the Supabase project, and a spending limit.
-- **Good cutouts, colours and categories.** The pick is only as good as the wardrobe details.
+Open-Meteo's [free service](https://open-meteo.com/en/terms) is for non-commercial use. If DripDock gets subscriptions
+or adverts, it needs their paid plan or another provider.

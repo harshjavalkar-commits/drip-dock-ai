@@ -4,10 +4,11 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Heart, Layers3, Plus } from "lucide-react";
 import type { ReactNode } from "react";
 import { GarmentSticker } from "@/components/LookBoard";
+import { TodayCard } from "@/components/today/TodayCard";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { localDate } from "@/lib/lookbook";
-import { useItems, useOutfits, usePlans } from "@/lib/queries";
+import { useItems, useOutfits } from "@/lib/queries";
 import { currentSeason, generateOutfitsLocally, seededRandom, slotOf } from "@/lib/styling";
 import { supabase } from "@/lib/supabase";
 import type { ClothingItem } from "@/lib/wardrobe";
@@ -21,7 +22,6 @@ function Home() {
   const { user } = useAuth();
   const wardrobe = useItems();
   const { data: outfits = [] } = useOutfits();
-  const { data: plans = [] } = usePlans();
   const { data: name } = useQuery({
     queryKey: ["profile-name", user?.id],
     enabled: !!user,
@@ -50,7 +50,6 @@ function Home() {
           }).filter((o) => o.ids.length > 1),
     [items, today],
   );
-  const plan = plans.find((p) => p.plan_date === today);
   const worn = items
     .filter((i) => i.last_worn_at)
     .sort((a, b) => b.last_worn_at!.localeCompare(a.last_worn_at!));
@@ -93,19 +92,7 @@ function Home() {
         </div>
       </header>
 
-      {plan && (
-        <Link
-          to="/calendar"
-          className="surface flex items-center gap-4 p-4 transition-shadow hover:shadow-[var(--shadow-lift)]"
-        >
-          <Stickers ids={plan.item_ids} items={byId} className="h-20 w-40 shrink-0" />
-          <span className="min-w-0 flex-1">
-            <span className="eyebrow">Planned for today</span>
-            <span className="display block truncate text-2xl">{plan.title}</span>
-          </span>
-          <ArrowRight size={18} />
-        </Link>
-      )}
+      {items.length > 0 && <TodayCard />}
 
       {items.length === 0 ? (
         <div className="capture-hero rounded-[2rem] p-8 sm:p-12">
@@ -118,7 +105,7 @@ function Home() {
           </Button>
         </div>
       ) : (
-        <Section title="Today's ideas">
+        <Section title="More ideas">
           {suggestions.length ? (
             <div className="grid gap-4 sm:grid-cols-3">
               {suggestions.map((outfit) => (

@@ -28,6 +28,8 @@ Lovable hosts it and syncs with `main`, so `main` must always work and its histo
 - **Suggestions are honest.** The engine returns only ids it was given, and gives reasons only from details recorded on the garment. Colour, occasion and season matching improve as people fill those in.
 - **Quick cards (`/looks`) stays.** It is the earlier six-piece card maker and still works.
 
+- **Today's fit is rules plus drawing, not AI.** `today.ts` picks, `weather.ts` fetches, `figure.ts` draws. `figure.ts` imports three, so load it lazily and import options from `figure-look.ts` instead.
+
 ## Database
 
 The app uses Supabase project `sdkkoovlyrcwtuagftnj`, set in `src/lib/supabase.ts`. The `.env` values point to a

@@ -78,6 +78,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "theme-color", content: "#f7f2e8" },
       { title: "DripDock — AI wardrobe intelligence & personal stylist" },
       { name: "description", content: "DripDock turns the clothes you already own into outfits worth wearing. Catalogue your wardrobe, get AI styling, track cost per wear, plan outfits and pack smarter." },
       { name: "author", content: "Lovable" },
@@ -96,6 +97,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: appCss,
       },
+      { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
     ],
   }),

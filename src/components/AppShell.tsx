@@ -9,6 +9,7 @@ import {
   LayoutGrid,
   Layers3,
   Luggage,
+  MonitorSmartphone,
   Plus,
   Smile,
   Sparkles,
@@ -28,6 +29,7 @@ export const NAV = [
 ] as const;
 export const MORE_NAV = [
   { to: "/upload", label: "Add clothes", icon: Plus },
+  { to: "/today", label: "Phone display", icon: MonitorSmartphone },
   { to: "/looks", label: "Quick cards", icon: GalleryVertical },
   { to: "/packing", label: "Packing", icon: Luggage },
   { to: "/analytics", label: "Insights", icon: BarChart3 },
@@ -39,7 +41,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   // The studio is a workspace: it fills the screen instead of sitting in a page column.
-  const workspace = useRouterState({ select: (s) => s.location.pathname === "/studio" });
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  const workspace = path === "/studio";
 
   async function signOut() {
     await queryClient.cancelQueries();
@@ -47,6 +50,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     await supabase.auth.signOut();
     navigate({ to: "/auth", replace: true });
   }
+
+  // The phone display has the whole screen to itself.
+  if (path === "/today") return <>{children}</>;
 
   return (
     <div className="room min-h-screen">

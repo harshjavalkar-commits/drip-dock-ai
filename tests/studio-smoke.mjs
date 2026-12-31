@@ -91,7 +91,7 @@ const button = (name) => page.getByRole("button", { name, exact: true });
 // Home
 await page.goto(`${base}/home`);
 await page.getByText("Hello, Preview.").waitFor();
-await page.getByText("Today's ideas").waitFor();
+await page.getByText("More ideas").waitFor();
 await page.waitForTimeout(500);
 await page.screenshot({ path: `${output}/desktop-home.png`, fullPage: true });
 
@@ -269,7 +269,7 @@ await touch(await center(phone.getByRole("button", { name: "Add Black trousers" 
 assert.equal((await phoneObjects()).length, 3, "touch drag from tray");
 assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight + 1), "studio fits the phone screen");
 await phone.screenshot({ path: `${output}/mobile-studio.png` });
-await phone.goto(`${base}/home`); await phone.getByText("Today's ideas").waitFor(); await phone.waitForTimeout(500);
+await phone.goto(`${base}/home`); await phone.getByText("More ideas").waitFor(); await phone.waitForTimeout(500);
 assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "home fits");
 await phone.screenshot({ path: `${output}/mobile-home.png` });
 assert.deepEqual(phone.errors, []);

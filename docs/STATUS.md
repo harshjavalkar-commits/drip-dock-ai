@@ -33,6 +33,9 @@ Plans saved east of UTC before the fix may sit one day early. They were not chan
 | --- | --- |
 | Email and Google sign-in, password reset, profile | Built earlier, not retested |
 | Five-part navigation, Home | Done, tested |
+| Today's fit: daily pick, weather, swap, wear logging | Done on branch `claude/todays-fit`, tested with a simulated wardrobe and forecast |
+| 3D character dressed from the wardrobe | Done, tested. Front only, no fit or drape. See [limits](TODAYS_FIT.md) |
+| Phone display that stays on | Done, tested in an emulated phone. **Not tried on a real phone** |
 | Upload: camera, gallery, drop, paste, up to 12 at a time | Working, tested |
 | Background removal | **Partial.** Lifts plain backdrops only, plus an erase brush. No garment detection |
 | Automatic category, colour and other details | Missing. Entered by hand |
@@ -44,7 +47,7 @@ Plans saved east of UTC before the fix may sit one day early. They were not chan
 | Save, rename, duplicate, delete, tag, describe and favourite looks | Done. Tested, except favouriting. **Needs `dock_studio.sql` on the live database** |
 | Collections of looks | Missing |
 | PNG export at double size, transparent, titled or labelled | Done. Titles and labels not tested |
-| Outfit generator: occasion, season, colour, formality, pattern | Done without AI, tested. Style and weather inputs missing |
+| Outfit generator: occasion, season, colour, formality, pattern | Done without AI, tested. Weather is used by Today's fit only. Style input missing |
 | AI stylist | Partial. Three outfits for an occasion; not a conversation. Not tested |
 | Planner, "I wore this", wear history | Month view works, tested. No week view or repeat detection |
 | Packing lists, wishlist, insights, MiniYou | Built earlier, not retested |
@@ -54,8 +57,8 @@ Plans saved east of UTC before the fix may sit one day early. They were not chan
 ## Roadmap
 
 1. **Ship this.** Run `migrations/dock_studio.sql`, then merge and publish. The order matters: saving in Studio needs the new columns.
-2. **Better cutouts.** Real garment segmentation on the device, with automatic category and colour suggestions. Everything visual depends on cutout quality, and the engine depends on colours being filled in.
-3. **Today's fit.** One weather-aware outfit each morning, with MiniYou. See [the proposal](TODAYS_FIT.md).
+2. **Today's fit on the real phone.** Built. Needs a day on the actual device. See [Today's fit](TODAYS_FIT.md).
+3. **Clothes without manual photos.** Find garments in photos the person already has, with category and colour suggested. In progress on its own branch; it replaces the earlier "better cutouts" step.
 4. **Wardrobe at scale.** Thumbnails, bulk edit, sorting, archive, duplicates. Today every grid loads full-size cutouts.
 5. **Conversational stylist** that reads the wardrobe, saved and rejected looks, and weather.
 6. **Collections, week view, repeat detection.**
@@ -72,3 +75,4 @@ Plans saved east of UTC before the fix may sit one day early. They were not chan
 ## Log
 
 - **2026-12-31**: Audit, backup and backend recovery. Dock Studio, styling engine, Home, new navigation, bug fixes above, 19 unit tests and a Studio browser test.
+- **2026-12-31**: Today's fit: weather-aware daily pick, 3D character, phone display and Home card. 9 more unit tests and a browser test. Added `three` for the character; it loads only where the character is shown.

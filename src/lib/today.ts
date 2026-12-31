@@ -1,0 +1,143 @@
+import {
+  currentSeason,
+  generateOutfitsLocally,
+  outfitKey,
+  seededRandom,
+  slotOf,
+  type Slot,
+  type StyleItem,
+} from "./styling.ts";
+import type { Weather } from "./weather.ts";
+
+/** One outfit a day. Rule-based, repeatable, and only ever made of owned pieces. */
+
+export type TodayItem = StyleItem & { last_worn_at: string | null };
+export type TodayFit = {
+  ids: string[];
+  source: "plan" | "pick";
+  title: string;
+  reasons: string[];
+  missing: Slot[];
+};
+
+const RAINY = 50;
+const TYPICAL: Record<string, number> = { Winter: 6, Autumn: 15, Spring: 17, Summer: 26 };
+const WARM_PIECES = ["Coats", "Hoodies", "Sweaters"];
+
+export function seasonFor(weather: Weather): string {
+  if (weather.dressFor < 9) return "Winter";
+  if (weather.dressFor < 16) return "Autumn";
+  if (weather.dressFor < 23) return "Spring";
+  return "Summer";
+}
+
+/** Why a piece is wrong for the day, or null when it's fine. */
+export function weatherObjection(
+  item: StyleItem,
+  weather: Pick<Weather, "dressFor" | "rain" | "snow">,
+): string | null {
+  const wet = weather.snow || (weather.rain ?? 0) >= RAINY;
+  if (wet && item.category === "Sandals") return "wet";
+  if (wet && item.material === "Suede") return "wet";
+  if (weather.dressFor < 14 && ["Shorts", "Sandals"].includes(item.category)) return "cold";
+  if (weather.dressFor > 24 && WARM_PIECES.includes(item.category)) return "hot";
+  if (weather.dressFor > 24 && ["Wool", "Cashmere"].includes(item.material ?? "")) return "hot";
+  return null;
+}
+
+export function weatherReason(weather: Weather): string {
+  const t = Math.round(weather.dressFor);
+  const feel = t < 5 ? "Freezing" : t < 12 ? "Cold" : t < 18 ? "Cool" : t < 25 ? "Mild" : "Hot";
+  const wet = weather.snow
+    ? ", with snow"
+    : (weather.rain ?? 0) >= RAINY
+      ? ", and rain is likely"
+      : "";
+  return `${feel} today${wet}.`;
+}
+
+export function umbrella(weather: Weather): string {
+  if (weather.snow) return "Snow expected";
+  if (weather.rain === null) return "No rain forecast available";
+  if (weather.rain >= RAINY) return "Take an umbrella";
+  if (weather.rain >= 25) return "Umbrella optional";
+  return "No umbrella needed";
+}
+
+const daysBetween = (from: string, to: string) =>
+  Math.round((Date.parse(`${to}T00:00Z`) - Date.parse(`${from.slice(0, 10)}T00:00Z`)) / 86_400_000);
+
+export function pickToday(input: {
+  items: TodayItem[];
+  date: string;
+  weather?: Weather | null;
+  plan?: { title: string | null; item_ids: string[] } | null;
+  /** How many times the person asked for another pick today. */
+  swaps?: number;
+}): TodayFit | null {
+  const { items, date, weather, plan, swaps = 0 } = input;
+  const owned = new Set(items.map((item) => item.id));
+
+  const planned = plan?.item_ids.filter((id) => owned.has(id)) ?? [];
+  if (planned.length)
+    return {
+      ids: planned,
+      source: "plan",
+      title: plan?.title || "Your plan",
+      reasons: ["You planned this for today."],
+      missing: [],
+    };
+
+  // Leave out unsuitable and just-worn pieces, but never empty a slot: a repeat beats no trousers.
+  // Coats may all be left out, because nobody needs one on a hot day.
+  const excluded = new Set<string>();
+  const drop = (test: (item: TodayItem) => boolean, optional: Slot[]) => {
+    for (const slot of ["top", "bottom", "full", "outer", "shoes", "accessory"] as const) {
+      const left = items.filter((i) => slotOf(i.category) === slot && !excluded.has(i.id));
+      const out = left.filter(test);
+      if (out.length < left.length || optional.includes(slot))
+        out.forEach((i) => excluded.add(i.id));
+    }
+  };
+  const season = weather ? seasonFor(weather) : currentSeason(new Date(`${date}T12:00`));
+  // With no forecast, the season still rules out shorts in winter and knitwear in summer.
+  const expected = weather ?? { dressFor: TYPICAL[season]!, rain: null, snow: false };
+  drop((item) => weatherObjection(item, expected) !== null, ["outer", "accessory"]);
+  drop((item) => {
+    if (!item.last_worn_at || !["top", "full"].includes(slotOf(item.category))) return false;
+    const days = daysBetween(item.last_worn_at, date);
+    return days > 0 && days <= 6;
+  }, []);
+
+  const excludedSlots: Slot[] = weather && weather.dressFor >= 20 ? ["outer"] : [];
+  const avoid: string[] = [];
+  let pick: ReturnType<typeof generateOutfitsLocally>[number] | undefined;
+  for (let turn = 0; turn <= swaps; turn++) {
+    const generate = () =>
+      generateOutfitsLocally({
+        items,
+        season,
+        excludedIds: [...excluded],
+        excludedSlots,
+        avoid,
+        count: 1,
+        random: seededRandom(`${date}:${turn}`),
+      })[0];
+    let next = generate();
+    if (!next && avoid.length) {
+      avoid.length = 0; // Every combination has been offered: start over.
+      next = generate();
+    }
+    if (!next) return null;
+    pick = next;
+    avoid.push(outfitKey(next.ids));
+  }
+  if (!pick || pick.ids.length < 2) return null;
+  return {
+    ids: pick.ids,
+    source: "pick",
+    title: pick.style,
+    reasons: [...(weather ? [weatherReason(weather)] : []), ...pick.reasons].slice(0, 3),
+    missing: pick.missing,
+  };
+}

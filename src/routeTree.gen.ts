@@ -23,6 +23,7 @@ import { Route as AuthenticatedPackingRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as AuthenticatedStudioRouteImport } from './routes/_authenticated/studio'
 import { Route as AuthenticatedStylistRouteImport } from './routes/_authenticated/stylist'
+import { Route as AuthenticatedTodayRouteImport } from './routes/_authenticated/today'
 import { Route as AuthenticatedUploadRouteImport } from './routes/_authenticated/upload'
 import { Route as AuthenticatedWishlistRouteImport } from './routes/_authenticated/wishlist'
 import { Route as AuthenticatedItemItemIdRouteImport } from './routes/_authenticated/item.$itemId'
@@ -96,6 +97,11 @@ const AuthenticatedStylistRoute = AuthenticatedStylistRouteImport.update({
   path: '/stylist',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedTodayRoute = AuthenticatedTodayRouteImport.update({
+  id: '/today',
+  path: '/today',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedUploadRoute = AuthenticatedUploadRouteImport.update({
   id: '/upload',
   path: '/upload',
@@ -126,6 +132,7 @@ export interface FileRoutesByFullPath {
   '/profile': typeof AuthenticatedProfileRoute
   '/studio': typeof AuthenticatedStudioRoute
   '/stylist': typeof AuthenticatedStylistRoute
+  '/today': typeof AuthenticatedTodayRoute
   '/upload': typeof AuthenticatedUploadRoute
   '/wishlist': typeof AuthenticatedWishlistRoute
   '/item/$itemId': typeof AuthenticatedItemItemIdRoute
@@ -144,6 +151,7 @@ export interface FileRoutesByTo {
   '/profile': typeof AuthenticatedProfileRoute
   '/studio': typeof AuthenticatedStudioRoute
   '/stylist': typeof AuthenticatedStylistRoute
+  '/today': typeof AuthenticatedTodayRoute
   '/upload': typeof AuthenticatedUploadRoute
   '/wishlist': typeof AuthenticatedWishlistRoute
   '/item/$itemId': typeof AuthenticatedItemItemIdRoute
@@ -164,6 +172,7 @@ export interface FileRoutesById {
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/_authenticated/studio': typeof AuthenticatedStudioRoute
   '/_authenticated/stylist': typeof AuthenticatedStylistRoute
+  '/_authenticated/today': typeof AuthenticatedTodayRoute
   '/_authenticated/upload': typeof AuthenticatedUploadRoute
   '/_authenticated/wishlist': typeof AuthenticatedWishlistRoute
   '/_authenticated/item/$itemId': typeof AuthenticatedItemItemIdRoute
@@ -184,6 +193,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/studio'
     | '/stylist'
+    | '/today'
     | '/upload'
     | '/wishlist'
     | '/item/$itemId'
@@ -202,6 +212,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/studio'
     | '/stylist'
+    | '/today'
     | '/upload'
     | '/wishlist'
     | '/item/$itemId'
@@ -221,6 +232,7 @@ export interface FileRouteTypes {
     | '/_authenticated/profile'
     | '/_authenticated/studio'
     | '/_authenticated/stylist'
+    | '/_authenticated/today'
     | '/_authenticated/upload'
     | '/_authenticated/wishlist'
     | '/_authenticated/item/$itemId'
@@ -333,6 +345,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedStylistRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/today': {
+      id: '/_authenticated/today'
+      path: '/today'
+      fullPath: '/today'
+      preLoaderRoute: typeof AuthenticatedTodayRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/upload': {
       id: '/_authenticated/upload'
       path: '/upload'
@@ -368,6 +387,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
   AuthenticatedStudioRoute: typeof AuthenticatedStudioRoute
   AuthenticatedStylistRoute: typeof AuthenticatedStylistRoute
+  AuthenticatedTodayRoute: typeof AuthenticatedTodayRoute
   AuthenticatedUploadRoute: typeof AuthenticatedUploadRoute
   AuthenticatedWishlistRoute: typeof AuthenticatedWishlistRoute
   AuthenticatedItemItemIdRoute: typeof AuthenticatedItemItemIdRoute
@@ -384,6 +404,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
   AuthenticatedStudioRoute: AuthenticatedStudioRoute,
   AuthenticatedStylistRoute: AuthenticatedStylistRoute,
+  AuthenticatedTodayRoute: AuthenticatedTodayRoute,
   AuthenticatedUploadRoute: AuthenticatedUploadRoute,
   AuthenticatedWishlistRoute: AuthenticatedWishlistRoute,
   AuthenticatedItemItemIdRoute: AuthenticatedItemItemIdRoute,
