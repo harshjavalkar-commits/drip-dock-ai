@@ -12,7 +12,7 @@
     "format": "prettier --write .",
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/unit/*.test.ts",
-    "test:browser": "node tests/browser-smoke.mjs && node tests/studio-smoke.mjs"
+    "test:browser": "node tests/browser-smoke.mjs && node tests/studio-smoke.mjs && node tests/finder-smoke.mjs"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.1",

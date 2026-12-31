@@ -1,13 +1,15 @@
-import { useRef, useState, type ClipboardEvent, type DragEvent } from "react";
+import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Camera, Check, ImagePlus, Loader2, Plus, X } from "lucide-react";
+import { ArrowRight, Camera, Check, ImagePlus, Loader2, Plus, ScanSearch, X } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { PageHeader } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { StickerEditor } from "@/components/StickerEditor";
 import { GooglePhotosImport } from "@/components/GooglePhotosImport";
+import { GarmentFinder } from "@/components/GarmentFinder";
+import { finderAvailable } from "@/lib/garment-finder";
 import { CATEGORIES } from "@/lib/wardrobe";
 import { MAX_IMPORT_FILES, saveSticker, validatePhoto } from "@/lib/stickers";
 
@@ -29,6 +31,17 @@ function UploadPage() {
   const library = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
   const file = queue[0];
+  const [finderReady, setFinderReady] = useState(false);
+  const [finding, setFinding] = useState(false);
+  useEffect(() => {
+    let mounted = true;
+    void finderAvailable().then((ready) => {
+      if (mounted) setFinderReady(ready);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
   function addFiles(files: File[]) {
     const accepted: File[] = [];
     for (const f of files) {
@@ -52,7 +65,7 @@ function UploadPage() {
     blobGetter.current = null;
   }
   function paste(e: ClipboardEvent) {
-    if (saving) return;
+    if (saving || finding) return;
     const files = Array.from(e.clipboardData.files);
     if (files.length) {
       e.preventDefault();
@@ -62,7 +75,7 @@ function UploadPage() {
   function drop(e: DragEvent) {
     e.preventDefault();
     setDragging(false);
-    if (!saving) addFiles(Array.from(e.dataTransfer.files));
+    if (!saving && !finding) addFiles(Array.from(e.dataTransfer.files));
   }
   async function save() {
     if (!user || !file || !blobGetter.current || saving) return;
@@ -92,6 +105,13 @@ function UploadPage() {
       setSaving(false);
     }
   }
+  if (finding)
+    return (
+      <GarmentFinder
+        onClose={() => setFinding(false)}
+        onSaved={(count) => setSaved((n) => n + count)}
+      />
+    );
   return (
     <div
       onPaste={paste}
@@ -154,6 +174,16 @@ function UploadPage() {
           <div className="surface flex flex-col justify-center p-6 sm:p-8">
             <span className="eyebrow">Add your first few pieces</span>
             <div className="mt-6 space-y-3">
+              {finderReady && (
+                <button className="import-source w-full" onClick={() => setFinding(true)}>
+                  <ScanSearch size={22} />
+                  <span>
+                    Find clothes in my photos
+                    <small>Pick everyday outfit photos. No need to photograph each piece</small>
+                  </span>
+                  <ArrowRight size={18} />
+                </button>
+              )}
               <button className="import-source w-full" onClick={() => camera.current?.click()}>
                 <Camera size={22} />
                 <span>
