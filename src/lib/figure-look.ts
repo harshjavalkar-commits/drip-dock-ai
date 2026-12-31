@@ -18,5 +18,5 @@ export const DEFAULT_LOOK: FigureLook = {
   skin: SKIN_TONES[2]!,
   hair: "short",
   hairColor: HAIR_COLORS[0]!,
-  pixel: true,
+  pixel: false,
 };

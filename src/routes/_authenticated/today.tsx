@@ -2,6 +2,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, Check, Maximize, RefreshCw, SlidersHorizontal } from "lucide-react";
 import { degrees, LazyFigure } from "@/components/today/TodayCard";
+import { Scene } from "@/components/today/Scene";
 import { TodaySettings, useFigureLook } from "@/components/today/TodaySettings";
 import { useToday } from "@/hooks/useToday";
 import { umbrella } from "@/lib/today";
@@ -99,13 +100,12 @@ function TodayDisplay() {
 
         {fit ? (
           <>
-            <Suspense fallback={<div />}>
-              <LazyFigure
-                items={pieces}
-                look={look}
-                className="min-h-0 landscape:col-start-1 landscape:row-span-2 landscape:row-start-1"
-              />
-            </Suspense>
+            <div className="relative my-5 min-h-0 overflow-hidden rounded-3xl landscape:col-start-1 landscape:row-span-2 landscape:row-start-1 landscape:my-0">
+              <Scene weather={weather} hour={now.getHours()} />
+              <Suspense>
+                <LazyFigure items={pieces} look={look} className="h-full" />
+              </Suspense>
+            </div>
             <div className="landscape:col-start-2 landscape:self-end">
               <ul className="space-y-1.5">
                 {pieces.slice(0, 5).map((item) => (

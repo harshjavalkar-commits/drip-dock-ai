@@ -10,7 +10,8 @@ character is dressed automatically instead of by hand in Blender.
 | --- | --- |
 | Daily pick (`src/lib/today.ts`) | Rules on the device, no AI. Same outfit all day. Today's plan always wins. Tops worn in the last 6 days rest. An unsuitable piece is only used when its slot has nothing else. |
 | Weather (`src/lib/weather.ts`) | Open-Meteo, for a city the person types, saved in `profiles.home_city`. The day's first forecast decides the outfit, so later changes don't swap it. With no city or no answer, the season decides and Home says so. |
-| Character (`src/lib/figure.ts`) | A 3D figure whose clothes are shaped by category. The front is painted with the real cutout. Pixel or smooth style, with skin tone, hair and hair colour. |
+| Character (`src/lib/figure.ts`, `scripts/figure`) | A sculpted 3D figure drawn like an illustration: three flat tones, ink outlines and a drawn face that blinks. 24 clothing and accessory shapes with collars, cuffs, folds, buttons and soles, five hairstyles, skin tone and hair colour. The front of a garment is painted with its real cutout. An optional pixel style. |
+| Scene (`src/components/today/Scene.tsx`) | The backdrop follows the day's sky and the hour: clear, cloudy, rain, snow, dusk and night. |
 | Phone display (`/today`) | Full screen, keeps the screen on, changes at midnight, checks for changes every 5 minutes, dims from 11 PM to 6 AM, and drifts a few pixels to protect OLED screens. Portrait and landscape. |
 | Home card | The same outfit, with Wear this, Swap, Open in Studio, Phone display and Settings. |
 
@@ -25,6 +26,12 @@ stays on the device where it was made until then. Character settings are also pe
 - A photo that still has its background is not painted on. The garment's labelled colour is used.
 - Earrings, rings and other small accessories are listed by name but not drawn.
 - MiniYou pictures are flat images, so they can't turn. The figure is separate for now.
+
+## Changing the shapes
+
+The body, clothes and hair are written as formulas in `scripts/figure/shapes.ts` and `locks.ts`. `npm run figure` turns
+them into the files in `public/figure`; add names to rebuild only some, such as `npm run figure coat hoodie`. The app only
+loads the shapes an outfit needs. No outside models are used, so there is nothing to license.
 
 ## Setting up the phone
 
@@ -41,8 +48,8 @@ From published specifications, not tried on the phone itself:
   Android 8 or 9 needs updating first. When Chrome drops Android 10, the installed version should keep working for a
   while without security updates.
 - Keeping the screen on has worked [since Chrome 84](https://developer.chrome.com/docs/capabilities/web-apis/wake-lock).
-- The figure avoids shadows and effects, draws about 170 pixel rows in pixel style, and is limited to 25 frames a
-  second to keep an always-on phone cool. Heat over a full day needs checking on the real phone.
+- An outfit is about 30,000 to 60,000 triangles, drawn twice for the outlines, with no shadow maps or effects. The figure
+  is limited to about 30 frames a second to keep an always-on phone cool. Heat over a full day needs checking on the real phone.
 - Leaving any old phone charging all the time wears its battery. A timer plug helps.
 
 ## Next

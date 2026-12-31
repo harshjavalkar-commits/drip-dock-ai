@@ -172,7 +172,7 @@ await night.clock.install({ time: new Date("2027-01-04T23:58:30") });
 await night.goto(`${base}/today`);
 await night.getByText("Monday").waitFor();
 await night.locator("canvas").waitFor();
-await night.clock.runFor(120_000);
+await night.clock.fastForward(120_000);
 await night.getByText("Tuesday").waitFor();
 await night.locator("li").first().waitFor();
 assert.equal(await night.locator("main > div").evaluate((e) => e.style.opacity), "0.35");

@@ -76,3 +76,4 @@ Plans saved east of UTC before the fix may sit one day early. They were not chan
 
 - **2026-12-31**: Audit, backup and backend recovery. Dock Studio, styling engine, Home, new navigation, bug fixes above, 19 unit tests and a Studio browser test.
 - **2026-12-31**: Today's fit: weather-aware daily pick, 3D character, phone display and Home card. 9 more unit tests and a browser test. Added `three` for the character; it loads only where the character is shown.
+- **2026-12-31**: Rebuilt the character after feedback that it looked basic and chopped: sculpted body and clothes, drawn face, outlines, hair in locks, weather scene.

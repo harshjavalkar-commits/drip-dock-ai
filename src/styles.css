@@ -467,3 +467,22 @@ label:has(input[type="file"]) {
     height: 100dvh;
   }
 }
+
+/* Weather in the Today's fit scene. One loop moves the pattern by exactly its own height. */
+.scene-rain {
+  animation: scene-fall 1.6s linear infinite;
+}
+.scene-snow {
+  animation: scene-fall 14s linear infinite;
+}
+@keyframes scene-fall {
+  to {
+    transform: translateY(400px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene-rain,
+  .scene-snow {
+    animation: none;
+  }
+}

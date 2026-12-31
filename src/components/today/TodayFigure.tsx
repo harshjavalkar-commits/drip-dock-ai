@@ -57,7 +57,7 @@ export default function TodayFigure({
   }, [look.pixel]);
   useEffect(() => {
     if (fabrics)
-      stage.current?.dress(
+      void stage.current?.dress(
         items.map((item, i) => ({ item, fabric: fabrics[i]! })),
         look,
       );

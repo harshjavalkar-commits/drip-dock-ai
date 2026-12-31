@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { Link } from "@tanstack/react-router";
 import { Check, CloudSun, Layers3, MonitorSmartphone, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Scene } from "@/components/today/Scene";
 import { TodaySettings, useFigureLook } from "@/components/today/TodaySettings";
 import { useToday } from "@/hooks/useToday";
 import { SLOT_LABELS } from "@/lib/styling";
@@ -28,13 +29,12 @@ export function TodayCard() {
       aria-labelledby="today-title"
       className="surface grid overflow-hidden md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]"
     >
-      <Suspense fallback={<div className="h-80 bg-muted md:h-auto" />}>
-        <LazyFigure
-          items={pieces}
-          look={look}
-          className="h-80 bg-muted md:h-auto md:min-h-[26rem]"
-        />
-      </Suspense>
+      <div className="relative h-96 overflow-hidden md:h-auto md:min-h-[28rem]">
+        <Scene weather={weather} hour={today.now.getHours()} />
+        <Suspense>
+          <LazyFigure items={pieces} look={look} className="h-full" />
+        </Suspense>
+      </div>
       <div className="flex flex-col p-5 sm:p-7">
         <h2 id="today-title" className="text-4xl">
           {fit.source === "plan" ? fit.title : "Today's fit"}
