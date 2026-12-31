@@ -1,13 +1,16 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   BarChart3,
   CalendarDays,
+  GalleryVertical,
   Heart,
+  House,
   LayoutGrid,
   Layers3,
   Luggage,
   Plus,
+  Smile,
   Sparkles,
   UserRound,
   LogOut,
@@ -17,21 +20,26 @@ import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 
 export const NAV = [
-  { to: "/looks", label: "Looks", icon: Layers3 },
-  { to: "/dock", label: "Dock", icon: LayoutGrid },
-  { to: "/miniyou", label: "MiniYou", icon: UserRound },
-  { to: "/upload", label: "Add", icon: Plus },
-
+  { to: "/home", label: "Home", icon: House },
+  { to: "/dock", label: "Wardrobe", icon: LayoutGrid },
+  { to: "/studio", label: "Studio", icon: Layers3 },
   { to: "/stylist", label: "Stylist", icon: Sparkles },
-  { to: "/analytics", label: "Analytics", icon: BarChart3 },
-  { to: "/wishlist", label: "Wishlist", icon: Heart },
-  { to: "/calendar", label: "Calendar", icon: CalendarDays },
+  { to: "/calendar", label: "Planner", icon: CalendarDays },
+] as const;
+export const MORE_NAV = [
+  { to: "/upload", label: "Add clothes", icon: Plus },
+  { to: "/looks", label: "Quick cards", icon: GalleryVertical },
   { to: "/packing", label: "Packing", icon: Luggage },
+  { to: "/analytics", label: "Insights", icon: BarChart3 },
+  { to: "/wishlist", label: "Wishlist", icon: Heart },
+  { to: "/miniyou", label: "MiniYou", icon: Smile },
 ] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  // The studio is a workspace: it fills the screen instead of sitting in a page column.
+  const workspace = useRouterState({ select: (s) => s.location.pathname === "/studio" });
 
   async function signOut() {
     await queryClient.cancelQueries();
@@ -44,16 +52,19 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="room min-h-screen">
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-border bg-sidebar px-4 py-6 lg:flex">
-        <Link to="/looks" className="px-3 pb-8">
+        <Link to="/home" className="px-3 pb-8">
           <span className="display text-2xl">DripDock</span>
-          <span className="eyebrow mt-1 block">Your personal fashion world</span>
+          <span className="eyebrow mt-1 block">Your fashion playground</span>
         </Link>
         <nav className="flex flex-1 flex-col gap-1">
-          {NAV.map((item) => (
+          {[...NAV, ...MORE_NAV].map((item, index) => (
             <Link
               key={item.to}
               to={item.to}
-              className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground data-[status=active]:bg-accent data-[status=active]:text-foreground"
+              className={cn(
+                "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground data-[status=active]:bg-accent data-[status=active]:text-foreground",
+                index === NAV.length && "mt-5",
+              )}
             >
               <item.icon className="h-4 w-4" strokeWidth={1.5} />
               {item.label}
@@ -79,8 +90,13 @@ export function AppShell({ children }: { children: ReactNode }) {
       </aside>
 
       {/* Mobile top bar */}
-      <header className="sticky top-0 z-30 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 border-b border-border bg-background/85 px-5 py-3.5 backdrop-blur-xl lg:hidden">
-        <Link to="/looks" className="display truncate text-xl">
+      <header
+        className={cn(
+          "sticky top-0 z-30 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 border-b border-border bg-background/85 px-5 py-3.5 backdrop-blur-xl lg:hidden",
+          workspace && "hidden",
+        )}
+      >
+        <Link to="/home" className="display truncate text-xl">
           DripDock
         </Link>
         <Link
@@ -92,16 +108,18 @@ export function AppShell({ children }: { children: ReactNode }) {
         </Link>
       </header>
 
-      <main className="pb-28 lg:pb-16 lg:pl-60">
-        <div className="mx-auto w-full max-w-5xl px-5 py-8 sm:px-8 lg:py-14">{children}</div>
-      </main>
+      {workspace ? (
+        <main className="workspace flex flex-col lg:pl-60">{children}</main>
+      ) : (
+        <main className="pb-28 lg:pb-16 lg:pl-60">
+          <div className="mx-auto w-full max-w-5xl px-5 py-8 sm:px-8 lg:py-14">{children}</div>
+        </main>
+      )}
 
       {/* Mobile tab bar */}
       <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/90 px-2 pt-2 backdrop-blur-xl lg:hidden">
         <ul className="flex items-stretch justify-between">
-          {NAV.filter((item) =>
-            ["/looks", "/dock", "/upload", "/miniyou", "/profile"].includes(item.to),
-          ).map((item) => (
+          {NAV.map((item) => (
             <li key={item.to} className="min-w-0 flex-1">
               <Link
                 to={item.to}

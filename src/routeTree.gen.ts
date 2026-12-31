@@ -16,10 +16,12 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedAnalyticsRouteImport } from './routes/_authenticated/analytics'
 import { Route as AuthenticatedCalendarRouteImport } from './routes/_authenticated/calendar'
 import { Route as AuthenticatedDockRouteImport } from './routes/_authenticated/dock'
+import { Route as AuthenticatedHomeRouteImport } from './routes/_authenticated/home'
 import { Route as AuthenticatedLooksRouteImport } from './routes/_authenticated/looks'
 import { Route as AuthenticatedMiniyouRouteImport } from './routes/_authenticated/miniyou'
 import { Route as AuthenticatedPackingRouteImport } from './routes/_authenticated/packing'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
+import { Route as AuthenticatedStudioRouteImport } from './routes/_authenticated/studio'
 import { Route as AuthenticatedStylistRouteImport } from './routes/_authenticated/stylist'
 import { Route as AuthenticatedUploadRouteImport } from './routes/_authenticated/upload'
 import { Route as AuthenticatedWishlistRouteImport } from './routes/_authenticated/wishlist'
@@ -59,6 +61,11 @@ const AuthenticatedDockRoute = AuthenticatedDockRouteImport.update({
   path: '/dock',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedHomeRoute = AuthenticatedHomeRouteImport.update({
+  id: '/home',
+  path: '/home',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedLooksRoute = AuthenticatedLooksRouteImport.update({
   id: '/looks',
   path: '/looks',
@@ -77,6 +84,11 @@ const AuthenticatedPackingRoute = AuthenticatedPackingRouteImport.update({
 const AuthenticatedProfileRoute = AuthenticatedProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedStudioRoute = AuthenticatedStudioRouteImport.update({
+  id: '/studio',
+  path: '/studio',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedStylistRoute = AuthenticatedStylistRouteImport.update({
@@ -107,10 +119,12 @@ export interface FileRoutesByFullPath {
   '/analytics': typeof AuthenticatedAnalyticsRoute
   '/calendar': typeof AuthenticatedCalendarRoute
   '/dock': typeof AuthenticatedDockRoute
+  '/home': typeof AuthenticatedHomeRoute
   '/looks': typeof AuthenticatedLooksRoute
   '/miniyou': typeof AuthenticatedMiniyouRoute
   '/packing': typeof AuthenticatedPackingRoute
   '/profile': typeof AuthenticatedProfileRoute
+  '/studio': typeof AuthenticatedStudioRoute
   '/stylist': typeof AuthenticatedStylistRoute
   '/upload': typeof AuthenticatedUploadRoute
   '/wishlist': typeof AuthenticatedWishlistRoute
@@ -123,10 +137,12 @@ export interface FileRoutesByTo {
   '/analytics': typeof AuthenticatedAnalyticsRoute
   '/calendar': typeof AuthenticatedCalendarRoute
   '/dock': typeof AuthenticatedDockRoute
+  '/home': typeof AuthenticatedHomeRoute
   '/looks': typeof AuthenticatedLooksRoute
   '/miniyou': typeof AuthenticatedMiniyouRoute
   '/packing': typeof AuthenticatedPackingRoute
   '/profile': typeof AuthenticatedProfileRoute
+  '/studio': typeof AuthenticatedStudioRoute
   '/stylist': typeof AuthenticatedStylistRoute
   '/upload': typeof AuthenticatedUploadRoute
   '/wishlist': typeof AuthenticatedWishlistRoute
@@ -141,10 +157,12 @@ export interface FileRoutesById {
   '/_authenticated/analytics': typeof AuthenticatedAnalyticsRoute
   '/_authenticated/calendar': typeof AuthenticatedCalendarRoute
   '/_authenticated/dock': typeof AuthenticatedDockRoute
+  '/_authenticated/home': typeof AuthenticatedHomeRoute
   '/_authenticated/looks': typeof AuthenticatedLooksRoute
   '/_authenticated/miniyou': typeof AuthenticatedMiniyouRoute
   '/_authenticated/packing': typeof AuthenticatedPackingRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
+  '/_authenticated/studio': typeof AuthenticatedStudioRoute
   '/_authenticated/stylist': typeof AuthenticatedStylistRoute
   '/_authenticated/upload': typeof AuthenticatedUploadRoute
   '/_authenticated/wishlist': typeof AuthenticatedWishlistRoute
@@ -159,10 +177,12 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/calendar'
     | '/dock'
+    | '/home'
     | '/looks'
     | '/miniyou'
     | '/packing'
     | '/profile'
+    | '/studio'
     | '/stylist'
     | '/upload'
     | '/wishlist'
@@ -175,10 +195,12 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/calendar'
     | '/dock'
+    | '/home'
     | '/looks'
     | '/miniyou'
     | '/packing'
     | '/profile'
+    | '/studio'
     | '/stylist'
     | '/upload'
     | '/wishlist'
@@ -192,10 +214,12 @@ export interface FileRouteTypes {
     | '/_authenticated/analytics'
     | '/_authenticated/calendar'
     | '/_authenticated/dock'
+    | '/_authenticated/home'
     | '/_authenticated/looks'
     | '/_authenticated/miniyou'
     | '/_authenticated/packing'
     | '/_authenticated/profile'
+    | '/_authenticated/studio'
     | '/_authenticated/stylist'
     | '/_authenticated/upload'
     | '/_authenticated/wishlist'
@@ -260,6 +284,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDockRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/home': {
+      id: '/_authenticated/home'
+      path: '/home'
+      fullPath: '/home'
+      preLoaderRoute: typeof AuthenticatedHomeRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/looks': {
       id: '/_authenticated/looks'
       path: '/looks'
@@ -286,6 +317,13 @@ declare module '@tanstack/react-router' {
       path: '/profile'
       fullPath: '/profile'
       preLoaderRoute: typeof AuthenticatedProfileRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/studio': {
+      id: '/_authenticated/studio'
+      path: '/studio'
+      fullPath: '/studio'
+      preLoaderRoute: typeof AuthenticatedStudioRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/stylist': {
@@ -323,10 +361,12 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAnalyticsRoute: typeof AuthenticatedAnalyticsRoute
   AuthenticatedCalendarRoute: typeof AuthenticatedCalendarRoute
   AuthenticatedDockRoute: typeof AuthenticatedDockRoute
+  AuthenticatedHomeRoute: typeof AuthenticatedHomeRoute
   AuthenticatedLooksRoute: typeof AuthenticatedLooksRoute
   AuthenticatedMiniyouRoute: typeof AuthenticatedMiniyouRoute
   AuthenticatedPackingRoute: typeof AuthenticatedPackingRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
+  AuthenticatedStudioRoute: typeof AuthenticatedStudioRoute
   AuthenticatedStylistRoute: typeof AuthenticatedStylistRoute
   AuthenticatedUploadRoute: typeof AuthenticatedUploadRoute
   AuthenticatedWishlistRoute: typeof AuthenticatedWishlistRoute
@@ -337,10 +377,12 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAnalyticsRoute: AuthenticatedAnalyticsRoute,
   AuthenticatedCalendarRoute: AuthenticatedCalendarRoute,
   AuthenticatedDockRoute: AuthenticatedDockRoute,
+  AuthenticatedHomeRoute: AuthenticatedHomeRoute,
   AuthenticatedLooksRoute: AuthenticatedLooksRoute,
   AuthenticatedMiniyouRoute: AuthenticatedMiniyouRoute,
   AuthenticatedPackingRoute: AuthenticatedPackingRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
+  AuthenticatedStudioRoute: AuthenticatedStudioRoute,
   AuthenticatedStylistRoute: AuthenticatedStylistRoute,
   AuthenticatedUploadRoute: AuthenticatedUploadRoute,
   AuthenticatedWishlistRoute: AuthenticatedWishlistRoute,

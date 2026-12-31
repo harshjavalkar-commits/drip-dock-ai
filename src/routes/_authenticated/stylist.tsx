@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Bookmark, Loader2, Sparkles } from "lucide-react";
+import { Bookmark, Layers3, Loader2, Shuffle, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/hooks/useAuth";
@@ -12,6 +12,7 @@ import { ItemImage } from "@/components/ItemImage";
 import { PageHeader } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { currentSeason, generateOutfitsLocally, outfitKey } from "@/lib/styling";
 import { cn } from "@/lib/utils";
 import { OCCASIONS } from "@/lib/wardrobe";
 
@@ -42,13 +43,37 @@ function Stylist() {
   const [notes, setNotes] = useState("");
   const [results, setResults] = useState<GeneratedOutfit[]>([]);
 
+  // Works offline and without AI credits, from the details recorded on each piece.
+  function matchLocally() {
+    const styled = generateOutfitsLocally({
+      items,
+      occasion,
+      season: currentSeason(),
+      count: 3,
+      avoid: results.map((r) => outfitKey(r.item_ids)),
+    }).filter((outfit) => outfit.ids.length > 1);
+    if (!styled.length) {
+      toast("No other combinations yet. Add more pieces to your wardrobe.");
+      return;
+    }
+    setResults(
+      styled.map((outfit) => ({
+        title: `${outfit.style} look`,
+        score: outfit.score,
+        explanation: outfit.reasons.join(" "),
+        item_ids: outfit.ids,
+      })),
+    );
+  }
+
   const byId = new Map(items.map((item) => [item.id, item]));
 
   const run = useMutation({
     mutationFn: async () => generate({ data: { occasion, notes: notes.trim() || undefined } }),
     onSuccess: (data) => {
       setResults(data);
-      if (data.length === 0) toast.error("The stylist couldn't build a full look — add more pieces.");
+      if (data.length === 0)
+        toast.error("The stylist couldn't build a full look — add more pieces.");
     },
     onError: (error: Error) => toast.error("Stylist unavailable", { description: error.message }),
   });
@@ -78,12 +103,14 @@ function Stylist() {
     score,
     explanation,
     itemIds,
+    outfitId,
     onSave,
   }: {
     title: string;
     score: number | null;
     explanation: string | null;
     itemIds: string[];
+    outfitId?: string;
     onSave?: () => void;
   }) {
     return (
@@ -126,6 +153,14 @@ function Stylist() {
             );
           })}
         </div>
+
+        <Link
+          to="/studio"
+          search={outfitId ? { outfit: outfitId } : { items: itemIds.join(",") }}
+          className="mt-4 inline-flex min-h-10 items-center gap-2 text-sm underline underline-offset-4"
+        >
+          <Layers3 size={15} strokeWidth={1.5} /> Edit in Studio
+        </Link>
 
         {explanation ? (
           <p className="mt-5 border-t border-border pt-4 text-sm leading-relaxed text-muted-foreground">
@@ -180,7 +215,17 @@ function Stylist() {
           ) : (
             <Sparkles className="mr-2 h-4 w-4" strokeWidth={1.5} />
           )}
-          {run.isPending ? "Styling…" : "Generate outfits"}
+          {run.isPending ? "Styling…" : "Ask the AI stylist"}
+        </Button>
+        <Button
+          size="lg"
+          variant="outline"
+          className="mt-3 w-full rounded-full bg-card sm:ml-2 sm:mt-5 sm:w-auto"
+          disabled={run.isPending || items.length < 2}
+          onClick={matchLocally}
+        >
+          <Shuffle className="mr-2 h-4 w-4" strokeWidth={1.5} />
+          Quick match, no AI
         </Button>
         {items.length < 2 ? (
           <p className="mt-3 text-xs text-muted-foreground">
@@ -211,6 +256,7 @@ function Stylist() {
           {saved.map((outfit) => (
             <OutfitCard
               key={outfit.id}
+              outfitId={outfit.id}
               title={outfit.title}
               score={outfit.score}
               explanation={outfit.explanation}

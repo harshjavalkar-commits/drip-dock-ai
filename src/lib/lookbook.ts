@@ -1,5 +1,6 @@
 import {
   BOTTOM_CATEGORIES,
+  FULL_BODY_CATEGORIES,
   SHOE_CATEGORIES,
   TOP_CATEGORIES,
   type ClothingItem,
@@ -15,7 +16,7 @@ export type LookTheme = keyof typeof LOOK_THEMES;
 export const SLOTS = ["All", "Tops", "Bottoms", "Shoes", "Extras"] as const;
 export type LookSlot = (typeof SLOTS)[number];
 export function itemSlot(category: string): LookSlot {
-  if (TOP_CATEGORIES.includes(category)) return "Tops";
+  if (TOP_CATEGORIES.includes(category) || FULL_BODY_CATEGORIES.includes(category)) return "Tops";
   if (BOTTOM_CATEGORIES.includes(category)) return "Bottoms";
   if (SHOE_CATEGORIES.includes(category)) return "Shoes";
   return "Extras";

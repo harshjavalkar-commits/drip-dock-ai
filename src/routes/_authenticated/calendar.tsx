@@ -1,10 +1,12 @@
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/hooks/useAuth";
+import { localDate } from "@/lib/lookbook";
+import { logWears } from "@/lib/outfits";
 import { useItems, useOutfits, usePlans } from "@/lib/queries";
 import { PageHeader } from "@/components/AppShell";
 import { ItemImage } from "@/components/ItemImage";
@@ -36,8 +38,6 @@ export const Route = createFileRoute("/_authenticated/calendar")({
   component: CalendarPage,
 });
 
-const iso = (date: Date) => date.toISOString().slice(0, 10);
-
 function monthMatrix(anchor: Date) {
   const first = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
   const offset = (first.getDay() + 6) % 7;
@@ -57,7 +57,7 @@ function CalendarPage() {
   const queryClient = useQueryClient();
 
   const [anchor, setAnchor] = useState(() => new Date());
-  const [selected, setSelected] = useState(() => iso(new Date()));
+  const [selected, setSelected] = useState(() => localDate(new Date()));
   const [title, setTitle] = useState("");
   const [occasion, setOccasion] = useState("Casual");
   const [outfitId, setOutfitId] = useState("none");
@@ -97,12 +97,33 @@ function CalendarPage() {
       if (error) throw error;
     },
     onSuccess: invalidate,
+    onError: (error: Error) => toast.error("Couldn't remove plan", { description: error.message }),
+  });
+
+  const wore = useMutation({
+    mutationFn: async (itemIds: string[]) => {
+      if (!user) throw new Error("Not signed in");
+      return logWears(
+        user.id,
+        itemIds.filter((id) => byId.has(id)),
+        selected,
+      );
+    },
+    onSuccess: (count) => {
+      queryClient.invalidateQueries({ queryKey: ["items"] });
+      toast.success(
+        count
+          ? `Logged ${count} ${count === 1 ? "piece" : "pieces"} as worn`
+          : "Already logged for this day",
+      );
+    },
+    onError: (error: Error) => toast.error("Couldn't log wear", { description: error.message }),
   });
 
   return (
     <>
       <PageHeader
-        eyebrow="Calendar"
+        eyebrow="Planner"
         title="Plan the week"
         description="Assign saved outfits to dates so mornings stay effortless."
       />
@@ -143,7 +164,7 @@ function CalendarPage() {
           <div className="mt-2 grid grid-cols-7 gap-1">
             {days.map((day, index) => {
               if (!day) return <span key={`empty-${index}`} />;
-              const key = iso(day);
+              const key = localDate(day);
               const planned = planByDate.has(key);
               return (
                 <button
@@ -207,6 +228,16 @@ function CalendarPage() {
                   );
                 })}
               </div>
+              {selectedPlan.item_ids.length > 0 && selected <= localDate() ? (
+                <Button
+                  variant="outline"
+                  className="mt-4 w-full rounded-full bg-card"
+                  disabled={wore.isPending}
+                  onClick={() => wore.mutate(selectedPlan.item_ids)}
+                >
+                  <Check className="mr-1.5 h-4 w-4" strokeWidth={1.5} />I wore this
+                </Button>
+              ) : null}
             </div>
           ) : (
             <div className="mt-4 space-y-4">
@@ -260,7 +291,7 @@ function CalendarPage() {
               </Button>
               {outfits.length === 0 ? (
                 <p className="text-xs text-muted-foreground">
-                  Save an outfit in the Stylist to attach the actual pieces.
+                  Save a look in the Studio to attach the actual pieces.
                 </p>
               ) : null}
             </div>

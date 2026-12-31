@@ -8,13 +8,13 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "DripDock turns Your world. already own into outfits worth wearing. Collect your real clothes, create personal outfit cards and share your signature looks.",
+          "DripDock turns the clothes you already own into outfits worth wearing. Collect your real clothes, style them on a canvas and share your signature looks.",
       },
       { property: "og:title", content: "DripDock — Your wardrobe. Your world." },
       {
         property: "og:description",
         content:
-          "DripDock turns Your world. already own into outfits worth wearing. Collect your real clothes, create personal outfit cards and share your signature looks.",
+          "DripDock turns the clothes you already own into outfits worth wearing. Collect your real clothes, style them on a canvas and share your signature looks.",
       },
     ],
   }),

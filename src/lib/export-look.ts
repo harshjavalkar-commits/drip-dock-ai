@@ -60,7 +60,7 @@ export async function exportLook(input: {
     ctx.fillStyle = p.background;
     ctx.fillRect(0, 0, c.width, c.height);
     ctx.fillStyle = p.ink;
-    ctx.font = '22px "DM Sans", sans-serif';
+    ctx.font = '22px "DM Sans Variable", "DM Sans", sans-serif';
     ctx.fillText("THE PERSONAL STYLE ISSUE", 76, 88);
     ctx.textAlign = "right";
     ctx.fillText(input.mood.toUpperCase(), 1004, 88);
@@ -90,7 +90,7 @@ export async function exportLook(input: {
     ctx.lineTo(1004, 1120);
     ctx.stroke();
     ctx.globalAlpha = 1;
-    ctx.font = '20px "DM Sans", sans-serif';
+    ctx.font = '20px "DM Sans Variable", "DM Sans", sans-serif';
     ctx.fillText("WORN YOUR WAY", 76, 1162);
     ctx.font = '64px "Instrument Serif", Georgia, serif';
     ctx.fillText(
@@ -98,7 +98,7 @@ export async function exportLook(input: {
       76,
       1230,
     );
-    ctx.font = '22px "DM Sans", sans-serif';
+    ctx.font = '22px "DM Sans Variable", "DM Sans", sans-serif';
     ctx.fillText("My wardrobe. My point of view.", 76, 1270);
     if (input.miniYouPath) {
       const avatar = await loadImage(input.miniYouPath);

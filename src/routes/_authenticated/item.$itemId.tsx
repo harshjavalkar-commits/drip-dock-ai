@@ -3,6 +3,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarPlus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { logWears } from "@/lib/outfits";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/hooks/useAuth";
 import { PageHeader } from "@/components/AppShell";
@@ -66,7 +67,10 @@ function ItemDetail() {
     mutationFn: async () => {
       if (!user || !values) throw new Error("Missing data");
       const { user_id: _ignored, ...payload } = toPayload(values, user.id);
-      const { error } = await supabase.from("clothing_items").update(payload as never).eq("id", itemId);
+      const { error } = await supabase
+        .from("clothing_items")
+        .update(payload as never)
+        .eq("id", itemId);
       if (error) throw error;
     },
     onSuccess: () => {
@@ -93,20 +97,11 @@ function ItemDetail() {
   const logWear = useMutation({
     mutationFn: async () => {
       if (!user || !item) throw new Error("Missing data");
-      const today = new Date().toISOString().slice(0, 10);
-      const { error } = await supabase
-        .from("wear_logs")
-        .insert({ user_id: user.id, item_id: item.id, worn_on: today });
-      if (error) throw error;
-      const { error: updateError } = await supabase
-        .from("clothing_items")
-        .update({ wear_count: item.wear_count + 1, last_worn_at: today })
-        .eq("id", item.id);
-      if (updateError) throw updateError;
+      return logWears(user.id, [item.id]);
     },
-    onSuccess: () => {
+    onSuccess: (count) => {
       invalidate();
-      toast.success("Wear logged");
+      toast.success(count ? "Wear logged" : "Already logged today");
     },
     onError: () => toast.error("Couldn't log wear"),
   });

@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/hooks/useAuth";
 import { useItems } from "@/lib/queries";
-import { NAV, PageHeader } from "@/components/AppShell";
+import { MORE_NAV, PageHeader } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -102,9 +102,7 @@ function Profile() {
       />
 
       <nav aria-label="More wardrobe tools" className="mb-6 flex flex-wrap gap-2 lg:hidden">
-        {NAV.filter((item) =>
-          ["/stylist", "/analytics", "/wishlist", "/calendar", "/packing"].includes(item.to),
-        ).map((item) => (
+        {MORE_NAV.map((item) => (
           <Link
             key={item.to}
             to={item.to}

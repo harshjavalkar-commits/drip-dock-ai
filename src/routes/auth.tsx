@@ -38,10 +38,10 @@ function AuthPage() {
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
-      if (data.session) navigate({ to: "/looks", replace: true });
+      if (data.session) navigate({ to: "/home", replace: true });
     });
     const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
-      if (session) navigate({ to: "/looks", replace: true });
+      if (session) navigate({ to: "/home", replace: true });
     });
     return () => sub.subscription.unsubscribe();
   }, [navigate]);
@@ -80,7 +80,7 @@ function AuthPage() {
           },
         });
         if (error) throw error;
-        if (data.session) await navigate({ to: "/looks", replace: true });
+        if (data.session) await navigate({ to: "/home", replace: true });
         else setSent("confirm");
       } else {
         const { error } = await supabase.auth.signInWithPassword({
@@ -88,7 +88,7 @@ function AuthPage() {
           password,
         });
         if (error) throw error;
-        await navigate({ to: "/looks", replace: true });
+        await navigate({ to: "/home", replace: true });
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : "Could not complete your request.";

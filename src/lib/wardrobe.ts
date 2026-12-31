@@ -4,16 +4,24 @@ export const CATEGORIES = [
   "T-Shirts",
   "Shirts",
   "Polos",
+  "Tops",
   "Hoodies",
   "Jackets",
+  "Coats",
   "Sweaters",
   "Jeans",
   "Trousers",
   "Shorts",
+  "Skirts",
+  "Dresses",
+  "Ethnic wear",
   "Shoes",
+  "Formal shoes",
   "Sneakers",
   "Boots",
+  "Sandals",
   "Watches",
+  "Jewellery",
   "Rings",
   "Bracelets",
   "Necklaces",
@@ -24,12 +32,15 @@ export const CATEGORIES = [
   "Other accessories",
 ] as const;
 
-export const TOP_CATEGORIES = ["T-Shirts", "Shirts", "Polos", "Hoodies", "Sweaters"];
-export const BOTTOM_CATEGORIES = ["Jeans", "Trousers", "Shorts"];
-export const SHOE_CATEGORIES = ["Shoes", "Sneakers", "Boots"];
-export const OUTERWEAR_CATEGORIES = ["Jackets"];
+export const TOP_CATEGORIES = ["T-Shirts", "Shirts", "Polos", "Tops", "Hoodies", "Sweaters"];
+export const BOTTOM_CATEGORIES = ["Jeans", "Trousers", "Shorts", "Skirts"];
+/** Pieces that dress the whole body, so they replace a top and a bottom. */
+export const FULL_BODY_CATEGORIES = ["Dresses", "Ethnic wear"];
+export const SHOE_CATEGORIES = ["Shoes", "Formal shoes", "Sneakers", "Boots", "Sandals"];
+export const OUTERWEAR_CATEGORIES = ["Jackets", "Coats"];
 export const ACCESSORY_CATEGORIES = [
   "Watches",
+  "Jewellery",
   "Rings",
   "Bracelets",
   "Necklaces",
@@ -139,8 +150,8 @@ export const ESSENTIALS: { label: string; categories: string[] }[] = [
   { label: "Denim", categories: ["Jeans"] },
   { label: "Tailored trousers", categories: ["Trousers"] },
   { label: "Clean sneakers", categories: ["Sneakers"] },
-  { label: "Leather shoes or boots", categories: ["Shoes", "Boots"] },
-  { label: "A good jacket", categories: ["Jackets"] },
+  { label: "Leather shoes or boots", categories: ["Shoes", "Formal shoes", "Boots"] },
+  { label: "A good jacket", categories: ["Jackets", "Coats"] },
   { label: "A belt", categories: ["Belts"] },
   { label: "A watch", categories: ["Watches"] },
 ];
@@ -197,6 +208,11 @@ export type Outfit = {
   explanation: string | null;
   item_ids: string[];
   created_at: string;
+  /** Added by migrations/dock_studio.sql; absent until that has run. */
+  canvas?: unknown;
+  description?: string | null;
+  tags?: string[];
+  favorite?: boolean;
 };
 
 export type CalendarPlan = {
