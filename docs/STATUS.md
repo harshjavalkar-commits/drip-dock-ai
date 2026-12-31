@@ -55,10 +55,11 @@ Plans saved east of UTC before the fix may sit one day early. They were not chan
 
 1. **Ship this.** Run `migrations/dock_studio.sql`, then merge and publish. The order matters: saving in Studio needs the new columns.
 2. **Better cutouts.** Real garment segmentation on the device, with automatic category and colour suggestions. Everything visual depends on cutout quality, and the engine depends on colours being filled in.
-3. **Wardrobe at scale.** Thumbnails, bulk edit, sorting, archive, duplicates. Today every grid loads full-size cutouts.
-4. **Conversational stylist** that reads the wardrobe, saved and rejected looks, and weather.
-5. **Collections, week view, repeat detection.**
-6. **Sharing**, starting with private-by-default links, then profiles and remix.
+3. **Today's fit.** One weather-aware outfit each morning, with MiniYou. See [the proposal](TODAYS_FIT.md).
+4. **Wardrobe at scale.** Thumbnails, bulk edit, sorting, archive, duplicates. Today every grid loads full-size cutouts.
+5. **Conversational stylist** that reads the wardrobe, saved and rejected looks, and weather.
+6. **Collections, week view, repeat detection.**
+7. **Sharing**, starting with private-by-default links, then profiles and remix.
 
 ## Known limits
 
