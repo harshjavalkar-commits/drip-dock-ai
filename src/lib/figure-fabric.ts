@@ -1,9 +1,10 @@
 import type { ClothingItem } from "./wardrobe";
 import { slotOf } from "./styling";
+import { readRecipe, type Pixels } from "./garment-recipe";
 
 /**
- * Turns a garment photo into what the character needs: a picture that covers the whole piece,
- * front and back, and the cut of the piece (neckline, straps, sleeves, length).
+ * Turns a garment photo into what the character needs: a clean drawing of its cloth, front and
+ * back (see garment-recipe.ts), and its cut (neckline, straps, sleeves, length).
  */
 
 export type Garment = Pick<ClothingItem, "id" | "category" | "color" | "pattern"> & {
@@ -107,7 +108,6 @@ export const CUT_REACH = 0.168;
 const LOWEST = 1.085;
 const WIDTH = 256;
 const HEIGHT = 384;
-const REPEATS = ["Striped", "Checked", "Plaid", "Floral", "Camo", "Textured"];
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const ramp = (a: number, b: number, v: number) => clamp((v - a) / (b - a), 0, 1);
@@ -133,7 +133,6 @@ export function readFabric(image: ImageBitmap, item: Garment): Fabric {
   // The left and right edge of the cloth in every row
   const edges: ([number, number] | null)[] = [];
   let count = 0;
-  const buckets = new Map<number, [number, number, number, number]>();
   for (let y = 0; y < h; y++) {
     let a = -1;
     let b = -1;
@@ -142,25 +141,11 @@ export function readFabric(image: ImageBitmap, item: Garment): Fabric {
       if (a < 0) a = x;
       b = x;
       count++;
-      const i = (y * w + x) * 4;
-      const key = ((data[i]! >> 5) << 6) | ((data[i + 1]! >> 5) << 3) | (data[i + 2]! >> 5);
-      const bucket = buckets.get(key) ?? [0, 0, 0, 0];
-      bucket[0] += data[i]!;
-      bucket[1] += data[i + 1]!;
-      bucket[2] += data[i + 2]!;
-      bucket[3]++;
-      buckets.set(key, bucket);
     }
     edges.push(b - a > 2 ? [a, b] : null);
   }
   // A photo that still has its background would paint the wall onto the clothes.
   if (count < 200 || count > w * h * 0.97) return plainFabric(item);
-  const main = [...buckets.values()].sort((a, b) => b[3] - a[3])[0]!;
-  const color = `rgb(${main
-    .slice(0, 3)
-    .map((v) => Math.round(v / main[3]))
-    .join(",")})`;
-
   const top = edges.findIndex(Boolean);
   const bottom = edges.length - 1 - [...edges].reverse().findIndex(Boolean);
   const tall = bottom - top + 1;
@@ -176,8 +161,16 @@ export function readFabric(image: ImageBitmap, item: Garment): Fabric {
   const slot = slotOf(item.category);
   const base = SHAPES[item.category] ?? "";
   const area = PRINT[base];
+  const [half, low, high] = area ?? [0.19, 0.67, 1.25];
+  // Near the middle, the shader spreads the picture a little narrower than the shape is.
+  const recipe = readRecipe(
+    { data, width: w, height: h },
+    slot === "bottom" || slot === "full" || slot === "outer" ? slot : "top",
+    (2 * half * 0.85) / (stretch(high) - stretch(low)),
+  );
+  if (!recipe) return plainFabric(item);
+  const color = `rgb(${recipe.color.join(",")})`;
   if (!area) return { color, cloth: null, cut: NO_CUT };
-  const [half, low, high] = area;
   const upper = slot !== "bottom";
   const waist = upper
     ? middle(range(slot === "full" ? 0.3 : 0.55, slot === "full" ? 0.5 : 0.9).map(wide))
@@ -203,7 +196,7 @@ export function readFabric(image: ImageBitmap, item: Garment): Fabric {
   const reach = bust ? 1.14 : high;
   const skip = Math.round(((high - reach) / (high - low)) * HEIGHT);
 
-  /* -- The front, flattened out so that cloth reaches from side to side in every row -- */
+  /* -- The photo, flattened out so that cloth reaches from side to side, to read the neckline -- */
   const bounds = bodyEdges();
   const front = document.createElement("canvas");
   front.width = WIDTH;
@@ -226,48 +219,22 @@ export function readFabric(image: ImageBitmap, item: Garment): Fabric {
     );
   }
   readNeck();
-  const photo = paint.getImageData(0, 0, WIDTH, HEIGHT);
-  const sound = soften(photo.data);
-  paint.putImageData(photo, 0, 0);
-  const allOver = REPEATS.includes(item.pattern ?? "");
-  const patch = findPatch(photo.data, sound, allOver);
 
-  /* -- The back: the same cloth where the pattern covers everything, or a plain part of it -- */
+  /* -- The cloth, drawn clean -- */
   const cloth = document.createElement("canvas");
   cloth.width = WIDTH * 2;
   cloth.height = HEIGHT;
   const sheet = cloth.getContext("2d")!;
-  sheet.fillStyle = patch?.color ?? color;
+  sheet.fillStyle = color;
   sheet.fillRect(0, 0, WIDTH * 2, HEIGHT);
-  // A worn piece narrows at the waist and opens at the neck. The same cloth continues there.
-  if (patch) tile(0, patch.everywhere ? 1 : 0.6);
-  sheet.drawImage(front, 0, 0);
-  if (patch?.everywhere || slot === "bottom")
-    sheet.drawImage(cloth, 0, 0, WIDTH, HEIGHT, WIDTH, 0, WIDTH, HEIGHT);
-  // At half strength its folds don't visibly repeat.
-  else if (patch) tile(WIDTH, 0.45);
+  // A print starts below the neckline, as it does on the real piece.
+  const neck = cut.front ? Math.min(...cut.front.slice(0, 7)) : high - 0.06;
+  const space = (high - neck) / (high - low) + 0.02;
+  const down = recipe.print ? Math.max(0, space - recipe.print) * HEIGHT : 0;
+  sheet.drawImage(toCanvas(recipe.front), 0, skip + down, WIDTH, HEIGHT - skip);
+  sheet.fillRect(WIDTH, 0, WIDTH, HEIGHT);
+  sheet.drawImage(toCanvas(recipe.back), WIDTH, skip, WIDTH, HEIGHT - skip);
   return { color, cloth, cut };
-
-  /** Repeats the patch in mirror image, in step with where it was cut from. */
-  function tile(left: number, strength: number) {
-    const { x, y, w: pw, h: ph } = patch!;
-    sheet.save();
-    sheet.beginPath();
-    sheet.rect(left, 0, WIDTH, HEIGHT);
-    sheet.clip();
-    sheet.globalAlpha = strength;
-    for (let row = -Math.ceil(y / ph); y + row * ph < HEIGHT; row++)
-      for (let col = -Math.ceil(x / pw); x + col * pw < WIDTH; col++) {
-        sheet.save();
-        const flipX = col & 1;
-        const flipY = row & 1;
-        sheet.translate(left + x + (col + flipX) * pw, y + (row + flipY) * ph);
-        sheet.scale(flipX ? -1 : 1, flipY ? -1 : 1);
-        sheet.drawImage(front, x, y, pw, ph, 0, 0, pw, ph);
-        sheet.restore();
-      }
-    sheet.restore();
-  }
 
   /** Sleeves stick out past the body. Their depth in the photo gives their length. */
   function readCut(): Cut {
@@ -396,87 +363,15 @@ export function readFabric(image: ImageBitmap, item: Garment): Fabric {
   }
 }
 
-/**
- * Fades out the rim of the cutout, which is often tinted by the background. Returns a running
- * count of pixels that are fully cloth, to test whole rectangles quickly.
- */
-function soften(data: Uint8ClampedArray) {
-  const RIM = 4;
-  const FADE = 6;
-  const depth = new Uint8Array(WIDTH * HEIGHT);
-  const at = (x: number, y: number) =>
-    x < 0 || x >= WIDTH ? 99 : y < 0 || y >= HEIGHT ? 99 : depth[y * WIDTH + x]!;
-  for (let i = 0; i < depth.length; i++) depth[i] = data[i * 4 + 3]! > 200 ? 99 : 0;
-  // Distance to the nearest gap, in two sweeps
-  for (let y = 0; y < HEIGHT; y++)
-    for (let x = 0; x < WIDTH; x++)
-      depth[y * WIDTH + x] = Math.min(at(x, y), at(x - 1, y) + 1, at(x, y - 1) + 1);
-  for (let y = HEIGHT - 1; y >= 0; y--)
-    for (let x = WIDTH - 1; x >= 0; x--)
-      depth[y * WIDTH + x] = Math.min(at(x, y), at(x + 1, y) + 1, at(x, y + 1) + 1);
-  const sound = new Uint32Array((WIDTH + 1) * (HEIGHT + 1));
-  for (let y = 0; y < HEIGHT; y++)
-    for (let x = 0; x < WIDTH; x++) {
-      const i = y * WIDTH + x;
-      data[i * 4 + 3] = 255 * ramp(RIM, RIM + FADE, depth[i]!);
-      sound[(y + 1) * (WIDTH + 1) + x + 1] =
-        (depth[i]! >= RIM + FADE ? 1 : 0) +
-        sound[y * (WIDTH + 1) + x + 1]! +
-        sound[(y + 1) * (WIDTH + 1) + x]! -
-        sound[y * (WIDTH + 1) + x]!;
-    }
-  return sound;
-}
-
-/**
- * Finds a piece of clean cloth to continue the garment with: a large one where the pattern is
- * everywhere, or the plainest one, so that a print on the chest isn't repeated.
- */
-function findPatch(data: Uint8ClampedArray, sound: Uint32Array, allOver: boolean) {
-  const clean = (x: number, y: number, w: number, h: number) => {
-    const c = (i: number, j: number) => sound[j * (WIDTH + 1) + i]!;
-    return c(x + w, y + h) - c(x, y + h) - c(x + w, y) + c(x, y) >= w * h;
-  };
-  const patches = (share: number, rise: number) => {
-    const w = Math.round(WIDTH * share);
-    const h = Math.round(HEIGHT * rise);
-    const found = [];
-    for (let y = 0; y + h <= HEIGHT; y += 12)
-      for (let x = 0; x + w <= WIDTH; x += 10) {
-        if (!clean(x, y, w, h)) continue;
-        const sum = [0, 0, 0];
-        let squares = 0;
-        let n = 0;
-        for (let j = y; j < y + h; j += 3)
-          for (let i = x; i < x + w; i += 3) {
-            for (let c = 0; c < 3; c++) {
-              const v = data[(j * WIDTH + i) * 4 + c]!;
-              sum[c]! += v;
-              squares += v * v;
-            }
-            n++;
-          }
-        const mean = sum.map((v) => v / n);
-        const flat = mean.reduce((total, v) => total + v * v, 0);
-        const spread = Math.sqrt(Math.max(0, squares / n - flat));
-        found.push({ x, y, w, h, spread, color: `rgb(${mean.map(Math.round).join(",")})` });
-      }
-    return found.sort((a, b) => a.spread - b.spread);
-  };
-  for (const size of [0.3, 0.2, 0.12]) {
-    const small = patches(size, size * 0.57);
-    if (!small.length) continue;
-    const calm = small[0]!;
-    const usual = small[small.length >> 1]!;
-    const everywhere = allOver || (calm.spread > 22 && calm.spread > usual.spread * 0.45);
-    if (everywhere)
-      for (const share of [0.8, 0.65, 0.5, 0.4]) {
-        const large = patches(share, share * 0.6);
-        if (large.length) return { ...large[large.length >> 1]!, everywhere };
-      }
-    return { ...(everywhere ? usual : calm), everywhere };
-  }
-  return null;
+function toCanvas({ data, width, height }: Pixels) {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d")!;
+  const image = ctx.createImageData(width, height);
+  image.data.set(data);
+  ctx.putImageData(image, 0, 0);
+  return canvas;
 }
 
 /**

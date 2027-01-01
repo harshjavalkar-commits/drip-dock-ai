@@ -76,11 +76,15 @@ const cards = page.getByRole("checkbox");
 await cards.first().waitFor({ timeout: 60000 });
 await page.getByRole("button", { name: "More photos" }).and(page.locator(":enabled")).waitFor();
 const found = await cards.count();
+// Each card shows a picture and a name. Everything else waits behind Change.
+assert.equal(await page.getByLabel("Piece name").count(), 0);
+await page.screenshot({ path: `${out}/finder-found.png`, fullPage: false });
+const openAll = async () => { const closed = page.getByRole("button", { name: /^Change / }); while (await closed.count()) await closed.first().click(); };
+await openAll();
 const names = await page.getByLabel("Piece name").evaluateAll((all) => all.map((i) => i.value));
 assert.ok(names.includes("Black shirt") && names.some((n) => /jeans/.test(n)), `found ${names}`);
 const out = process.env.DRIPDOCK_TEST_ARTIFACTS || "/tmp/dripdock-test-artifacts";
 await mkdir(out, { recursive: true });
-await page.screenshot({ path: `${out}/finder-found.png`, fullPage: false });
 // One tap corrects the type, and the automatic name follows.
 const shirtCard = page.getByRole("listitem").nth(names.indexOf("Black shirt"));
 await shirtCard.getByRole("button", { name: "Hoodies" }).click();
@@ -118,6 +122,7 @@ await page.getByRole("button", { name: /^Hide \d+ unclear/ }).click();
 const ticked = page.getByRole("checkbox", { checked: true });
 while ((await ticked.count()) > 1) await ticked.last().click();
 
+await openAll();
 await page.getByRole("button", { name: "Tidy edges" }).first().click();
 const dialog = page.getByRole("dialog");
 await dialog.getByRole("button", { name: "Erase" }).click();

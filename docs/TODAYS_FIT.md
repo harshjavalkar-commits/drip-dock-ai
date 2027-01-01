@@ -21,9 +21,12 @@ stays on the device where it was made until then. Character settings are also pe
 ## Honest limits of the character
 
 - It is a stylised figure, not a fitting. It shows colour, print and type of garment, not fit or drape.
-- Only the front of each garment is photographed. The back uses the main colour, or repeats the front for stripes,
-  checks and similar patterns. A back photo would fix this.
-- A photo that still has its background is not painted on. The garment's labelled colour is used.
+- No photo is pasted on. `src/lib/garment-recipe.ts` reads each cutout and draws the cloth again: one even colour, its
+  stripes, its pattern, or its print in flat colours. Folds, hands and hair don't reach the character. Pockets,
+  buttons, rips and fading on the real piece are not drawn either. A part of a print that was covered in the photo stays missing.
+- Only the front of each garment is photographed. The back is plain cloth, or the same stripes or pattern. A print on
+  the back is unknown. A back photo would fix this.
+- A photo that still has its background can't be read. The garment's labelled colour is used.
 - Earrings, rings and other small accessories are listed by name but not drawn.
 - MiniYou pictures are flat images, so they can't turn. The figure is separate for now.
 - Clothes take their cut from the photo (`src/lib/figure-fabric.ts`): sleeveless, strapless or short sleeved, the

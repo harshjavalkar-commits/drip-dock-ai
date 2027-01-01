@@ -18,7 +18,8 @@ Status: built and tested in desktop Chromium. **Not yet tried on a real phone or
 6. The person reviews every piece. Only ticked pieces are saved.
 
 - Likely repeats, within the batch or against the wardrobe, are shown but not ticked. This compares category, colour and pattern only.
-- The likely types are small pictures on each card, so a wrong type takes one tap. **More** lists every type. The automatic name follows
+- A card shows the picture and the name. **Change** opens the type, name, colour and edges, for the few that need it.
+- The likely types are small pictures, so a wrong type takes one tap. **More** lists every type. The automatic name follows
   the correction; a name the person typed is never changed. The type matters most: it picks the character's 3D shape in Today's fit.
 - **Tidy edges** opens the erase brush for any piece.
 - Pieces from one photo share one stored original. **Any future "delete photos with the garment" work must check that no other
@@ -93,4 +94,4 @@ place to host the file and about 40 MB more on first use, plus the program that 
 
 ## Tests
 
-`npm test` covers splitting, colours and repeats on drawn figures. `node tests/finder-smoke.mjs` runs the real models against a local dev server.
+`npm test` covers splitting, colours and repeats, and the clean redraw (`garment-recipe.ts`), on drawn figures. `node tests/finder-smoke.mjs` runs the real models against a local dev server.

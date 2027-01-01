@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Check, Eraser } from "lucide-react";
 import { TypePicker } from "@/components/TypePicker";
 import { correct } from "@/lib/garment-types";
@@ -28,6 +29,7 @@ export function FoundPieceCard({
   onChange: (patch: Partial<ReviewPiece>) => void;
   onEdit: () => void;
 }) {
+  const [open, setOpen] = useState(false);
   const note =
     piece.alike ??
     (!piece.clear
@@ -62,42 +64,61 @@ export function FoundPieceCard({
           {piece.keep && <Check size={15} />}
         </span>
       </button>
-      <input
-        aria-label="Piece name"
-        maxLength={120}
-        disabled={disabled}
-        value={piece.name}
-        onChange={(e) => onChange({ name: e.target.value })}
-        className={field}
-      />
-      <TypePicker
-        value={piece.category}
-        piece={piece.name}
-        disabled={disabled}
-        onChange={(category) => onChange(correct(piece, { category }))}
-      />
-      <select
-        aria-label="Piece colour"
-        disabled={disabled}
-        value={piece.color ?? ""}
-        onChange={(e) => onChange(correct(piece, { color: e.target.value || null }))}
-        className={field}
-      >
-        <option value="">Colour not set</option>
-        {COLORS.map((c) => (
-          <option key={c}>{c}</option>
-        ))}
-      </select>
+      <div className="flex items-start justify-between gap-2">
+        <p className="min-w-0 break-words pt-3 text-sm font-medium leading-snug">
+          {piece.name.trim() || "No name yet"}
+        </p>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-label={`${open ? "Close" : "Change"} ${piece.name || "this piece"}`}
+          disabled={disabled}
+          onClick={() => setOpen(!open)}
+          className="min-h-11 shrink-0 px-1 text-xs underline underline-offset-4"
+        >
+          {open ? "Done" : "Change"}
+        </button>
+      </div>
       {note && <p className="text-xs leading-snug text-muted-foreground">{note}</p>}
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={onEdit}
-        className="mt-auto inline-flex min-h-11 items-center gap-2 text-xs underline underline-offset-4"
-      >
-        <Eraser size={14} />
-        Tidy edges
-      </button>
+      {open && (
+        <>
+          <input
+            aria-label="Piece name"
+            maxLength={120}
+            disabled={disabled}
+            value={piece.name}
+            onChange={(e) => onChange({ name: e.target.value })}
+            className={field}
+          />
+          <TypePicker
+            value={piece.category}
+            piece={piece.name}
+            disabled={disabled}
+            onChange={(category) => onChange(correct(piece, { category }))}
+          />
+          <select
+            aria-label="Piece colour"
+            disabled={disabled}
+            value={piece.color ?? ""}
+            onChange={(e) => onChange(correct(piece, { color: e.target.value || null }))}
+            className={field}
+          >
+            <option value="">Colour not set</option>
+            {COLORS.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={onEdit}
+            className="inline-flex min-h-11 items-center gap-2 text-xs underline underline-offset-4"
+          >
+            <Eraser size={14} />
+            Tidy edges
+          </button>
+        </>
+      )}
     </li>
   );
 }
