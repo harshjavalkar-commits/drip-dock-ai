@@ -19,7 +19,7 @@ const result = await page.evaluate(async () => {
   const canvas = document.createElement("canvas");
   box.append(canvas);
   document.body.append(box);
-  const stage = new FigureStage(canvas, true, () => {});
+  const stage = new FigureStage(canvas, false, () => {});
   const copy = document.createElement("canvas");
   Object.assign(copy, { width, height });
   const context = copy.getContext("2d", { willReadFrequently: true });
@@ -55,13 +55,17 @@ const result = await page.evaluate(async () => {
   for (const body of ["male", "female"])
     for (const top of tops)
       for (const bottom of bottoms) {
-        await stage.dress([...top, bottom, ["Sneakers"]].map(dressed), {
-          body,
-          skin: "#ff00ff",
-          hair: "none",
-          hairColor: "#000000",
-          pixel: false,
-        });
+        await stage.dress(
+          [...top, bottom, ["Sneakers"]].map(dressed),
+          {
+            body,
+            skin: "#ff00ff",
+            hair: "none",
+            hairColor: "#000000",
+            pixel: false,
+          },
+          [body, top, bottom].join(),
+        );
         // Columns beside the middle that no hand passes in front of, for each turn
         for (const [turn, from, to] of [
           [0, 89, 177],
