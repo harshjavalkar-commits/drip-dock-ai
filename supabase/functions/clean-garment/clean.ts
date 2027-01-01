@@ -27,6 +27,15 @@ export const TYPES = [
   "Sneakers",
   "Boots",
   "Sandals",
+  "Watches",
+  "Rings",
+  "Bracelets",
+  "Necklaces",
+  "Jewellery",
+  "Sunglasses",
+  "Caps",
+  "Bags",
+  "Belts",
 ];
 
 export type Hint = { type: string; color: string | null };
@@ -46,7 +55,7 @@ export function question({ type, color }: Hint) {
   return `This is a rough cutout of one garment, taken from a photo of a person. Hands, hair or bags may have left gaps in it, and bits of other clothes may show. The garment to describe is the ${piece || "largest piece"}. The type and colour were guessed by a simple program: correct them if the picture shows otherwise, but never switch to another garment that is also visible.
 Answer with JSON only:
 {"name": "2 to 4 word shop name with its colour, like Cream knit sweater",
-"type": the closest of ${JSON.stringify(TYPES)}; a kurta, kurti, saree or sherwani is Ethnic wear,
+"type": the closest of ${JSON.stringify(TYPES)}; a kurta, kurti, saree or sherwani is Ethnic wear, earrings are Jewellery and any hat is Caps, one piece that reaches over the thighs is Dresses, a piece with a waistband but no neckline or armholes is a skirt, shorts or trousers, and the type is null when you cannot tell,
 "description": "at most 60 words for an illustrator who will redraw this one piece: exact colour, garment type, sleeve length (say sleeveless if the armholes show no sleeve), neckline or waistband, closure, length (full length when the edge of the picture cuts off trouser legs), how tight or wide the legs or body are, how the hems and cuffs end (plain, turned up, elastic, gathered or bunched), any drawstring or cord, fabric, pattern or print, colour of trims, and whether its front or its back is seen. Only what is visible. Mention pockets only if you see them. Never mention people, gaps or other clothes, and do not quote any lettering."}`;
 }
 
@@ -98,20 +107,21 @@ async function call(base: string, token: string, model: string, init: RequestIni
   throw new CleanError("The picture could not be cleaned this time.", 502);
 }
 
-export async function cleanGarment(
+type Keys = { account: string; token: string };
+const home = (account: string) => `https://api.cloudflare.com/client/v4/accounts/${account}`;
+
+/** Names and describes the piece. Takes about 6 units, against 110 for the picture. */
+export async function lookAt(
   image: Uint8Array<ArrayBuffer>,
   mime: string,
   hint: Hint,
-  { account, token }: { account: string; token: string },
-  /** The same number gives the same picture, so another try needs another number. */
-  seed = 7,
-) {
-  const base = `https://api.cloudflare.com/client/v4/accounts/${account}`;
+  { account, token }: Keys,
+): Promise<Seen> {
   let binary = "";
   for (let i = 0; i < image.length; i += 8192)
     binary += String.fromCharCode(...image.subarray(i, i + 8192));
   const answer = await call(
-    base,
+    home(account),
     token,
     LOOKS,
     {
@@ -135,13 +145,25 @@ export async function cleanGarment(
   );
   const seen = readAnswer(answer.choices?.[0]?.message?.content ?? "");
   if (!seen) throw new CleanError("This piece could not be made out.", 422);
+  return seen;
+}
+
+export async function cleanGarment(
+  image: Uint8Array<ArrayBuffer>,
+  mime: string,
+  hint: Hint,
+  { account, token }: Keys,
+  /** The same number gives the same picture, so another try needs another number. */
+  seed = 7,
+) {
+  const seen = await lookAt(image, mime, hint, { account, token });
   const form = new FormData();
   form.set("prompt", instruction(seen));
   form.set("width", "1024");
   form.set("height", "1024");
   form.set("seed", String(seed));
   form.set("input_image_0", new Blob([image], { type: mime }), "garment");
-  const drawn = await call(base, token, DRAWS, { body: form }, 60_000);
+  const drawn = await call(home(account), token, DRAWS, { body: form }, 60_000);
   if (typeof drawn.image !== "string") throw new CleanError("No picture came back.", 502);
   return { image: drawn.image as string, name: seen.name, type: seen.type };
 }

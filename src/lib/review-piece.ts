@@ -19,9 +19,12 @@ export type ReviewPiece = CutPiece & {
   plain?: boolean;
   /** Set once the person has changed the name, type or colour, so nothing overrules them. */
   named?: boolean;
-  /** The AI saw another type than the finder did, or none. */
-  unsure?: boolean;
+  /** The AI's quick look at what it is, without a new picture. */
+  look?: "working" | "done";
 };
+
+/** Nobody wears it and its outline says too little, so the person has to say what it is. */
+export const asksType = (piece: ReviewPiece) => !!piece.laidOut && !!piece.unsure;
 
 /** The picture that will be saved as the piece's own. */
 export const chosen = (piece: ReviewPiece) =>

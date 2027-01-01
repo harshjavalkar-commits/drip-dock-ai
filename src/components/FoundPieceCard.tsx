@@ -3,9 +3,9 @@ import { Check, Eraser, Loader2, RefreshCw } from "lucide-react";
 import { TypePicker } from "@/components/TypePicker";
 import { Segments } from "@/components/ui/segments";
 import { tick } from "@/lib/feel";
-import { correct } from "@/lib/garment-types";
+import { correct, typeInName } from "@/lib/garment-types";
 import { COLORS } from "@/lib/wardrobe";
-import { chosen, type ReviewPiece } from "@/lib/review-piece";
+import { asksType, chosen, type ReviewPiece } from "@/lib/review-piece";
 
 export function FoundPieceCard({
   piece,
@@ -23,19 +23,29 @@ export function FoundPieceCard({
 }) {
   const [open, setOpen] = useState(false);
   const shop = chosen(piece);
+  const working = piece.shop?.state === "working" || piece.look === "working";
+  const asking = asksType(piece) && !working;
+  const title = asksType(piece)
+    ? piece.named && piece.name.trim()
+      ? piece.name.trim()
+      : `${piece.color && piece.color !== "Multi" ? piece.color : "New"} piece`
+    : piece.name.trim() || "No name yet";
+  const pick = (category: string) =>
+    onChange({ ...correct(piece, { category }), named: true, unsure: false });
   const note =
     piece.alike ??
-    (!piece.name.trim() && piece.shop?.state !== "working"
-      ? "Tap Edit to give it a name and a type"
-      : null) ??
-    (piece.unsure && !piece.named ? "Check the type. It isn't certain" : null) ??
+    (asking ? "What is it? Pick a type" : null) ??
+    (!piece.name.trim() && !working ? "Tap Edit to give it a name" : null) ??
+    (piece.unsure && !working && !piece.named ? "Check the type. It isn't certain" : null) ??
     (shop ? "Redrawn by AI. Check print and details" : null) ??
     (!piece.clear
       ? "Hard to make out here. Try another photo"
       : piece.patched
         ? "A covered part was filled in to match"
         : piece.laidOut
-          ? "Type guessed from its outline"
+          ? piece.ready
+            ? "Used as it is, because it is already cut out"
+            : null
           : piece.guessed && !piece.tidied
             ? "The waistline is a guess. Tidy the edges"
             : piece.partial
@@ -50,7 +60,7 @@ export function FoundPieceCard({
         type="button"
         role="checkbox"
         aria-checked={piece.keep}
-        aria-label={`Add ${piece.name || "this piece"}`}
+        aria-label={`Add ${title}`}
         disabled={disabled}
         onClick={() => {
           tick();
@@ -68,10 +78,10 @@ export function FoundPieceCard({
           }`}
         />
         {piece.shop?.state === "working" && <span aria-hidden className="sheen absolute inset-0" />}
-        {piece.shop?.state === "working" && (
+        {working && (
           <span className="fade absolute bottom-2 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-card/95 px-3 py-1.5 text-xs font-medium">
             <Loader2 size={13} className="animate-spin" />
-            Cleaning
+            {piece.look === "working" ? "Naming" : "Cleaning"}
           </span>
         )}
         <span
@@ -101,12 +111,12 @@ export function FoundPieceCard({
       )}
       <div className="flex items-start justify-between gap-1 pl-1">
         <p className="min-w-0 break-words pt-2.5 text-[0.9375rem] font-semibold leading-snug">
-          {piece.name.trim() || "No name yet"}
+          {title}
         </p>
         <button
           type="button"
           aria-expanded={open}
-          aria-label={`${open ? "Close" : "Edit"} ${piece.name || "this piece"}`}
+          aria-label={`${open ? "Close" : "Edit"} ${title}`}
           disabled={disabled}
           onClick={() => setOpen(!open)}
           className="press min-h-11 shrink-0 px-2 text-[0.9375rem] font-medium text-primary"
@@ -117,21 +127,29 @@ export function FoundPieceCard({
       {note && (
         <p className="px-1 pb-1 text-[0.8125rem] leading-snug text-muted-foreground">{note}</p>
       )}
+      {asking && !open && <TypePicker value="" piece={title} disabled={disabled} onChange={pick} />}
       {open && (
         <div className="stagger flex flex-col gap-2 pb-1">
           <input
             aria-label="Piece name"
             maxLength={120}
             disabled={disabled}
-            value={piece.name}
+            placeholder="Name"
+            value={asksType(piece) && !piece.named ? "" : piece.name}
             onChange={(e) => onChange({ name: e.target.value, named: true })}
+            onBlur={() => {
+              // "Navy dress" says what it is as well.
+              const category = asksType(piece) && piece.named ? typeInName(piece.name) : null;
+              if (category) onChange({ category, unsure: false });
+            }}
             className={field}
           />
           <TypePicker
-            value={piece.category}
-            piece={piece.name}
+            key={asksType(piece) ? "ask" : "set"}
+            value={asksType(piece) ? "" : piece.category}
+            piece={title}
             disabled={disabled}
-            onChange={(category) => onChange({ ...correct(piece, { category }), named: true })}
+            onChange={pick}
           />
           <select
             aria-label="Piece colour"
@@ -156,15 +174,19 @@ export function FoundPieceCard({
             <Eraser size={17} />
             Tidy edges
           </button>
-          {(piece.shop?.state === "ready" || piece.shop?.state === "failed") && (
+          {(piece.ready || piece.shop?.state === "ready" || piece.shop?.state === "failed") && (
             <button
               type="button"
-              disabled={disabled}
+              disabled={disabled || working}
               onClick={onRedo}
               className="press flex min-h-11 items-center justify-center gap-2 rounded-full bg-muted px-4 text-[0.9375rem] font-medium"
             >
               <RefreshCw size={17} />
-              {piece.shop.state === "ready" ? "Clean it again" : "Try a clean picture again"}
+              {piece.shop?.state === "ready"
+                ? "Clean it again"
+                : piece.shop?.state === "failed"
+                  ? "Try a clean picture again"
+                  : "Make a clean picture"}
             </button>
           )}
         </div>

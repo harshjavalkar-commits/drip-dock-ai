@@ -331,7 +331,11 @@ function areas(mask: ArrayLike<number>, w: number, h: number) {
   return found;
 }
 
-/** A best guess at what lies there, from its outline. The person can change the type with a tap. */
+/**
+ * A best guess at what lies there, from its outline. Tried on about 300 real garments cut out
+ * by hand, it was wrong more often than right. Only two long, separate legs say enough, so for
+ * anything else `unsure` is set and the type is asked for.
+ */
 export function describeLaidOut({ lab, mask }: Pick<Lifted, "lab" | "mask">, w: number, h: number) {
   const rows: { first: number; last: number; runs: number }[] = [];
   for (let y = 0; y < h; y++) {
@@ -378,6 +382,7 @@ export function describeLaidOut({ lab, mask }: Pick<Lifted, "lab" | "mask">, w: 
     name: nameOf(color, category),
     category,
     color,
+    unsure: !(split && joined && category === trousers),
     pattern: category === "Shoes" ? null : describePattern(lab, mask, w, h),
   };
 }

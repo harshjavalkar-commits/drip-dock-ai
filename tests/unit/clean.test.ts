@@ -152,3 +152,16 @@ test("a redrawn picture gets the real colours back, and its print keeps its own"
   matchColours(red, paint([40, 60, 160], [40, 60, 160]));
   assert.deepEqual(at(red, 20, 20), [200, 30, 40]);
 });
+
+test("nothing is claimed about a cutout whose outline says too little", () => {
+  const piece = { name: "Navy top", category: "Tops", color: "Navy", laidOut: true };
+  assert.deepEqual(settleType(piece, { name: "Navy flared dress", type: "Dresses" }), {
+    name: "Navy flared dress",
+    category: "Dresses",
+    unsure: false,
+  });
+  assert.equal(settleType(piece, { name: "Navy cloth", type: null }).unsure, true);
+  assert.equal(typeInName("Silver wrist watch"), "Watches");
+  assert.equal(typeInName("Canvas tote bag"), "Bags");
+  assert.equal(typeInName("Hat print dress"), "Dresses");
+});

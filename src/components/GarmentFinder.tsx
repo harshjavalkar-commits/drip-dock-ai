@@ -25,11 +25,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { cleaningOn, cleanPicture, NoCleanPicture } from "@/lib/clean-picture";
+import { cleaningOn, cleanPicture, namePiece, NoCleanPicture } from "@/lib/clean-picture";
 import { findGarments, MAX_FINDER_PHOTOS } from "@/lib/garment-finder";
 import { settleType } from "@/lib/garment-types";
 import { looksAlike } from "@/lib/garment-pieces";
-import { chosen, type ReviewPiece } from "@/lib/review-piece";
+import { asksType, chosen, type ReviewPiece } from "@/lib/review-piece";
 import { saveSticker, validatePhoto } from "@/lib/stickers";
 import { DEMO } from "@/lib/native";
 import { supabase } from "@/lib/supabase";
@@ -79,6 +79,7 @@ export function GarmentFinder({
   const [cleaning, setCleaning] = useState(() => !DEMO && cleaningOn());
   /** Why no more pieces are redrawn today, such as the free limit. */
   const [stopped, setStopped] = useState<string | null>(null);
+  const [noLooks, setNoLooks] = useState(false);
   // Originals already stored, so several pieces from one photo share one file.
   const originals = useRef(new Map<File, string>());
   const mounted = useRef(true);
@@ -121,22 +122,66 @@ export function GarmentFinder({
     setPieces((all) => all.map((p) => (p.id === id ? { ...p, ...patch } : p)));
 
   // Ticked pieces are redrawn as shop pictures, a few at a time.
-  const working = pieces.filter((p) => p.shop?.state === "working").length;
+  const toClean = (p: ReviewPiece) => cleaning && !stopped && p.keep && !p.ready && !p.shop;
+  // One that gets no new picture, such as a finished cutout, is only looked at for its type.
+  const toName = (p: ReviewPiece) =>
+    cleaning &&
+    !noLooks &&
+    p.keep &&
+    asksType(p) &&
+    !p.look &&
+    !toClean(p) &&
+    p.shop?.state !== "working";
+  const working = pieces.filter((p) => p.shop?.state === "working" || p.look === "working").length;
   const next =
-    cleaning && !stopped && !saving && working < AT_ONCE
-      ? pieces.find((p) => p.keep && !p.shop)
-      : undefined;
+    !saving && working < AT_ONCE ? pieces.find((p) => toClean(p) || toName(p)) : undefined;
   useEffect(() => {
-    if (next) void clean(next);
+    if (next) void (toClean(next) ? clean(next) : look(next));
   });
+
+  /** Takes over what the AI saw, except what the person has already settled. */
+  function told(piece: ReviewPiece, seen: { name: string; type: string | null }): ReviewPiece {
+    const settled = settleType(piece, seen);
+    const now = piece.named
+      ? asksType(piece)
+        ? { ...piece, category: settled.category, unsure: settled.unsure }
+        : piece
+      : { ...piece, ...settled };
+    if (now.alike || asksType(now)) return now;
+    const match = ownedRef.current.find((item) => looksAlike(item, now));
+    return match ? { ...now, alike: `You may already have this: ${match.name}` } : now;
+  }
+
+  const hintFor = (piece: ReviewPiece) => ({
+    type: asksType(piece) ? "" : piece.category,
+    color: piece.color,
+  });
+
+  async function look(piece: ReviewPiece) {
+    change(piece.id, { look: "working" });
+    let seen: { name: string; type: string | null } | null = null;
+    try {
+      seen = await namePiece(piece.cutout, hintFor(piece));
+    } catch (error) {
+      console.error("No type was read.", error);
+      if (error instanceof NoCleanPicture && error.stop && mounted.current) setNoLooks(true);
+    }
+    if (!mounted.current) return;
+    setPieces((all) =>
+      all.map((p) => {
+        if (p.id !== piece.id || p.cutout !== piece.cutout) return p;
+        const done = { ...p, look: "done" as const };
+        return seen && asksType(p) ? told(done, seen) : done;
+      }),
+    );
+  }
 
   async function clean(piece: ReviewPiece, seed?: number) {
     if (piece.shop?.state === "ready") drop(piece.shop.url);
     change(piece.id, { shop: { state: "working" }, plain: false });
     try {
       const made = await cleanPicture(piece.cutout, {
-        type: piece.byHand && !piece.named ? "" : piece.category,
-        color: piece.color,
+        ...hintFor(piece),
         ...(seed ? { seed } : {}),
       });
       if (!mounted.current) return;
@@ -145,8 +190,7 @@ export function GarmentFinder({
         all.map((p) => {
           // The edges were tidied meanwhile, so this picture is out of date.
           if (p.id !== piece.id || p.cutout !== piece.cutout) return p;
-          if (p.named) return { ...p, shop };
-          return { ...p, shop, ...settleType(p, made) };
+          return told({ ...p, shop }, made);
         }),
       );
     } catch (error) {
@@ -171,7 +215,10 @@ export function GarmentFinder({
         const found = await findGarments(file);
         if (!mounted.current) return;
         const fresh = found.map((piece): ReviewPiece => {
-          const match = ownedRef.current.find((item) => looksAlike(item, piece));
+          // A guessed type would match the wrong things.
+          const match = piece.unsure
+            ? undefined
+            : ownedRef.current.find((item) => looksAlike(item, piece));
           return {
             ...piece,
             id: crypto.randomUUID(),
@@ -186,7 +233,13 @@ export function GarmentFinder({
           for (const found of fresh) {
             let piece = found;
             const twin = next.findIndex(
-              (p) => p.clear && piece.clear && p.file !== file && looksAlike(p, piece),
+              (p) =>
+                p.clear &&
+                piece.clear &&
+                !p.unsure &&
+                !piece.unsure &&
+                p.file !== file &&
+                looksAlike(p, piece),
             );
             if (twin >= 0 && !piece.alike) {
               // Keep the clearer copy ticked. Never overrule a copy the person already unticked.
@@ -252,6 +305,7 @@ export function GarmentFinder({
       keep: true,
       alike: null,
       byHand: true,
+      unsure: true,
     });
   }
 
@@ -268,8 +322,15 @@ export function GarmentFinder({
 
   async function save() {
     if (!user || saving || !kept.length) return;
-    if (kept.some((p) => !p.name.trim())) {
+    if (kept.some((p) => !p.name.trim() && !asksType(p))) {
       toast.error("Give every ticked piece a short name.");
+      return;
+    }
+    const open = kept.filter(asksType).length;
+    if (open) {
+      toast.error(
+        open === 1 ? "Pick a type for one piece first." : `Pick a type for ${open} pieces first.`,
+      );
       return;
     }
     setSaving(true);
@@ -325,6 +386,7 @@ export function GarmentFinder({
         url: preview(cutout),
         tidied: true,
         shop: undefined,
+        look: undefined,
       };
       if (pieces.some((p) => p.id === editing.id)) change(editing.id, done);
       else {
@@ -348,9 +410,8 @@ export function GarmentFinder({
   useEffect(() => onBack(() => leave.current()), []);
 
   const busy = !!progress;
-  const waiting = kept.filter(
-    (p) => p.shop?.state === "working" || (cleaning && !stopped && !p.shop),
-  ).length;
+  const waiting = kept.filter((p) => p.shop?.state === "working" || toClean(p)).length;
+  const naming = kept.filter((p) => p.look === "working" || toName(p)).length;
   return (
     <div>
       <button
@@ -480,13 +541,17 @@ export function GarmentFinder({
             >
               More photos
             </button>
-            {waiting > 0 && !busy && (
+            {waiting + naming > 0 && !busy && (
               <button
                 type="button"
                 onClick={() => {
                   setCleaning(false);
                   setPieces((all) =>
-                    all.map((p) => (p.shop?.state === "working" ? { ...p, shop: undefined } : p)),
+                    all.map((p) => ({
+                      ...p,
+                      look: p.look === "working" ? undefined : p.look,
+                      shop: p.shop?.state === "working" ? undefined : p.shop,
+                    })),
                   );
                 }}
                 className="press min-h-11 px-2 text-[0.9375rem] font-medium text-primary"
@@ -496,7 +561,7 @@ export function GarmentFinder({
             )}
             <Button
               className="h-12 min-w-0 px-5"
-              disabled={busy || saving || !kept.length || waiting > 0}
+              disabled={busy || saving || !kept.length || waiting + naming > 0}
               onClick={() => void save()}
             >
               {saving && <Loader2 size={16} className="animate-spin" />}
@@ -504,7 +569,9 @@ export function GarmentFinder({
                 ? "Adding…"
                 : waiting && !busy
                   ? `Cleaning ${waiting} ${waiting === 1 ? "picture" : "pictures"}…`
-                  : `Add ${kept.length} ${kept.length === 1 ? "piece" : "pieces"}`}
+                  : naming && !busy
+                    ? `Naming ${naming} ${naming === 1 ? "piece" : "pieces"}…`
+                    : `Add ${kept.length} ${kept.length === 1 ? "piece" : "pieces"}`}
             </Button>
           </div>
         </>
