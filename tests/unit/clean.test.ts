@@ -124,6 +124,29 @@ test("a redrawn picture gets the real colours back, and its print keeps its own"
     assert.ok(Math.hypot(a - A, b - B) < 3 && Math.abs(l - L) < 5, `${at(picture, 20, 20)}`);
     assert.ok(at(picture, 100, 80).every((v) => Math.abs(v - 245) < 4));
   }
+  // Deep creases are darker and nearer to a dull drawing, but the cloth itself decides.
+  for (const cloth of [
+    [110, 75, 47],
+    [84, 84, 50],
+    [106, 36, 52],
+    [38, 50, 77],
+    [60, 60, 62],
+    [28, 27, 26],
+  ]) {
+    const own = paint(
+      cloth,
+      cloth.map((v) => v / 2),
+    );
+    const grey = cloth.reduce((sum, v) => sum + v, 0) / 3;
+    const dull = cloth.map((v) => grey * 0.78 + v * 0.3);
+    const picture = paint(dull, dull);
+    matchColours(picture, own);
+    const got = at(picture, 20, 20);
+    assert.ok(
+      got.every((v, k) => Math.abs(v - cloth[k]!) < 14),
+      `${cloth} became ${got}`,
+    );
+  }
   // Another garment's colour is not taken over.
   const red = paint([200, 30, 40], [200, 30, 40]);
   matchColours(red, paint([40, 60, 160], [40, 60, 160]));

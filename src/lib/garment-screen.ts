@@ -61,26 +61,28 @@ export function liftScreen(rgba: Uint8ClampedArray, w: number, h: number): boole
     h,
     0.1,
   );
-  const ones = blur(new Float32Array(size).fill(1), w, h, 2);
-  const near = blur(Float32Array.from(mask), w, h, 2).map((v, i) => v / ones[i]!);
-  // The rim is mixed with the backdrop, so its colour is taken from the cloth just inside it.
-  const inner = Float32Array.from(near, (v) => (v > 0.97 ? 1 : 0));
-  const count = blur(inner, w, h, 4);
-  const cloth = [0, 1, 2].map((k) =>
-    blur(
-      inner.map((v, i) => v * rgba[i * 4 + k]!),
-      w,
-      h,
-      4,
-    ),
-  );
+  const near = blur(Float32Array.from(mask), w, h, 2);
+  const inner = (i: number) => near[i]! > 0.97;
+  const source = rgba.slice();
   let kept = 0;
   for (let i = 0; i < size; i++) {
     const alpha = mask[i] ? Math.max(0, Math.min(1, (near[i]! - 0.6) / 0.25)) : 0;
     rgba[i * 4 + 3] = alpha * 255;
     kept += mask[i]!;
-    if (alpha && !inner[i] && count[i]! > 0.02)
-      for (let k = 0; k < 3; k++) rgba[i * 4 + k] = cloth[k]![i]! / count[i]!;
+    if (!alpha || inner(i)) continue;
+    // The rim is mixed with the backdrop, so its colour is taken from the cloth just inside it.
+    const x = i % w;
+    const sum = [0, 0, 0];
+    let n = 0;
+    for (let v = Math.max(0, i - x - 5 * w); v <= i - x + 5 * w && v < size; v += w)
+      for (let u = Math.max(0, x - 5); u <= x + 5 && u < w; u++) {
+        if (!inner(v + u)) continue;
+        // Nearer cloth counts for more, which keeps seams and prints in place.
+        const weight = 1 / (1 + (u - x) ** 2 + ((v + x - i) / w) ** 2);
+        n += weight;
+        for (let k = 0; k < 3; k++) sum[k]! += weight * source[(v + u) * 4 + k]!;
+      }
+    if (n) for (let k = 0; k < 3; k++) rgba[i * 4 + k] = sum[k]! / n;
   }
   return kept > size * 0.03 && kept < size * 0.9;
 }
