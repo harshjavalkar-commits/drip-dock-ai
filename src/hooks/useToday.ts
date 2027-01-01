@@ -3,10 +3,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { localDate } from "@/lib/lookbook";
-import { logWears } from "@/lib/outfits";
 import { useItems, usePlans } from "@/lib/queries";
 import { slotOf } from "@/lib/styling";
 import { supabase } from "@/lib/supabase";
+import { logWears, savePlan, WAITING } from "@/lib/sync";
 import { nextToAdd, pickToday, type TodayFit } from "@/lib/today";
 import type { ClothingItem } from "@/lib/wardrobe";
 import { getWeather, type Weather } from "@/lib/weather";
@@ -70,17 +70,9 @@ const STAND_INS: Record<string, { name: string; category: string }> = {
 
 const ORDER = ["outer", "full", "top", "bottom", "shoes", "accessory"];
 
-export function useToday({ live = false }: { live?: boolean } = {}) {
+export function useHomeCity() {
   const { user } = useAuth();
-  const queryClient = useQueryClient();
-  const now = useMinute();
-  const date = localDate(now);
-  const wardrobe = useItems();
-  const plans = usePlans();
-  const [swap, setSwap] = useDeviceState("dripdock:today-swaps", { date, count: 0 });
-  const swaps = swap.date === date ? swap.count : 0;
-
-  const city = useQuery({
+  return useQuery({
     queryKey: ["home-city", user?.id],
     enabled: !!user,
     queryFn: async () => {
@@ -93,6 +85,11 @@ export function useToday({ live = false }: { live?: boolean } = {}) {
       return (data as { home_city: string | null } | null)?.home_city || null;
     },
   });
+}
+
+/** The home city, its forecast, and the day's first forecast, which outfits are picked by. */
+export function useHomeWeather(date: string) {
+  const city = useHomeCity();
   const weather = useQuery({
     queryKey: ["weather", city.data, date],
     enabled: !!city.data,
@@ -116,6 +113,20 @@ export function useToday({ live = false }: { live?: boolean } = {}) {
     if (weather.data && city.data && morning?.key !== key)
       setMorning({ key, weather: weather.data });
   }, [weather.data, city.data, morning, key, setMorning]);
+  return { city, weather, pickWeather };
+}
+
+export function useToday({ live = false }: { live?: boolean } = {}) {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const now = useMinute();
+  const date = localDate(now);
+  const wardrobe = useItems();
+  const plans = usePlans();
+  const [swap, setSwap] = useDeviceState("dripdock:today-swaps", { date, count: 0 });
+  const swaps = swap.date === date ? swap.count : 0;
+
+  const { city, weather, pickWeather } = useHomeWeather(date);
 
   // An unattended display has to notice plans, new clothes and wears made on another device.
   const { refetch: refetchItems } = wardrobe;
@@ -185,27 +196,28 @@ export function useToday({ live = false }: { live?: boolean } = {}) {
   const wear = useMutation({
     mutationFn: async () => {
       if (!user || !fit) throw new Error("Nothing to log yet");
-      // Saved as today's plan first, so every device then shows the same outfit.
-      if (fit.source === "pick") {
-        const { error } = await supabase.from("calendar_plans").insert({
-          user_id: user.id,
-          plan_date: date,
-          title: fit.title,
-          occasion: null,
-          outfit_id: null,
-          item_ids: fit.ids,
-        });
-        if (error) throw new Error(error.message);
-      }
-      await logWears(user.id, fit.ids, date);
+      // Saved as today's plan too, so every device then shows the same outfit.
+      const saved = await Promise.all([
+        fit.source === "pick"
+          ? savePlan(queryClient, {
+              user_id: user.id,
+              plan_date: date,
+              title: fit.title,
+              occasion: null,
+              outfit_id: null,
+              item_ids: fit.ids,
+            })
+          : 0,
+        logWears(queryClient, user.id, fit.ids, date),
+      ]);
+      return saved.includes("waiting");
     },
-    onSuccess: () => toast.success("Logged as worn today"),
+    onSuccess: (waiting) =>
+      waiting
+        ? toast.success("Logged as worn today", { description: WAITING })
+        : toast.success("Logged as worn today"),
     onError: (error: Error) =>
       toast.error("Couldn't log this outfit", { description: error.message }),
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: ["items"] });
-      void queryClient.invalidateQueries({ queryKey: ["plans"] });
-    },
   });
 
   return {

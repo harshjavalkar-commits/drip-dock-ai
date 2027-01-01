@@ -4,7 +4,6 @@ import { toast } from "sonner";
 import { GarmentSticker } from "@/components/LookBoard";
 import { Button } from "@/components/ui/button";
 import {
-  currentSeason,
   generateOutfitsLocally,
   outfitKey,
   slotOf,
@@ -12,6 +11,9 @@ import {
   type Slot,
   type StyledOutfit,
 } from "@/lib/styling";
+import { useHomeWeather } from "@/hooks/useToday";
+import { localDate } from "@/lib/lookbook";
+import { climateFor } from "@/lib/today";
 import { tick } from "@/lib/feel";
 import { garmentIds, type StudioDoc } from "@/lib/studio";
 import { OCCASIONS, SEASONS, type ClothingItem } from "@/lib/wardrobe";
@@ -32,7 +34,13 @@ export function ShufflePanel({
   onApply: (itemIds: string[]) => void;
   onOccasion: (occasion: string | null) => void;
 }) {
-  const [season, setSeason] = useState<string>(() => currentSeason());
+  const today = localDate();
+  const { pickWeather } = useHomeWeather(today);
+  // Until one is chosen, the season follows the occasion and the weather at home.
+  const [chosenSeason, setSeason] = useState<string | null>(null);
+  const season =
+    chosenSeason ??
+    climateFor([], { date: today, occasion: doc.occasion, weather: pickWeather }).season;
   const [excluded, setExcluded] = useState<Slot[]>([]);
   const [options, setOptions] = useState<StyledOutfit[]>([]);
   const [seen, setSeen] = useState<string[]>([]);
@@ -46,6 +54,17 @@ export function ShufflePanel({
     : locked;
 
   function shuffle() {
+    const climate =
+      season === "All Season"
+        ? null
+        : climateFor([...items.values()], {
+            date: today,
+            season: chosenSeason,
+            occasion: doc.occasion,
+            weather: pickWeather,
+          });
+    // Someone who selects a coat to swap wants another coat, whatever the weather.
+    const swapsLayer = chosen.some((o) => slotOf(items.get(o.itemId!)!.category) === "outer");
     const input = {
       items: [...items.values()],
       locked: held,
@@ -56,7 +75,10 @@ export function ShufflePanel({
         ? (Object.keys(SLOT_LABELS) as Slot[]).filter(
             (slot) => !chosen.some((o) => slotOf(items.get(o.itemId!)!.category) === slot),
           )
-        : excluded,
+        : [...excluded, ...(climate?.excludedSlots ?? [])],
+      excludedIds: (climate?.excludedIds ?? []).filter(
+        (id) => !swapsLayer || slotOf(items.get(id)!.category) !== "outer",
+      ),
     };
     const current = outfitKey(garmentIds(doc));
     let results = generateOutfitsLocally({ ...input, avoid: [current, ...seen] });

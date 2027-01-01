@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { deleteOutfit, duplicateOutfit, updateOutfit } from "@/lib/outfits";
 import { parseDoc } from "@/lib/studio";
-import type { ClothingItem, Outfit } from "@/lib/wardrobe";
+import { OCCASIONS, type ClothingItem, type Outfit } from "@/lib/wardrobe";
 import { cn } from "@/lib/utils";
 
 export function LooksShelf({
@@ -72,10 +72,13 @@ export function LooksShelf({
                     const canvas = parseDoc(outfit.canvas);
                     const values = {
                       title,
+                      occasion: editing.occasion,
                       description: editing.description?.trim() || null,
                       tags: [...new Set((editing.tags ?? []).map((t) => t.trim()).filter(Boolean))],
-                      // The canvas carries the title too, so keep the two in step.
-                      ...(canvas ? { canvas: { ...canvas, title } } : {}),
+                      // The canvas carries the title and occasion too, so keep them in step.
+                      ...(canvas
+                        ? { canvas: { ...canvas, title, occasion: editing.occasion } }
+                        : {}),
                     };
                     action.mutate(() => updateOutfit(outfit.id, values), {
                       onSuccess: () => setEditing(null),
@@ -90,6 +93,19 @@ export function LooksShelf({
                     onChange={(e) => setEditing({ ...editing, title: e.target.value })}
                     className="bg-card"
                   />
+                  <select
+                    aria-label="Occasion"
+                    value={editing.occasion ?? ""}
+                    onChange={(e) => setEditing({ ...editing, occasion: e.target.value || null })}
+                    className="h-11 w-full rounded-xl border border-input bg-card px-2.5 text-base"
+                  >
+                    <option value="">No occasion</option>
+                    {[
+                      ...new Set([...OCCASIONS, ...(editing.occasion ? [editing.occasion] : [])]),
+                    ].map((occasion) => (
+                      <option key={occasion}>{occasion}</option>
+                    ))}
+                  </select>
                   <Textarea
                     aria-label="Description"
                     placeholder="Description"

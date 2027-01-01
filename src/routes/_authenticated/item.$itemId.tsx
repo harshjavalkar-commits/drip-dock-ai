@@ -6,7 +6,8 @@ import { toast } from "sonner";
 import { primaryImagePath } from "@/lib/atelier";
 import { PIECE, tick } from "@/lib/feel";
 import { localDate } from "@/lib/lookbook";
-import { logWears } from "@/lib/outfits";
+import { photosOf } from "@/lib/piece-photos";
+import { logWears, removePiecePhotos, WAITING } from "@/lib/sync";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/hooks/useAuth";
 import { ItemImage } from "@/components/ItemImage";
@@ -25,7 +26,8 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
-import { currency, type ClothingItem } from "@/lib/wardrobe";
+import { useCurrency } from "@/hooks/useCurrency";
+import { type ClothingItem } from "@/lib/wardrobe";
 
 export const Route = createFileRoute("/_authenticated/item/$itemId")({
   head: () => ({
@@ -44,6 +46,7 @@ function ItemDetail() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const currency = useCurrency();
   const [values, setValues] = useState<ItemFormValues | null>(null);
   const [editing, setEditing] = useState(false);
   const form = useRef<HTMLDivElement>(null);
@@ -99,6 +102,8 @@ function ItemDetail() {
     mutationFn: async () => {
       const { error } = await supabase.from("clothing_items").delete().eq("id", itemId);
       if (error) throw error;
+      // The piece is gone either way. Its photos follow, later if the connection drops here.
+      if (user && item) void removePiecePhotos(user.id, photosOf(item, user.id)).catch(() => {});
     },
     onSuccess: () => {
       invalidate();
@@ -111,9 +116,18 @@ function ItemDetail() {
   const logWear = useMutation({
     mutationFn: async () => {
       if (!user || !item) throw new Error("Missing data");
-      return logWears(user.id, [item.id]);
+      return logWears(queryClient, user.id, [item.id], localDate());
     },
     onSuccess: (count) => {
+      if (count === "waiting") {
+        queryClient.setQueryData<ClothingItem>(["item", itemId], (old) =>
+          old && old.last_worn_at?.slice(0, 10) !== localDate()
+            ? { ...old, wear_count: old.wear_count + 1, last_worn_at: localDate() }
+            : old,
+        );
+        toast.success("Wear logged", { description: WAITING });
+        return;
+      }
       invalidate();
       toast.success(count ? "Wear logged" : "Already logged today");
     },
@@ -235,7 +249,8 @@ function ItemDetail() {
                 <AlertDialogHeader>
                   <AlertDialogTitle>Delete this piece?</AlertDialogTitle>
                   <AlertDialogDescription>
-                    This removes {item.name} and its wear history. It can&apos;t be undone.
+                    This removes {item.name}, its photos and its wear history. It can&apos;t be
+                    undone.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>

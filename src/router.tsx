@@ -15,7 +15,9 @@ export const getRouter = () => {
   const queryClient = new QueryClient({
     // Going back and forth must not ask the server for the same wardrobe each time. Every change
     // made in the app refreshes what it touched, whatever its age.
-    defaultOptions: { queries: { staleTime: 20_000 } },
+    // Without a connection a change fails at once and says so, instead of hanging without a word.
+    // Wears and plans are kept on the device instead: see lib/sync.ts.
+    defaultOptions: { queries: { staleTime: 20_000 }, mutations: { networkMode: "always" } },
   });
 
   const router = createRouter({

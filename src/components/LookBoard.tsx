@@ -43,7 +43,7 @@ export function LookBoard({
       <div className="display absolute inset-x-[7%] top-[10%] text-[clamp(2.4rem,6vw,4rem)] leading-none tracking-tighter">
         DRIPDOCK
       </div>
-      <div className="absolute inset-x-[7%] bottom-[19%] top-[25%]">
+      <div className="absolute inset-x-[7%] bottom-[calc(6%+5.75rem)] top-[25%]">
         {items.map((item, i) => {
           const box = layout[i]!;
           return (

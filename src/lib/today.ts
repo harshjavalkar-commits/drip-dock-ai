@@ -86,6 +86,65 @@ export function umbrella(weather: Weather): string {
 const daysBetween = (from: string, to: string) =>
   Math.round((Date.parse(`${to}T00:00Z`) - Date.parse(`${from.slice(0, 10)}T00:00Z`)) / 86_400_000);
 
+/** Leaves out what fails the test, but never empties a slot: a repeat beats no trousers. */
+function leaveOut(
+  items: StyleItem[],
+  excluded: Set<string>,
+  test: (item: StyleItem & { last_worn_at?: string | null }) => boolean,
+  mayEmpty: Slot[] = [],
+) {
+  for (const slot of ["top", "bottom", "full", "outer", "shoes", "accessory"] as const) {
+    const left = items.filter((i) => slotOf(i.category) === slot && !excluded.has(i.id));
+    const out = left.filter(test);
+    if (out.length < left.length || mayEmpty.includes(slot)) out.forEach((i) => excluded.add(i.id));
+  }
+}
+
+/** At this feels-like temperature and above, nobody is handed a coat or jacket. */
+const NO_LAYER = 20;
+const MEANS: Record<string, string> = { Summer: "Summer", Vacation: "Summer", Winter: "Winter" };
+export type Climate = {
+  season: string;
+  excludedIds: string[];
+  excludedSlots: Slot[];
+  /** What it dressed for, to show the person. */
+  note: string;
+};
+
+/**
+ * What the temperature rules out. A season someone asked for comes first, then an occasion that
+ * means one, then the forecast at home, and only then the month: January isn't cold everywhere.
+ */
+export function climateFor(
+  items: StyleItem[],
+  input: {
+    date: string;
+    season?: string | null;
+    occasion?: string | null;
+    weather?: Weather | null | undefined;
+  },
+): Climate {
+  const { weather } = input;
+  const asked = input.season ?? MEANS[input.occasion ?? ""];
+  const season =
+    asked ?? (weather ? seasonFor(weather) : currentSeason(new Date(`${input.date}T12:00`)));
+  const expected =
+    !asked && weather ? weather : { dressFor: TYPICAL[season] ?? 18, rain: null, snow: false };
+  const excluded = new Set<string>();
+  // Coats may all be left out, because nobody needs one on a hot day.
+  leaveOut(items, excluded, (item) => weatherObjection(item, expected) !== null, [
+    "outer",
+    "accessory",
+  ]);
+  return {
+    season,
+    excludedIds: [...excluded],
+    excludedSlots: expected.dressFor >= NO_LAYER ? ["outer"] : [],
+    note:
+      !asked && weather ? weatherReason(weather) : `Dressed for ${season.toLowerCase()} weather.`,
+  };
+}
+
 export function pickToday(input: {
   items: TodayItem[];
   date: string;
@@ -107,28 +166,14 @@ export function pickToday(input: {
       missing: lacking(items.filter((item) => planned.includes(item.id))),
     };
 
-  // Leave out unsuitable and just-worn pieces, but never empty a slot: a repeat beats no trousers.
-  // Coats may all be left out, because nobody needs one on a hot day.
-  const excluded = new Set<string>();
-  const drop = (test: (item: TodayItem) => boolean, optional: Slot[]) => {
-    for (const slot of ["top", "bottom", "full", "outer", "shoes", "accessory"] as const) {
-      const left = items.filter((i) => slotOf(i.category) === slot && !excluded.has(i.id));
-      const out = left.filter(test);
-      if (out.length < left.length || optional.includes(slot))
-        out.forEach((i) => excluded.add(i.id));
-    }
-  };
-  const season = weather ? seasonFor(weather) : currentSeason(new Date(`${date}T12:00`));
-  // With no forecast, the season still rules out shorts in winter and knitwear in summer.
-  const expected = weather ?? { dressFor: TYPICAL[season]!, rain: null, snow: false };
-  drop((item) => weatherObjection(item, expected) !== null, ["outer", "accessory"]);
-  drop((item) => {
+  const { season, excludedIds, excludedSlots } = climateFor(items, { weather, date });
+  const excluded = new Set(excludedIds);
+  leaveOut(items, excluded, (item) => {
     if (!item.last_worn_at || !["top", "full"].includes(slotOf(item.category))) return false;
     const days = daysBetween(item.last_worn_at, date);
     return days > 0 && days <= 6;
-  }, []);
+  });
 
-  const excludedSlots: Slot[] = weather && weather.dressFor >= 20 ? ["outer"] : [];
   const avoid: string[] = [];
   let pick: ReturnType<typeof generateOutfitsLocally>[number] | undefined;
   for (let turn = 0; turn <= swaps; turn++) {

@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { generateOutfitsLocally, slotOf } from "../../src/lib/styling.ts";
+import { OCCASIONS } from "../../src/lib/wardrobe.ts";
 import {
+  climateFor,
   nextToAdd,
   pickToday,
   umbrella,
@@ -142,4 +145,41 @@ test("forecast parsing, umbrella wording and suede in rain", () => {
 test("without a forecast the season still rules out shorts in winter", () => {
   for (let day = 10; day < 29; day++)
     assert.ok(!pickToday({ items, date: `2026-01-${day}` })!.ids.includes("shorts"));
+});
+
+const match = (input: Parameters<typeof climateFor>[1]) => {
+  const { season, excludedIds, excludedSlots } = climateFor(items, { ...input });
+  return generateOutfitsLocally({
+    items,
+    occasion: input.occasion ?? null,
+    season,
+    excludedIds,
+    excludedSlots,
+    count: 6,
+  }).flatMap((outfit) => outfit.ids.map((id) => items.find((item) => item.id === id)!));
+};
+test("a warm January gives no coat or knitwear for any occasion but Winter", () => {
+  for (const occasion of OCCASIONS.filter((o) => o !== "Winter")) {
+    const worn = match({ date: "2027-01-01", occasion, weather: weather(25.5) });
+    assert.ok(worn.length > 0, occasion);
+    assert.ok(!worn.some((i) => slotOf(i.category) === "outer" || i.id === "knit"), occasion);
+  }
+});
+test("Summer and Vacation stay light even when it's cold at home", () => {
+  for (const occasion of ["Summer", "Vacation"])
+    assert.ok(
+      !match({ date: "2027-01-01", occasion, weather: weather(3) }).some((i) => i.id === "coat"),
+    );
+});
+test("what the notes say beats the forecast, and cold weather still gets a coat", () => {
+  const ids = (input: Parameters<typeof climateFor>[1]) => match(input).map((i) => i.id);
+  assert.ok(
+    ids({
+      date: "2027-01-01",
+      season: "Winter",
+      occasion: "Office",
+      weather: weather(26),
+    }).includes("coat"),
+  );
+  assert.ok(ids({ date: "2027-07-01", occasion: "Office", weather: weather(4) }).includes("coat"));
 });

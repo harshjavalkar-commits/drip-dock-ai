@@ -6,9 +6,9 @@ import { toast } from "sonner";
 import { primaryImagePath } from "@/lib/atelier";
 import { tick } from "@/lib/feel";
 import { supabase } from "@/lib/supabase";
+import { dropWaitingPlan, logWears, savePlan, WAITING } from "@/lib/sync";
 import { useAuth } from "@/hooks/useAuth";
 import { localDate } from "@/lib/lookbook";
-import { logWears } from "@/lib/outfits";
 import { useItems, useOutfits, usePlans } from "@/lib/queries";
 import { PageHeader } from "@/components/AppShell";
 import { GarmentSticker } from "@/components/LookBoard";
@@ -57,8 +57,14 @@ function CalendarPage() {
   const [anchor, setAnchor] = useState(() => new Date());
   const [selected, setSelected] = useState(() => localDate(new Date()));
   const [title, setTitle] = useState("");
-  const [occasion, setOccasion] = useState("Casual");
+  const [occasion, setOccasion] = useState<string | null>(null);
   const [outfitId, setOutfitId] = useState("none");
+  // The plan is for what the look was made for, until another occasion is tapped.
+  const pickOutfit = (id: string) => {
+    setOutfitId(id);
+    const made = outfits.find((outfit) => outfit.id === id)?.occasion;
+    setOccasion(OCCASIONS.find((option) => option === made) ?? null);
+  };
 
   // Which way the month went, so that the new one comes in from that side.
   const [way, setWay] = useState(0);
@@ -79,7 +85,7 @@ function CalendarPage() {
     mutationFn: async () => {
       if (!user) throw new Error("Not signed in");
       const outfit = outfits.find((o) => o.id === outfitId);
-      const { error } = await supabase.from("calendar_plans").insert({
+      return savePlan(queryClient, {
         user_id: user.id,
         plan_date: selected,
         title: title.trim() || outfit?.title || "Planned look",
@@ -87,19 +93,18 @@ function CalendarPage() {
         outfit_id: outfit?.id ?? null,
         item_ids: outfit?.item_ids ?? [],
       });
-      if (error) throw error;
     },
-    onSuccess: () => {
-      invalidate();
+    onSuccess: (result) => {
       setTitle("");
-      setOutfitId("none");
-      toast.success("Day planned");
+      pickOutfit("none");
+      toast.success("Day planned", result === "waiting" ? { description: WAITING } : {});
     },
     onError: (error: Error) => toast.error("Couldn't plan", { description: error.message }),
   });
 
   const remove = useMutation({
     mutationFn: async (id: string) => {
+      if (dropWaitingPlan(queryClient, id)) return;
       const { error } = await supabase.from("calendar_plans").delete().eq("id", id);
       if (error) throw error;
     },
@@ -111,13 +116,17 @@ function CalendarPage() {
     mutationFn: async (itemIds: string[]) => {
       if (!user) throw new Error("Not signed in");
       return logWears(
+        queryClient,
         user.id,
         itemIds.filter((id) => byId.has(id)),
         selected,
       );
     },
     onSuccess: (count) => {
-      queryClient.invalidateQueries({ queryKey: ["items"] });
+      if (count === "waiting") {
+        toast.success("Logged as worn", { description: WAITING });
+        return;
+      }
       toast.success(
         count
           ? `Logged ${count} ${count === 1 ? "piece" : "pieces"} as worn`
@@ -240,7 +249,9 @@ function CalendarPage() {
               <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
                 <div className="min-w-0">
                   <h3 className="truncate text-lg font-semibold">{selectedPlan.title}</h3>
-                  <p className="text-sm text-muted-foreground">{selectedPlan.occasion}</p>
+                  {selectedPlan.occasion && (
+                    <p className="text-sm text-muted-foreground">{selectedPlan.occasion}</p>
+                  )}
                 </div>
                 <button
                   onClick={() => remove.mutate(selectedPlan.id)}
@@ -288,7 +299,7 @@ function CalendarPage() {
                           role="radio"
                           aria-checked={on}
                           aria-label={outfit.title}
-                          onClick={() => setOutfitId(on ? "none" : outfit.id)}
+                          onClick={() => pickOutfit(on ? "none" : outfit.id)}
                           className={cn(
                             "press w-34 shrink-0 snap-start rounded-2xl bg-muted p-2.5 text-left ring-2 ring-inset",
                             on ? "bg-accent ring-primary" : "ring-transparent",
@@ -323,13 +334,13 @@ function CalendarPage() {
                 </p>
               )}
               <div>
-                <span className="eyebrow">Occasion</span>
+                <span className="eyebrow">Occasion (optional)</span>
                 <div className="-mx-5 mt-2.5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none]">
                   {OCCASIONS.map((option) => (
                     <button
                       key={option}
                       aria-pressed={occasion === option}
-                      onClick={() => setOccasion(option)}
+                      onClick={() => setOccasion(occasion === option ? null : option)}
                       className="chip"
                     >
                       {option}

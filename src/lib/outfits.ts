@@ -1,5 +1,4 @@
 import { supabase } from "@/lib/supabase";
-import { localDate } from "@/lib/lookbook";
 import { garmentIds, type StudioDoc } from "@/lib/studio";
 import type { Outfit } from "@/lib/wardrobe";
 
@@ -40,7 +39,9 @@ export async function saveStudioLook(userId: string, doc: StudioDoc): Promise<st
 
 export async function updateOutfit(
   id: string,
-  values: Partial<Pick<Outfit, "title" | "description" | "tags" | "favorite" | "canvas">>,
+  values: Partial<
+    Pick<Outfit, "title" | "occasion" | "description" | "tags" | "favorite" | "canvas">
+  >,
 ) {
   const { error } = await supabase
     .from("outfits")
@@ -67,36 +68,4 @@ export async function duplicateOutfit(userId: string, outfit: Outfit) {
 export async function deleteOutfit(id: string) {
   const { error } = await supabase.from("outfits").delete().eq("id", id);
   if (error) throw new Error(error.message);
-}
-
-/** Records a wear for each piece once per day. Returns how many were newly logged. */
-export async function logWears(userId: string, itemIds: string[], date = localDate()) {
-  if (!itemIds.length) return 0;
-  const { data: existing, error } = await supabase
-    .from("wear_logs")
-    .select("item_id")
-    .eq("worn_on", date)
-    .in("item_id", itemIds);
-  if (error) throw new Error(error.message);
-  const done = new Set(existing.map((row) => row.item_id));
-  const fresh = [...new Set(itemIds)].filter((id) => !done.has(id));
-  if (!fresh.length) return 0;
-  const { error: insertError } = await supabase
-    .from("wear_logs")
-    .insert(fresh.map((item_id) => ({ user_id: userId, item_id, worn_on: date })));
-  if (insertError) throw new Error(insertError.message);
-  const { data: rows, error: readError } = await supabase
-    .from("clothing_items")
-    .select("id,wear_count,last_worn_at")
-    .in("id", fresh);
-  if (readError) throw new Error(readError.message);
-  for (const row of rows) {
-    const last = row.last_worn_at && row.last_worn_at > date ? row.last_worn_at : date;
-    const { error: updateError } = await supabase
-      .from("clothing_items")
-      .update({ wear_count: row.wear_count + 1, last_worn_at: last })
-      .eq("id", row.id);
-    if (updateError) throw new Error(updateError.message);
-  }
-  return fresh.length;
 }

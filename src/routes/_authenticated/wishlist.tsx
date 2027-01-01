@@ -17,7 +17,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { CATEGORIES, currency, PRIORITIES } from "@/lib/wardrobe";
+import { useCurrency } from "@/hooks/useCurrency";
+import { shopLink } from "@/lib/shop-link";
+import { CATEGORIES, PRIORITIES } from "@/lib/wardrobe";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/wishlist")({
@@ -49,6 +51,7 @@ function Wishlist() {
   const { user } = useAuth();
   const { data: wishes = [] } = useWishlist();
   const queryClient = useQueryClient();
+  const currency = useCurrency();
   const [form, setForm] = useState(emptyForm);
   const [open, setOpen] = useState(false);
 
@@ -58,13 +61,16 @@ function Wishlist() {
     mutationFn: async () => {
       if (!user) throw new Error("Not signed in");
       if (!form.name.trim()) throw new Error("Give it a name");
+      const link = shopLink(form.link);
+      if (form.link.trim() && !link)
+        throw new Error("That isn't a web address. Paste the shop's link, or leave it empty.");
       const { error } = await supabase.from("wishlist_items").insert({
         user_id: user.id,
         name: form.name.trim().slice(0, 120),
         category: form.category || null,
         price: form.price ? Number(form.price) : null,
         store: form.store.trim() || null,
-        link: form.link.trim() || null,
+        link,
         priority: form.priority,
         notes: form.notes.trim() || null,
       });
@@ -85,6 +91,7 @@ function Wishlist() {
       if (error) throw error;
     },
     onSuccess: invalidate,
+    onError: (error: Error) => toast.error("Couldn't remove", { description: error.message }),
   });
 
   const total = wishes.reduce((sum, wish) => sum + Number(wish.price ?? 0), 0);
@@ -93,7 +100,7 @@ function Wishlist() {
     <>
       <PageHeader
         title="Wishlist"
-        description={`${wishes.length} pieces · ${currency(total)} to complete`}
+        description={`${wishes.length} ${wishes.length === 1 ? "piece" : "pieces"} · ${currency(total)} to complete`}
         action={
           <Button onClick={() => setOpen((v) => !v)}>
             <Plus
@@ -152,7 +159,7 @@ function Wishlist() {
             </Select>
           </div>
           <div className="space-y-1.5">
-            <Label>Price</Label>
+            <Label>Price ({currency.symbol})</Label>
             <Input
               type="number"
               min="0"
@@ -171,6 +178,8 @@ function Wishlist() {
           <div className="space-y-1.5 sm:col-span-2">
             <Label>Link</Label>
             <Input
+              type="url"
+              inputMode="url"
               value={form.link}
               maxLength={500}
               onChange={(e) => setForm({ ...form, link: e.target.value })}
@@ -222,9 +231,9 @@ function Wishlist() {
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-1">
-                {wish.link ? (
+                {shopLink(wish.link) ? (
                   <a
-                    href={wish.link}
+                    href={shopLink(wish.link)!}
                     target="_blank"
                     rel="noreferrer noopener"
                     className="press grid size-11 place-items-center rounded-full text-muted-foreground hover:text-foreground"

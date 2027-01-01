@@ -12,7 +12,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { currency } from "@/lib/wardrobe";
+import { useCurrency, useCurrencyChoice } from "@/hooks/useCurrency";
+import { CURRENCIES, symbolOf } from "@/lib/currency";
 
 export const Route = createFileRoute("/_authenticated/profile")({
   head: () => ({
@@ -34,6 +35,8 @@ function Profile() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { data: items = [] } = useItems();
+  const currency = useCurrency();
+  const { code, pick } = useCurrencyChoice();
   const [displayName, setDisplayName] = useState("");
   const [styleNotes, setStyleNotes] = useState("");
   const [loaded, setLoaded] = useState(false);
@@ -137,21 +140,39 @@ function Profile() {
           </Button>
         </section>
 
-        <dl className="rows">
-          {(
-            [
-              ["Pieces owned", items.length],
-              ["Wardrobe value", currency(value)],
-              ["Favourites", items.filter((item) => item.favorite).length],
-              ["Total wears", items.reduce((sum, item) => sum + item.wear_count, 0)],
-            ] as const
-          ).map(([label, count]) => (
-            <div key={label} className="flex justify-between px-4 py-3.5 text-[0.9375rem]">
-              <dt className="text-muted-foreground">{label}</dt>
-              <dd className="font-semibold tabular-nums">{count}</dd>
-            </div>
-          ))}
-        </dl>
+        <div className="space-y-6">
+          <dl className="rows">
+            {(
+              [
+                ["Pieces owned", items.length],
+                ["Wardrobe value", currency(value)],
+                ["Favourites", items.filter((item) => item.favorite).length],
+                ["Total wears", items.reduce((sum, item) => sum + item.wear_count, 0)],
+              ] as const
+            ).map(([label, count]) => (
+              <div key={label} className="flex justify-between px-4 py-3.5 text-[0.9375rem]">
+                <dt className="text-muted-foreground">{label}</dt>
+                <dd className="font-semibold tabular-nums">{count}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className="rows">
+            <label className="row font-medium">
+              <span className="flex-1">Prices in</span>
+              <select
+                value={code}
+                onChange={(event) => pick(event.target.value)}
+                className="h-11 bg-transparent text-right text-base text-muted-foreground"
+              >
+                {CURRENCIES.map((option) => (
+                  <option key={option} value={option}>
+                    {option} {symbolOf(option) === option ? "" : symbolOf(option)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </div>
         {!DEMO && (
           <div className="rows lg:hidden">
             <button className="row justify-center font-medium text-destructive" onClick={signOut}>

@@ -49,6 +49,8 @@ export const Route = createFileRoute("/_authenticated/studio")({
     outfit: z.string().optional().catch(undefined),
     /** Starts a new look from comma-separated garment ids. */
     items: z.string().optional().catch(undefined),
+    /** What that new look is for. */
+    occasion: z.string().max(40).optional().catch(undefined),
   }),
   head: () => ({ meta: [{ title: "Dock Studio | DripDock" }] }),
   component: StudioPage,
@@ -90,7 +92,8 @@ function docFromOutfit(
   lookup: (id: string) => ClothingItem | undefined,
 ): StudioDoc {
   const saved = studio.parseDoc(outfit.canvas);
-  if (saved) return { ...saved, outfitId: outfit.id, title: outfit.title };
+  if (saved)
+    return { ...saved, outfitId: outfit.id, title: outfit.title, occasion: outfit.occasion };
   const blank: StudioDoc = {
     ...studio.newDoc(),
     outfitId: outfit.id,
@@ -179,10 +182,16 @@ function Studio({
     const outfit = search.outfit ? outfits.find((o) => o.id === search.outfit) : undefined;
     if (outfit) edit(() => docFromOutfit(outfit, lookup));
     else if (search.items)
-      edit(() => studio.applyOutfit(studio.newDoc(), search.items!.split(","), lookup));
+      edit(() =>
+        studio.applyOutfit(
+          { ...studio.newDoc(), occasion: search.occasion ?? null },
+          search.items!.split(","),
+          lookup,
+        ),
+      );
     else toast("That look is no longer in your collection.");
     void navigate({ search: {}, replace: true });
-  }, [search.outfit, search.items, outfits, lookup, edit, navigate]);
+  }, [search.outfit, search.items, search.occasion, outfits, lookup, edit, navigate]);
 
   const onAspect = useCallback(
     (itemId: string, aspect: number) => {

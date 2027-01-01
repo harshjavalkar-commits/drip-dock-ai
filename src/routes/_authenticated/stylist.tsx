@@ -3,11 +3,13 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { SERVERLESS } from "@/lib/native";
 import { useServerFn } from "@tanstack/react-start";
-import { Bookmark, Layers3, Loader2, Shuffle, Sparkles } from "lucide-react";
+import { Bookmark, Check, Layers3, Loader2, Shuffle, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { primaryImagePath } from "@/lib/atelier";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/hooks/useAuth";
+import { useHomeWeather } from "@/hooks/useToday";
+import { localDate } from "@/lib/lookbook";
 import { useItems, useOutfits } from "@/lib/queries";
 import { generateOutfits, type GeneratedOutfit } from "@/lib/stylist.functions";
 import { ItemImage } from "@/components/ItemImage";
@@ -15,7 +17,8 @@ import { PageHeader } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { readNotes } from "@/lib/outfit-notes";
-import { currentSeason, generateOutfitsLocally, outfitKey } from "@/lib/styling";
+import { generateOutfitsLocally, outfitKey } from "@/lib/styling";
+import { climateFor } from "@/lib/today";
 import { cn } from "@/lib/utils";
 import { OCCASIONS } from "@/lib/wardrobe";
 
@@ -46,9 +49,14 @@ function Stylist() {
   const generate = useServerFn(generateOutfits);
 
   const [occasion, setOccasion] = useState<string>("Smart Casual");
+  // The occasion the suggestions on the page were made for, whatever is tapped afterwards.
+  const [madeFor, setMadeFor] = useState(occasion);
   const [notes, setNotes] = useState("");
   const [heard, setHeard] = useState<string | null>(null);
   const [results, setResults] = useState<GeneratedOutfit[]>([]);
+
+  const today = localDate();
+  const { pickWeather } = useHomeWeather(today);
 
   // New looks land below the fold on a phone, so go to them.
   const found = useRef<HTMLElement>(null);
@@ -61,11 +69,19 @@ function Stylist() {
   // Works offline and without AI credits, from the details recorded on each piece.
   function matchLocally() {
     const read = readNotes(notes, items);
+    const wanted = items.filter((item) => !read.excludedIds.includes(item.id));
+    const climate = climateFor(wanted, {
+      date: today,
+      season: read.season,
+      occasion,
+      weather: pickWeather,
+    });
     const styled = generateOutfitsLocally({
       items,
       occasion,
-      season: read.season ?? currentSeason(),
-      excludedIds: read.excludedIds,
+      season: climate.season,
+      excludedIds: [...read.excludedIds, ...climate.excludedIds],
+      excludedSlots: climate.excludedSlots,
       count: 3,
       avoid: results.map((r) => outfitKey(r.item_ids)),
     }).filter((outfit) => outfit.ids.length > 1);
@@ -78,8 +94,13 @@ function Stylist() {
       return;
     }
     setHeard(
-      !notes.trim() ? null : read.used.length ? `Your notes: ${read.used.join(", ")}.` : DEAF,
+      !notes.trim()
+        ? climate.note
+        : read.used.length
+          ? `Your notes: ${read.used.join(", ")}.`
+          : `${climate.note} ${DEAF}`,
     );
+    setMadeFor(occasion);
     setResults(
       styled.map((outfit) => ({
         title: `${outfit.style} look`,
@@ -96,6 +117,7 @@ function Stylist() {
     mutationFn: async () => generate({ data: { occasion, notes: notes.trim() || undefined } }),
     onSuccess: (data) => {
       setHeard(null);
+      setMadeFor(occasion);
       setResults(data);
       if (data.length === 0)
         toast.error("The stylist couldn't build a full look — add more pieces.");
@@ -109,7 +131,7 @@ function Stylist() {
       const { error } = await supabase.from("outfits").insert({
         user_id: user.id,
         title: outfit.title,
-        occasion,
+        occasion: madeFor,
         score: outfit.score,
         explanation: outfit.explanation,
         item_ids: outfit.item_ids,
@@ -130,6 +152,8 @@ function Stylist() {
     itemIds,
     outfitId,
     onSave,
+    isSaved,
+    saving,
   }: {
     title: string;
     score: number | null;
@@ -137,6 +161,8 @@ function Stylist() {
     itemIds: string[];
     outfitId?: string;
     onSave?: () => void;
+    isSaved?: boolean;
+    saving?: boolean;
   }) {
     return (
       <article className="surface overflow-hidden p-5 sm:p-6">
@@ -148,9 +174,14 @@ function Stylist() {
             ) : null}
           </div>
           {onSave ? (
-            <Button variant="outline" className="shrink-0" onClick={onSave}>
-              <Bookmark />
-              Save
+            <Button
+              variant="outline"
+              className="shrink-0"
+              disabled={isSaved || saving}
+              onClick={onSave}
+            >
+              {isSaved ? <Check className="pop" /> : <Bookmark />}
+              {isSaved ? "Saved" : "Save"}
             </Button>
           ) : null}
         </div>
@@ -181,7 +212,7 @@ function Stylist() {
 
         <Link
           to="/studio"
-          search={outfitId ? { outfit: outfitId } : { items: itemIds.join(",") }}
+          search={outfitId ? { outfit: outfitId } : { items: itemIds.join(","), occasion: madeFor }}
           className="press mt-3 inline-flex min-h-11 items-center gap-2 text-[0.9375rem] font-semibold text-primary"
         >
           <Layers3 size={17} /> Edit in Studio
@@ -265,6 +296,12 @@ function Stylist() {
               explanation={outfit.explanation}
               itemIds={outfit.item_ids}
               onSave={() => saveOutfit.mutate(outfit)}
+              saving={saveOutfit.isPending}
+              isSaved={saved.some(
+                (look) =>
+                  look.occasion === madeFor &&
+                  outfitKey(look.item_ids) === outfitKey(outfit.item_ids),
+              )}
             />
           ))}
         </section>

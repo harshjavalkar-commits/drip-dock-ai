@@ -1,3 +1,4 @@
+import { useCurrency } from "@/hooks/useCurrency";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -193,6 +194,7 @@ export function ItemForm({
   submitLabel: string;
   userId: string;
 }) {
+  const currency = useCurrency();
   const set = <K extends keyof ItemFormValues>(key: K, v: ItemFormValues[K]) =>
     onChange({ ...values, [key]: v });
 
@@ -272,7 +274,7 @@ export function ItemForm({
           />
           <Picker label="Fit" options={FITS} value={values.fit} onChange={(v) => set("fit", v)} />
           <div className="space-y-2">
-            <Label htmlFor="price">Purchase price</Label>
+            <Label htmlFor="price">Purchase price ({currency.symbol})</Label>
             <Input
               id="price"
               type="number"

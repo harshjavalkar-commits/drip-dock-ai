@@ -31,6 +31,8 @@ import {
 import { leaveStep, PLACES, STAGE_AT_TOP, tick, underStatusBar } from "@/lib/feel";
 import { DEMO } from "@/lib/native";
 import { supabase } from "@/lib/supabase";
+import { useSync } from "@/lib/sync";
+import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
 
 export const NAV = [
@@ -105,6 +107,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [title, setTitle] = useState<string | null>(null);
   const workspace = page === "/studio";
   useSystemBack();
+  useSync(useAuth().user?.id);
   const router = useRouter();
   // The other places are read once Home stands still, so that the first tap finds them ready.
   useEffect(() => {

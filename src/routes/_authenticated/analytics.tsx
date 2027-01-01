@@ -4,7 +4,8 @@ import { PageHeader } from "@/components/AppShell";
 import { primaryImagePath } from "@/lib/atelier";
 import { ItemImage } from "@/components/ItemImage";
 import { useItems } from "@/lib/queries";
-import { currency, ESSENTIALS, type ClothingItem } from "@/lib/wardrobe";
+import { useCurrency } from "@/hooks/useCurrency";
+import { ESSENTIALS, type ClothingItem } from "@/lib/wardrobe";
 
 export const Route = createFileRoute("/_authenticated/analytics")({
   head: () => ({
@@ -64,6 +65,7 @@ function topOf(counts: Record<string, number>) {
 
 function Analytics() {
   const { data: items = [], isLoading } = useItems();
+  const currency = useCurrency();
 
   const stats = useMemo(() => {
     const value = items.reduce((sum, i) => sum + Number(i.purchase_price ?? 0), 0);
@@ -99,8 +101,12 @@ function Analytics() {
 
   if (isLoading) return <div className="waiting h-64 rounded-3xl" />;
 
-  const mostWorn = stats.worn[0];
-  const leastWorn = stats.worn[stats.worn.length - 1];
+  // With nothing logged there is no most or least worn piece, only the order they were added in.
+  const mostWorn = stats.totalWears ? stats.worn[0] : undefined;
+  const leastWorn =
+    stats.totalWears && stats.worn.length > 1 ? stats.worn[stats.worn.length - 1] : undefined;
+  const priced = stats.withCpw.length;
+  const noWears = "Log a wear and it shows here.";
 
   return (
     <>
@@ -122,12 +128,12 @@ function Analytics() {
             <Stat
               label="Wardrobe value"
               value={stats.value > 0 ? currency(stats.value) : "—"}
-              sub={`${items.length} pieces`}
+              sub={`${items.length} ${items.length === 1 ? "piece" : "pieces"}`}
             />
             <Stat
               label="Average cost / wear"
               value={stats.value > 0 && stats.avgCpw != null ? currency(stats.avgCpw) : "—"}
-              sub={`${stats.totalWears} logged wears`}
+              sub={`${stats.totalWears} logged ${stats.totalWears === 1 ? "wear" : "wears"}`}
             />
             <Stat label="Favourite colour" value={stats.favoriteColor} />
             <Stat label="Favourite category" value={stats.favoriteCategory} />
@@ -140,7 +146,7 @@ function Analytics() {
                 {mostWorn ? (
                   <ItemRow item={mostWorn} meta={`${mostWorn.wear_count}×`} />
                 ) : (
-                  <p className="text-sm text-muted-foreground">No data yet</p>
+                  <p className="text-sm text-muted-foreground">{noWears}</p>
                 )}
               </div>
               <span className="eyebrow mt-6 block">Least worn</span>
@@ -148,7 +154,7 @@ function Analytics() {
                 {leastWorn ? (
                   <ItemRow item={leastWorn} meta={`${leastWorn.wear_count}×`} />
                 ) : (
-                  <p className="text-sm text-muted-foreground">No data yet</p>
+                  <p className="text-sm text-muted-foreground">{noWears}</p>
                 )}
               </div>
             </section>
@@ -173,7 +179,9 @@ function Analytics() {
                 ))}
                 {stats.unused.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
-                    Everything you've bought has been worn. Impressive.
+                    {priced
+                      ? "Every piece with a price has been worn. Impressive."
+                      : "Add purchase prices to see what you haven't worn."}
                   </p>
                 ) : null}
               </div>

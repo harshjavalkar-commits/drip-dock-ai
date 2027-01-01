@@ -237,6 +237,3 @@ export type PackingList = {
   notes: string | null;
   created_at: string;
 };
-
-export const currency = (n: number | null | undefined) =>
-  n == null ? "—" : `$${Number(n).toFixed(Number(n) % 1 === 0 ? 0 : 2)}`;
