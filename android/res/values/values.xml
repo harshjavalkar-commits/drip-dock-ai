@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">DripDock</string>
+    <string name="display_name">DripDock: Today\'s fit</string>
+    <string name="sign_in_first">Open DripDock and sign in to see today\'s fit here.</string>
+    <string name="no_screen_saver">This phone has no screen saver setting. Keep the phone display open instead.</string>
+    <string name="saved">Saved to Downloads</string>
+    <string name="not_saved">Couldn\'t save the picture</string>
+    <color name="paper">#f7f2e8</color>
+    <style name="App" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/paper</item>
+        <item name="android:statusBarColor">@color/paper</item>
+        <item name="android:navigationBarColor">#26231f</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

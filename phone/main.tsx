@@ -14,8 +14,9 @@ if (demo) await (await import("./demo/backend")).start();
 // The website's shell writes the whole <html> document. Here index.html already has one.
 (routeTree.options as { shellComponent?: unknown }).shellComponent = undefined;
 const router = getRouter();
+const start = /^\/[a-z]+$/.test(location.pathname) ? location.pathname + location.search : "/home";
 // The demo may run inside a page whose address can't change.
-if (demo) router.update({ history: createMemoryHistory({ initialEntries: ["/home"] }) } as never);
-else if (location.pathname === "/") history.replaceState(null, "", "/home");
+if (demo) router.update({ history: createMemoryHistory({ initialEntries: [start] }) } as never);
+else if (location.pathname === "/") history.replaceState(null, "", start);
 
 createRoot(document.getElementById("root")!).render(<RouterProvider router={router} />);
