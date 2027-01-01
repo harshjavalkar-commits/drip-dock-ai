@@ -30,6 +30,7 @@ cp -r android/res "$out/res"
 rename=()
 if [ "${SAMPLE:-}" = 1 ]; then
   rename=(--rename-manifest-package app.dripdock.sample)
+  rm -r "$out/res/mipmap-anydpi-v26" # Android would prefer the real logo in there.
   cp android/sample-icon.png "$out/res/mipmap-xxxhdpi/icon.png"
   sed -i 's/">DripDock</">DripDock sample</; s/">DripDock: Today/">DripDock sample: Today/' "$out/res/values/values.xml"
 fi
