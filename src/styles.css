@@ -239,6 +239,8 @@
 /* ── Walk-in wardrobe atmosphere ─────────────────────────────── */
 
 @utility room {
+  /* The spotlight glow reaches past the edges, which made phones scroll sideways. */
+  overflow-x: clip;
   background-color: var(--color-ivory);
   background-image:
     radial-gradient(120% 70% at 50% -10%, oklch(1 0 0 / 0.9), transparent 60%),

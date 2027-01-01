@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { SERVERLESS } from "@/lib/native";
 import { useServerFn } from "@tanstack/react-start";
 import { Bookmark, Layers3, Loader2, Shuffle, Sparkles } from "lucide-react";
 import { toast } from "sonner";
@@ -204,19 +205,21 @@ function Stylist() {
           placeholder="Optional: dinner outdoors, chilly evening, want to look sharp but relaxed."
           className="mt-5 min-h-20 rounded-lg bg-card"
         />
-        <Button
-          size="lg"
-          className="mt-5 w-full rounded-full sm:w-auto"
-          disabled={run.isPending || items.length < 2}
-          onClick={() => run.mutate()}
-        >
-          {run.isPending ? (
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-          ) : (
-            <Sparkles className="mr-2 h-4 w-4" strokeWidth={1.5} />
-          )}
-          {run.isPending ? "Styling…" : "Ask the AI stylist"}
-        </Button>
+        {!SERVERLESS && (
+          <Button
+            size="lg"
+            className="mt-5 w-full rounded-full sm:w-auto"
+            disabled={run.isPending || items.length < 2}
+            onClick={() => run.mutate()}
+          >
+            {run.isPending ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <Sparkles className="mr-2 h-4 w-4" strokeWidth={1.5} />
+            )}
+            {run.isPending ? "Styling…" : "Ask the AI stylist"}
+          </Button>
+        )}
         <Button
           size="lg"
           variant="outline"

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Loader2 } from "lucide-react";
 import { z } from "zod";
+import { siteOrigin } from "@/lib/native";
 import { supabase } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -66,7 +67,7 @@ function AuthPage() {
     try {
       if (mode === "forgot") {
         const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
-          redirectTo: `${window.location.origin}/reset-password`,
+          redirectTo: `${siteOrigin()}/reset-password`,
         });
         if (error) throw error;
         setSent("reset");
@@ -75,7 +76,7 @@ function AuthPage() {
           email: parsed.data.email,
           password,
           options: {
-            emailRedirectTo: window.location.origin,
+            emailRedirectTo: siteOrigin(),
             data: { display_name: displayName.trim() || parsed.data.email.split("@")[0] },
           },
         });

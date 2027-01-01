@@ -13,7 +13,7 @@ import { PageHeader } from "@/components/AppShell";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { currency, type ClothingItem } from "@/lib/wardrobe";
+import { CATEGORIES, currency, type ClothingItem } from "@/lib/wardrobe";
 
 export const Route = createFileRoute("/_authenticated/dock")({
   head: () => ({
@@ -114,10 +114,10 @@ function Dock() {
       if (bucket) bucket.push(item);
       else map.set(key, [item]);
     }
-    return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+    // Head to toe, as the categories are listed.
+    const order: readonly string[] = CATEGORIES;
+    return [...map.entries()].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]));
   }, [filtered]);
-
-
 
   const toggleFavorite = useMutation({
     mutationFn: async (item: ClothingItem) => {
@@ -137,7 +137,6 @@ function Dock() {
     <>
       {showDoors ? <WardrobeDoors /> : null}
       <PageHeader
-
         eyebrow={`${items.length} ${items.length === 1 ? "piece" : "pieces"}`}
         title="The Dock"
         description="Everything you own, catalogued and searchable."
@@ -301,4 +300,3 @@ function Dock() {
     </>
   );
 }
-

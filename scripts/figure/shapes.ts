@@ -206,7 +206,7 @@ const opening = (r: number, drop: number): Sdf => {
 const neckline =
   (f: Sdf, r: number, drop: number): Sdf =>
   (x, y, z) =>
-    smax(f(x, y, z), opening(r, drop)(x, y, z), 0.008);
+    smax(smax(f(x, y, z), y - 1.255, 0.006), opening(r, drop)(x, y, z), 0.008);
 /** A band sewn exactly along the edge where the opening meets the cloth. */
 const neckband =
   (f: Sdf, r: number, drop: number, width: number): Sdf =>
@@ -488,7 +488,7 @@ const slacks = trousers({
   end: 0.052,
   crease: 0.0035,
 });
-const shortsShape = trousers({ thigh: 0.093, knee: 0.099, hem: 0.09, folds: 0.004, end: 0.43 });
+const shortsShape = trousers({ thigh: 0.091, knee: 0.087, hem: 0.085, folds: 0.004, end: 0.43 });
 const LEGS: [V3, V3] = [
   [-0.27, 0.0, -0.2],
   [0.27, 0.94, 0.22],

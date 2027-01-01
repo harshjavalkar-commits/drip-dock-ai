@@ -84,7 +84,7 @@ test("a white T-shirt and blue jeans come out as two pieces, split where the col
       ["Blue jeans", "Jeans", "Blue", "Solid"],
     ],
   );
-  assert.ok(pieces.every((p) => !p.guessed && !p.partial));
+  assert.ok(pieces.every((p) => !p.guessed && !p.partial && p.clear));
   const [top, bottom] = pieces;
   for (const [y, expected] of [
     [182, 0],
@@ -108,6 +108,16 @@ test("sleeves beside the hips stay with the shirt", () => {
   );
   assert.equal(shirt!.category, "Shirts");
   assert.equal(trousers!.name, "Black trousers");
+});
+
+test("a top mostly hidden behind something is set aside as unclear", () => {
+  const hidden = findPieces(
+    person((x, y) =>
+      torso(x, y) && (x < 85 || y < 100) ? WHITE : legs(x, y) || hips(x, y) ? NAVY : null,
+    ),
+  );
+  assert.equal(hidden.find((p) => p.slot === "top")!.clear, false);
+  assert.equal(hidden.find((p) => p.slot === "bottom")!.clear, true);
 });
 
 test("bare legs below short cloth make shorts", () => {

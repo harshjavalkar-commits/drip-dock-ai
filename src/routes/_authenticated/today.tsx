@@ -4,6 +4,7 @@ import { ArrowLeft, Check, Maximize, RefreshCw, SlidersHorizontal } from "lucide
 import { degrees, LazyFigure } from "@/components/today/TodayCard";
 import { Scene } from "@/components/today/Scene";
 import { TodaySettings, useFigureLook } from "@/components/today/TodaySettings";
+import { native } from "@/lib/native";
 import { useToday } from "@/hooks/useToday";
 import { umbrella } from "@/lib/today";
 
@@ -18,6 +19,11 @@ function useWakeLock() {
   const lock = useRef<WakeLockSentinel | null>(null);
   const request = useRef(async () => {});
   useEffect(() => {
+    if (native) {
+      native.display(true);
+      setState("on");
+      return () => native?.display(false);
+    }
     if (!("wakeLock" in navigator)) {
       setState("unsupported");
       return;
@@ -52,7 +58,8 @@ function TodayDisplay() {
   const today = useToday({ live: true });
   const [look, setLook] = useFigureLook();
   const wake = useWakeLock();
-  const [controls, setControls] = useState(true);
+  // As Android's screen saver there is nothing to tap: a touch ends it.
+  const [controls, setControls] = useState(!location.search.includes("screensaver"));
   const { fit, pieces, weather, now } = today;
 
   useEffect(() => {
@@ -186,6 +193,14 @@ function TodayDisplay() {
               <Maximize size={20} /> Start
             </button>
           </nav>
+          {native && (
+            <button
+              className="mx-auto mt-3 block min-h-11 rounded-full border border-white/25 px-5 text-sm"
+              onClick={() => native?.openScreenSaver()}
+            >
+              Show this whenever the phone is charging
+            </button>
+          )}
           <p className="mt-3 text-center text-xs text-muted-foreground" role="status">
             {wake.state === "on"
               ? "The screen will stay on while this page is open."

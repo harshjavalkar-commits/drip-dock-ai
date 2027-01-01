@@ -38,7 +38,11 @@ export function ItemImage({
           src={url}
           alt={alt}
           loading="lazy"
-          className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+          className={cn(
+            "h-full w-full transition-transform duration-500 ease-out group-hover:scale-[1.03]",
+            // A cutout is the whole garment. Cropping it would hide the sleeves.
+            /(sticker\.png|^sample\/\d+)$/.test(path ?? "") ? "object-contain p-2" : "object-cover",
+          )}
         />
       ) : (
         <div className="flex h-full w-full items-center justify-center text-muted-foreground">

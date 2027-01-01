@@ -217,7 +217,7 @@ const loaded = new Map<string, Promise<Piece[]>>();
 function loadShape(name: string): Promise<Piece[]> {
   let shape = loaded.get(name);
   if (!shape) {
-    shape = fetch(`/figure/${name}.bin`).then(async (response) => {
+    shape = fetch(`${import.meta.env.BASE_URL}figure/${name}.bin`).then(async (response) => {
       if (!response.ok) throw new Error(`Shape ${name}: ${response.status}`);
       const buffer = await response.arrayBuffer();
       const size = new DataView(buffer).getUint32(0, true);

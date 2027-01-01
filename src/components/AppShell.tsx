@@ -17,6 +17,7 @@ import {
   LogOut,
 } from "lucide-react";
 import type { ReactNode } from "react";
+import { DEMO, SERVERLESS } from "@/lib/native";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 
@@ -31,7 +32,8 @@ export const MORE_NAV = [
   { to: "/upload", label: "Add clothes", icon: Plus },
   { to: "/today", label: "Phone display", icon: MonitorSmartphone },
   { to: "/looks", label: "Quick cards", icon: GalleryVertical },
-  { to: "/packing", label: "Packing", icon: Luggage },
+  // Packing lists are written by the website's server.
+  ...(SERVERLESS ? [] : [{ to: "/packing", label: "Packing", icon: Luggage } as const]),
   { to: "/analytics", label: "Insights", icon: BarChart3 },
   { to: "/wishlist", label: "Wishlist", icon: Heart },
   { to: "/miniyou", label: "MiniYou", icon: Smile },
@@ -56,6 +58,11 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="room min-h-screen">
+      {DEMO && !workspace && (
+        <p className="border-b border-border bg-accent px-5 py-2 text-center text-xs lg:pl-64">
+          Demo: sample clothes and weather. Anything you add stays in this browser.
+        </p>
+      )}
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-border bg-sidebar px-4 py-6 lg:flex">
         <Link to="/home" className="px-3 pb-8">
@@ -85,13 +92,15 @@ export function AppShell({ children }: { children: ReactNode }) {
             <UserRound className="h-4 w-4" strokeWidth={1.5} />
             Profile
           </Link>
-          <button
-            onClick={signOut}
-            className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-          >
-            <LogOut className="h-4 w-4" strokeWidth={1.5} />
-            Sign out
-          </button>
+          {!DEMO && (
+            <button
+              onClick={signOut}
+              className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            >
+              <LogOut className="h-4 w-4" strokeWidth={1.5} />
+              Sign out
+            </button>
+          )}
         </div>
       </aside>
 

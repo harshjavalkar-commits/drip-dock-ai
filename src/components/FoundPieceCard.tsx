@@ -28,13 +28,17 @@ export function FoundPieceCard({
 }) {
   const note =
     piece.alike ??
-    (piece.guessed && !piece.tidied
-      ? "The waistline is a guess. Tidy the edges"
-      : piece.partial
-        ? "Partly hidden in this photo"
-        : piece.small
-          ? "Small in this photo, so it may look soft"
-          : null);
+    (!piece.clear
+      ? "Hard to make out here. Try another photo"
+      : piece.patched
+        ? "A covered part was filled in to match"
+        : piece.guessed && !piece.tidied
+          ? "The waistline is a guess. Tidy the edges"
+          : piece.partial
+            ? "Partly hidden in this photo"
+            : piece.small
+              ? "Small in this photo, so it may look soft"
+              : null);
   const field = "h-11 w-full min-w-0 rounded-lg border bg-background px-2 text-sm";
   return (
     <li className={`surface flex flex-col gap-2 p-3 ${piece.keep ? "" : "opacity-60"}`}>

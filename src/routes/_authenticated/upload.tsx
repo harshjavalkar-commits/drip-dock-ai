@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { StickerEditor } from "@/components/StickerEditor";
 import { GooglePhotosImport } from "@/components/GooglePhotosImport";
 import { GarmentFinder } from "@/components/GarmentFinder";
+import { DEMO } from "@/lib/native";
 import { CATEGORIES } from "@/lib/wardrobe";
 import { MAX_IMPORT_FILES, saveSticker, validatePhoto } from "@/lib/stickers";
 
@@ -163,14 +164,17 @@ function UploadPage() {
           <div className="surface flex flex-col justify-center p-6 sm:p-8">
             <span className="eyebrow">Add your first few pieces</span>
             <div className="mt-6 space-y-3">
-              <button className="import-source w-full" onClick={() => setFinding(true)}>
-                <ScanSearch size={22} />
-                <span>
-                  Find clothes in my photos
-                  <small>Pick everyday outfit photos. No need to photograph each piece</small>
-                </span>
-                <ArrowRight size={18} />
-              </button>
+              {/* The finder downloads its models, which the demo page isn't allowed to do. */}
+              {!DEMO && (
+                <button className="import-source w-full" onClick={() => setFinding(true)}>
+                  <ScanSearch size={22} />
+                  <span>
+                    Find clothes in my photos
+                    <small>Pick everyday outfit photos. No need to photograph each piece</small>
+                  </span>
+                  <ArrowRight size={18} />
+                </button>
+              )}
               <button className="import-source w-full" onClick={() => camera.current?.click()}>
                 <Camera size={22} />
                 <span>

@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite dev",
     "build": "vite build",
+    "build:phone": "vite build --config vite.phone.config.ts",
+    "build:demo": "VITE_DEMO=1 vite build --config vite.phone.config.ts",
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
     "lint": "eslint .",

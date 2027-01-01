@@ -1,0 +1,25 @@
+/** What the Android app adds to the page. See android/src. Absent in a browser. */
+type Native = {
+  /** Keeps the screen on and hides the system bars. */
+  display: (on: boolean) => void;
+  /** Opens Android's screen saver settings, where DripDock can be chosen. */
+  openScreenSaver: () => void;
+};
+declare global {
+  interface ImportMetaEnv {
+    readonly VITE_PHONE?: string;
+    readonly VITE_DEMO?: string;
+  }
+  interface Window {
+    DripDockApp?: Native;
+  }
+}
+export const native = typeof window === "undefined" ? undefined : window.DripDockApp;
+
+/** Running as the phone app or the demo, without the website's server. */
+export const SERVERLESS = import.meta.env.VITE_PHONE === "1";
+export const DEMO = import.meta.env.VITE_DEMO === "1";
+
+/** Links in emails have to open the website: nothing else can reach the app's own address. */
+export const siteOrigin = () =>
+  SERVERLESS ? "https://drip-dock-ai.lovable.app" : window.location.origin;

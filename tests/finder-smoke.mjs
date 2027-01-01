@@ -63,20 +63,25 @@ await context.route("https://**.supabase.co/**", async (route) => {
 await page.goto(`${base}/upload`);
 await page.getByRole("button", { name: /Choose photos/ }).waitFor();
 await page.getByRole("button", { name: /Find clothes in my photos/ }).click();
-const jpg = readFileSync(download("mediapipe-assets/pose.jpg"));
+const jpg = readFileSync(download("mediapipe-assets/male_full_height_hands.jpg"));
+const bent = readFileSync(download("mediapipe-assets/pose.jpg"));
 const empty = Buffer.from(await page.evaluate(() => {
   const c = document.createElement("canvas"); c.width = c.height = 400;
   c.getContext("2d").fillRect(0, 0, 400, 400);
   return c.toDataURL("image/jpeg").split(",")[1];
 }), "base64");
 const picker = page.getByLabel("Choose outfit photos");
-await picker.setInputFiles([{ name: "yoga.jpg", mimeType: "image/jpeg", buffer: jpg }]);
+await picker.setInputFiles([{ name: "standing.jpg", mimeType: "image/jpeg", buffer: jpg }]);
 const cards = page.getByRole("checkbox");
 await cards.first().waitFor({ timeout: 60000 });
 await page.getByRole("button", { name: "More photos" }).and(page.locator(":enabled")).waitFor();
 const found = await cards.count();
-assert.ok(found >= 1 && found <= 3, `found ${found}`);
-const look = await cards.first().locator("img").evaluate(async (img) => {
+const names = await page.getByLabel("Piece name").evaluateAll((all) => all.map((i) => i.value));
+assert.ok(names.includes("Black shirt") && names.some((n) => /jeans/.test(n)), `found ${names}`);
+const out = process.env.DRIPDOCK_TEST_ARTIFACTS || "/tmp/dripdock-test-artifacts";
+await mkdir(out, { recursive: true });
+await page.screenshot({ path: `${out}/finder-found.png`, fullPage: false });
+const look = await cards.nth(names.indexOf("Black shirt")).locator("img").evaluate(async (img) => {
   await img.decode();
   const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
   const x = c.getContext("2d"); x.drawImage(img, 0, 0);
@@ -86,7 +91,7 @@ const look = await cards.first().locator("img").evaluate(async (img) => {
   return { clear: clear / (d.length / 4), solid: solid / (d.length / 4), light: light / solid / 3 };
 });
 assert.ok(look.clear > 0.1 && look.solid > 0.3, `cut out: ${JSON.stringify(look)}`);
-assert.ok(look.light < 110, "the dark clothes were kept, not the bright sky");
+assert.ok(look.light < 110, "the dark shirt was kept, not the pale wall");
 assert.equal(modelDownloads, 2);
 
 // The same clothes again are offered but not ticked. A photo with nobody in it says so.
@@ -94,6 +99,16 @@ await picker.setInputFiles([{ name: "again.jpg", mimeType: "image/jpeg", buffer:
 await page.getByText("Nobody could be seen clearly.").waitFor({ timeout: 60000 });
 await page.getByText("Looks like another piece found here").first().waitFor();
 assert.equal(await cards.count(), found * 2);
+// A lunging pose makes a cutout nobody would recognise, so it is set aside and never ticked.
+const before = await page.getByRole("checkbox", { checked: true }).count();
+const shownBefore = await cards.count();
+await picker.setInputFiles([{ name: "lunge.jpg", mimeType: "image/jpeg", buffer: bent }]);
+await page.getByRole("button", { name: "More photos" }).and(page.locator(":enabled")).waitFor();
+assert.equal(await page.getByRole("checkbox", { checked: true }).count(), before);
+await page.getByRole("button", { name: /^Show \d+ unclear/ }).click();
+await page.getByText("Hard to make out here. Try another photo").first().waitFor();
+assert.ok((await cards.count()) > shownBefore);
+await page.getByRole("button", { name: /^Hide \d+ unclear/ }).click();
 const ticked = page.getByRole("checkbox", { checked: true });
 while ((await ticked.count()) > 1) await ticked.last().click();
 
@@ -106,14 +121,12 @@ await page.mouse.down(); await page.mouse.move(canvas.x + 30, canvas.y + 5); awa
 await dialog.getByRole("button", { name: "Keep this cutout" }).click();
 await dialog.waitFor({ state: "hidden" });
 assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "no sideways scroll");
-const out = process.env.DRIPDOCK_TEST_ARTIFACTS || "/tmp/dripdock-test-artifacts";
-await mkdir(out, { recursive: true });
 await page.screenshot({ path: `${out}/finder-review.png` });
 const beforeSaving = outside.filter((r) => r.startsWith("POST") || r.startsWith("PUT"));
 assert.deepEqual(beforeSaving.filter((r) => !r.includes("/auth/")), [], "no photo leaves the browser before saving");
 
 // Two pieces from two photos; the first save fails once and can be retried.
-await page.getByLabel("Piece name").first().fill("My yoga top");
+await page.getByLabel("Piece name").first().fill("My black shirt");
 await cards.last().click();
 failNextSave = true;
 await page.getByRole("button", { name: "Add 2 pieces" }).click();
@@ -121,7 +134,7 @@ await page.getByText("1 of 2 pieces were not saved.").waitFor();
 assert.equal(rows.length, 1);
 await page.getByRole("button", { name: "Add 1 piece" }).click();
 await page.getByText("2 pieces added. Your next look is waiting.").waitFor();
-assert.equal(rows[1].name, "My yoga top");
+assert.equal(rows[1].name, "My black shirt");
 assert.ok(rows.every((r) => r.category && r.color && r.extracted_image_url !== r.original_image_url));
 
 // The models are kept, so a second visit does not download them again.
