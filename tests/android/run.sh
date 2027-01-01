@@ -42,7 +42,7 @@ adb shell am start -W -n $app/.MainActivity
 expect "Sign in\|Welcome\|Email" "the real app opens on the sign-in page"
 shot 1-sign-in
 dream 8 2-screen-saver-signed-out
-adb uninstall $app
+adb uninstall $app; sleep 5
 
 adb install -r out/demo.apk
 adb shell settings put secure screensaver_components $app/.DisplayDream
@@ -51,10 +51,16 @@ expect "Today's fit\|Today&apos;s fit" "home shows today's fit"
 sleep 4; shot 3-home
 dream 45 4-screen-saver
 adb shell am start -W -n $app/.MainActivity
-adb shell input swipe 540 1700 540 500 600; sleep 2
+sleep 8; adb shell input swipe 540 1700 540 500 600; sleep 2
 tap "Phone display"
 sleep 12; shot 5-phone-display
-adb shell input tap 540 900; sleep 1 # a touch brings the controls back
+# The controls hide by themselves, so bring them back before each look.
+for _ in $(seq 8); do
+  adb shell input tap 540 900
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb exec-out cat /sdcard/ui.xml | grep -q "whenever the phone is charging" && break
+done
+adb shell input tap 540 900
 tap "whenever the phone is charging"
 sleep 4; shot 6-screen-saver-settings
 adb shell dumpsys activity activities | grep -m1 -i "ResumedActivity"
