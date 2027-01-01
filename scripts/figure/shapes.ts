@@ -561,8 +561,10 @@ const dressBody: Sdf = (x, y, z) => {
 };
 const dressTop = below(above(grow(torso, 0.011), 1.0), 1.4);
 const dressShape = soft(0.026, dressBody, sleeve(0.066, 0.064, 0.06, 0, -0.105, 0.005), dressTop);
+const gownShape = soft(0.026, dressBody, sleeve(0.066, 0.06, 0.052, 0.005, CUFF - 0.004), dressTop);
 const slipShape = hem(hem(soft(0.026, dressBody, dressTop), armhole, 0.005), floorAt(0.36), 0.005);
 const slip = neckline(slipShape, 0.108, 0.026);
+const gown = neckline(hem(gownShape, floorAt(0.36), 0.005), 0.092, 0.026);
 const dress = neckline(hem(dressShape, floorAt(0.36), 0.005), 0.092, 0.026);
 const kurtaSkirt = loft(
   curve([
@@ -798,6 +800,12 @@ export const PARTS: Record<string, Part[]> = {
     part("main", slip, [
       [-0.36, 0.32, -0.31],
       [0.36, 1.32, 0.31],
+    ]),
+  ],
+  gown: [
+    part("main", gown, [
+      [-0.42, 0.32, -0.31],
+      [0.42, 1.32, 0.31],
     ]),
   ],
   polo: [

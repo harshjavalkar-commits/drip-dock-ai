@@ -88,6 +88,7 @@ export const PRINT: Record<string, [half: number, bottom: number, top: number]> 
   tank: [0.19, 0.67, 1.25],
   scoop: [0.19, 0.67, 1.25],
   slip: [0.28, 0.358, 1.25],
+  gown: [0.28, 0.358, 1.25],
   tee: [0.19, 0.67, 1.25],
   polo: [0.19, 0.67, 1.25],
   shirt: [0.19, 0.655, 1.25],
@@ -181,6 +182,8 @@ export function readFabric(image: ImageBitmap, item: Garment, clean = false): Fa
   const color = `rgb(${recipe.color.join(",")})`;
   if (!area) return { color, cloth: null, cut: NO_CUT };
   const upper = slot !== "bottom";
+  /** Where long sleeves end, in rows from the top. */
+  let cuff = 0;
   let waist = upper
     ? middle(range(slot === "full" ? 0.3 : 0.55, slot === "full" ? 0.5 : 0.9).map(wide))
     : middle(range(0, 0.15).map(wide));
@@ -241,11 +244,29 @@ export function readFabric(image: ImageBitmap, item: Garment, clean = false): Fa
   const space = (high - neck) / (high - low) + 0.02;
   const down = recipe.print ? Math.max(0, space - recipe.print) * HEIGHT : 0;
   // A clean picture has no folds or hands in it, so the front is the picture itself.
-  if (clean) sheet.drawImage(front, 0, 0);
-  else sheet.drawImage(toCanvas(recipe.front), 0, skip + down, WIDTH, HEIGHT - skip);
+  if (clean) {
+    straightHem();
+    sheet.drawImage(front, 0, 0);
+  } else sheet.drawImage(toCanvas(recipe.front), 0, skip + down, WIDTH, HEIGHT - skip);
   sheet.fillRect(WIDTH, 0, WIDTH, HEIGHT);
   sheet.drawImage(toCanvas(recipe.back), WIDTH, skip, WIDTH, HEIGHT - skip);
   return { color, cloth, cut };
+
+  /** Stretches the last part of every column down to the hem, which is straight on the shape. */
+  function straightHem() {
+    const { data: pixels } = paint.getImageData(0, 0, WIDTH, HEIGHT);
+    const from = Math.round(HEIGHT * 0.7);
+    const copy = document.createElement("canvas");
+    copy.width = WIDTH;
+    copy.height = HEIGHT;
+    copy.getContext("2d")!.drawImage(front, 0, 0);
+    for (let x = 0; x < WIDTH; x++) {
+      let end = HEIGHT;
+      while (end > from && pixels[((end - 1) * WIDTH + x) * 4 + 3]! < 250) end--;
+      if (end < HEIGHT && end > from + 20)
+        paint.drawImage(copy, x, from, 1, end - from, x, from, 1, HEIGHT - from);
+    }
+  }
 
   /** Sleeves stick out past the body. Their depth in the photo gives their length. */
   function readCut(): Cut {
@@ -272,6 +293,7 @@ export function readFabric(image: ImageBitmap, item: Garment, clean = false): Fa
     const body = wide(end + step);
     if (end < body * 0.85) return null;
     waist = body;
+    cuff = end + step;
     return { ...NO_CUT, longSleeves: true };
   }
 
@@ -326,9 +348,19 @@ export function readFabric(image: ImageBitmap, item: Garment, clean = false): Fa
       };
       const left = steady(0);
       const right = steady(1);
+      // A curved hem is narrower at the bottom than the cloth above it. Following it there would
+      // bend the folds inwards.
+      if (clean)
+        for (let i = Math.ceil(tall * 0.75); i < tall; i++) {
+          left[i] = Math.min(left[i]!, left[i - 1]!);
+          right[i] = Math.max(right[i]!, right[i - 1]!);
+        }
       return left.map((a, i) => {
-        // Above the waist, sleeves are left out.
-        const spare = i < tall * 0.45 ? Math.max(0, right[i]! - a - waist * 1.25) / 2 : 0;
+        // Above the waist, a dress's sleeves are left out.
+        const spare =
+          slot === "full" && i < Math.max(tall * 0.45, cuff)
+            ? Math.max(0, right[i]! - a - waist * 1.25) / 2
+            : 0;
         return inset(a + spare, right[i]! - spare);
       });
     }

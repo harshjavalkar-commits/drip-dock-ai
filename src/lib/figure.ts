@@ -35,6 +35,7 @@ const CLOTH: Record<string, number> = {
   tank: 1,
   scoop: 1,
   slip: 4,
+  gown: 4,
   dress: 4,
   skirt: 4,
   trousers: 5,
@@ -613,7 +614,8 @@ export async function buildFigure(
   const wearing = garments.map((g) => {
     const shape = SHAPES[g.item.category];
     const { sleeveless, front, longSleeves } = g.fabric.cut;
-    if (shape === "tee" && longSleeves) return { ...g, shape: "sweater" };
+    if (longSleeves && shape === "tee") return { ...g, shape: "sweater" };
+    if (longSleeves && shape === "dress") return { ...g, shape: "gown" };
     if (shape === "tee" && (sleeveless || front))
       return { ...g, shape: sleeveless ? "tank" : "scoop" };
     return { ...g, shape: shape === "dress" && sleeveless ? "slip" : shape };
@@ -694,7 +696,7 @@ export async function buildFigure(
         uSoft: { value: look.pixel ? 0.001 : 0.012 },
         uCap: { value: isHair && capped ? 1 : 0 },
         uTuck: { value: tucked && slot === "top" ? 0.845 : -1 },
-        uSlim: { value: coat && ["dress", "skirt"].includes(name) ? 0.3 : 0 },
+        uSlim: { value: coat && ["dress", "gown", "skirt"].includes(name) ? 0.3 : 0 },
         uTrim: { value: name === "boots" && longLegs ? 0.13 : 9 },
         uOver: { value: slot === "bottom" && loose ? 0.715 : 9 },
         uCalf: { value: name === "body" && index === 0 && booted ? 0.25 : -1 },
@@ -762,7 +764,7 @@ export async function buildFigure(
 const NO_LINE = new Array<number>(CUT_STEPS).fill(9);
 const UNDER = "#cfc8bd";
 const INK = 0.00125;
-const SKIRTS = ["skirt", "dress", "slip", "kurta", "coat"];
+const SKIRTS = ["skirt", "dress", "slip", "gown", "kurta", "coat"];
 const RIBBED = ["tee", "sweater", "hoodie", "jacket"];
 /** The head is the second piece of the body file. */
 const HEAD = 1;
