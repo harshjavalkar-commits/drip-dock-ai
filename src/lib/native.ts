@@ -8,6 +8,8 @@ type Native = {
   openDripDock?: () => boolean;
   /** Height of the status bar, which the page reaches up behind. */
   top?: () => number;
+  /** Light icons in the status bar, for a dark picture behind them. */
+  lightIcons?: (on: boolean) => void;
   /** A short, light vibration, if the phone has touch feedback turned on. */
   tick?: () => void;
 };

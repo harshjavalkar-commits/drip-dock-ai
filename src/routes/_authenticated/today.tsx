@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, type CSSProperties, useEffect, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, Check, Maximize, RefreshCw, Shirt, SlidersHorizontal } from "lucide-react";
 import { GarmentSticker } from "@/components/LookBoard";
@@ -95,7 +95,7 @@ function TodayDisplay() {
   const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" })
     .formatToParts(now)
     .filter((part) => part.type !== "dayPeriod");
-  const lift = native ? "-10.5rem" : "-6.75rem";
+  const lift = native ? "10.5rem" : "6.75rem";
 
   return (
     <main
@@ -109,15 +109,21 @@ function TodayDisplay() {
         {/* A little larger than the screen, so the drift never shows an edge. */}
         <div className="absolute -inset-2 bottom-[14%] overflow-hidden landscape:-bottom-2 landscape:right-1/2">
           <div key={weather?.sky ?? ""} className="fade absolute inset-0 bottom-1">
-            <Scene weather={weather} hour={now.getHours()} />
+            <Scene weather={weather} hour={now.getHours()} low />
           </div>
           <div
             aria-hidden
-            className="absolute inset-0 bg-[linear-gradient(to_bottom,rgb(0_0_0/.5),transparent_34%,transparent_58%,black_97%)] landscape:bg-[linear-gradient(to_right,transparent_70%,black)]"
+            className="absolute inset-0 bg-[linear-gradient(to_bottom,rgb(0_0_0/.55),rgb(0_0_0/.42)_22%,transparent_36%,transparent_58%,black_97%)] landscape:bg-[linear-gradient(to_right,transparent_70%,black)]"
           />
           {fit && (
             <Suspense>
-              <div className="absolute inset-0 portrait:bottom-[15%] portrait:top-[calc(var(--inset-top)+9.5rem)]">
+              <div
+                className={cn(
+                  "absolute inset-0 origin-top transition-transform duration-400 ease-drawer portrait:bottom-[15%] portrait:top-[calc(var(--inset-top)+9.5rem)]",
+                  // Steps back a little, so that the taller controls don't hide the shoes.
+                  controls && native && "portrait:scale-[0.78]",
+                )}
+              >
                 <LazyFigure items={today.wearing} look={look} className="h-full" />
               </div>
             </Suspense>
@@ -128,7 +134,7 @@ function TodayDisplay() {
         <div className="pointer-events-none absolute inset-0 flex flex-col justify-between gap-5 px-6 pb-7 pt-[calc(var(--inset-top)+2.25rem)] landscape:left-1/2 landscape:px-8">
           <header
             className={cn(
-              "transition-opacity duration-300",
+              "[text-shadow:0_1px_14px_rgb(0_0_0/.4)] transition-opacity duration-300",
               controls && "landscape:opacity-0", // The pieces move up into its place.
             )}
           >
@@ -138,7 +144,7 @@ function TodayDisplay() {
                 .join("")
                 .trim()}
             </time>
-            <p className="mt-3 flex flex-wrap items-baseline gap-x-3 text-lg font-medium">
+            <p className="mt-3 text-lg font-medium">
               <span>
                 {now.toLocaleDateString(undefined, {
                   weekday: "long",
@@ -146,23 +152,22 @@ function TodayDisplay() {
                   month: "long",
                 })}
               </span>
-              {weather && (
-                <span className="text-foreground/80 tabular-nums">
-                  {degrees(weather.low)} to {degrees(weather.high)}
-                </span>
-              )}
             </p>
           </header>
 
           {fit ? (
             <section
-              className="transition-transform duration-400 ease-drawer"
-              style={{ transform: controls ? `translateY(${lift})` : undefined }}
+              // Upright, the controls take the place of the pieces. Lying down, the pieces move up.
+              className={cn(
+                "transition-[opacity,transform] duration-400 ease-drawer",
+                controls && "landscape:-translate-y-(--lift) portrait:opacity-0",
+              )}
+              style={{ "--lift": lift } as CSSProperties}
             >
               <h1 className="text-[1.75rem] landscape:text-2xl">Today's fit</h1>
               <p className="mt-1 text-[0.9375rem] text-foreground/80">
                 {weather
-                  ? `Feels like ${degrees(weather.now)}. ${umbrella(weather)}.`
+                  ? `Feels like ${degrees(weather.now)}. ${umbrella(weather)}. ${degrees(weather.low)} to ${degrees(weather.high)} today.`
                   : today.weatherFailed
                     ? "The weather isn't available right now."
                     : fit.reasons[0]}

@@ -13,25 +13,29 @@ import { cn } from "@/lib/utils";
  * that a finger can hold, pull down or throw away. Both are the same Radix dialog underneath, so
  * titles, triggers, focus and Escape work alike.
  */
-const Sheet = React.createContext(false);
+const Sheet = React.createContext<{ open: boolean; set: (open: boolean) => void } | null>(null);
 
 function Dialog({
+  open: given,
+  defaultOpen = false,
+  onOpenChange,
   children,
-  ...props
 }: Pick<
   React.ComponentProps<typeof DialogPrimitive.Root>,
   "open" | "defaultOpen" | "onOpenChange" | "children"
 >) {
   const phone = useIsMobile();
+  const [own, setOwn] = React.useState(defaultOpen);
+  const open = given ?? own;
+  const set = (next: boolean) => {
+    setOwn(next);
+    onOpenChange?.(next);
+  };
   return (
-    <Sheet.Provider value={phone}>
-      {phone ? (
-        <Drawer.Root {...props} shouldScaleBackground={false}>
-          {children}
-        </Drawer.Root>
-      ) : (
-        <DialogPrimitive.Root {...props}>{children}</DialogPrimitive.Root>
-      )}
+    <Sheet.Provider value={phone ? { open, set } : null}>
+      <DialogPrimitive.Root open={open} onOpenChange={set}>
+        {children}
+      </DialogPrimitive.Root>
     </Sheet.Provider>
   );
 }
@@ -65,32 +69,48 @@ const DialogContent = React.forwardRef<
   HTMLDivElement,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
 >(({ className, children, ...props }, ref) => {
-  if (React.useContext(Sheet))
+  const sheet = React.useContext(Sheet);
+  // A sheet measures the page when it is set up, which slows down a page change. So it is set up
+  // the first time it opens.
+  const used = React.useRef(false);
+  const opener = React.useRef<Element | null>(null);
+  if (sheet?.open && !used.current) {
+    used.current = true;
+    opener.current = document.activeElement;
+  }
+  if (sheet && !used.current) return null;
+  if (sheet)
     return (
-      <Drawer.Portal>
-        <Drawer.Overlay className={SHADE} />
-        <Drawer.Content
-          ref={ref}
-          className="fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col rounded-t-[1.75rem] bg-card outline-none"
-          {...props}
-        >
-          <div
-            aria-hidden
-            className="mx-auto mt-2.5 h-[5px] w-9 shrink-0 rounded-full bg-foreground/15"
-          />
-          <CloseButton />
-          <div
-            className={cn(
-              "grid min-h-0 flex-1 auto-rows-max gap-5 overflow-y-auto overscroll-contain px-5 pt-3",
-              className,
-              // The sheet sets the height itself; a second limit inside it would cut the end off.
-              "max-h-none max-w-none pb-[calc(var(--inset-bottom)+1.5rem)]",
-            )}
+      <Drawer.Root open={sheet.open} onOpenChange={sheet.set} shouldScaleBackground={false}>
+        <Drawer.Portal>
+          <Drawer.Overlay className={SHADE} />
+          <Drawer.Content
+            ref={ref}
+            className="fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col rounded-t-[1.75rem] bg-card outline-none"
+            onCloseAutoFocus={() => {
+              if (opener.current instanceof HTMLElement)
+                opener.current.focus({ preventScroll: true });
+            }}
+            {...props}
           >
-            {children}
-          </div>
-        </Drawer.Content>
-      </Drawer.Portal>
+            <div
+              aria-hidden
+              className="mx-auto mt-2.5 h-[5px] w-9 shrink-0 rounded-full bg-foreground/15"
+            />
+            <CloseButton />
+            <div
+              className={cn(
+                "grid min-h-0 flex-1 auto-rows-max gap-5 overflow-y-auto overscroll-contain px-5 pt-3",
+                className,
+                // The sheet sets the height itself; a second limit inside it would cut the end off.
+                "max-h-none max-w-none pb-[calc(var(--inset-bottom)+1.5rem)]",
+              )}
+            >
+              {children}
+            </div>
+          </Drawer.Content>
+        </Drawer.Portal>
+      </Drawer.Root>
     );
   return (
     <DialogPortal>

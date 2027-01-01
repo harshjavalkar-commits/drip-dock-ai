@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   Check,
@@ -13,10 +13,10 @@ import {
 import { GarmentSticker } from "@/components/LookBoard";
 import { Button } from "@/components/ui/button";
 import { PieceTile } from "@/components/PieceTile";
-import { Scene } from "@/components/today/Scene";
+import { isNight, Scene } from "@/components/today/Scene";
 import { TodaySettings, useFigureLook } from "@/components/today/TodaySettings";
 import { useToday } from "@/hooks/useToday";
-import { openPiece, tick } from "@/lib/feel";
+import { openPiece, tick, underStatusBar } from "@/lib/feel";
 import { umbrella } from "@/lib/today";
 import { cn } from "@/lib/utils";
 
@@ -30,6 +30,12 @@ export function TodayCard({ hello }: { hello: string }) {
   const today = useToday();
   const [look, setLook] = useFigureLook();
   const { fit, pieces, weather } = today;
+
+  const night = isNight(today.now.getHours());
+  useEffect(() => {
+    underStatusBar({ night });
+    return () => underStatusBar({ night: false });
+  }, [night]);
 
   return (
     <section

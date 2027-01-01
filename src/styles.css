@@ -91,7 +91,7 @@
   --border: oklch(0.9 0.01 155);
   --input: oklch(0.87 0.012 155);
   --ring: #14684a;
-  --glass: oklch(1 0 0 / 0.88);
+  --glass: oklch(1 0 0 / 0.8);
   --glass-edge: oklch(1 0 0 / 0.65);
   --chart-1: #14684a;
   --chart-2: #ffd873;

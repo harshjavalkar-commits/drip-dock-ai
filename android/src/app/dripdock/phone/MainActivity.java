@@ -39,6 +39,9 @@ public final class MainActivity extends Activity {
             | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
             | (Build.VERSION.SDK_INT >= 27 ? View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0);
     private WebView page;
+    /** The page has a dark picture behind the status bar. Only touched by the UI thread. */
+    private boolean lightIcons;
+    private boolean display;
     private ValueCallback<Uri[]> waiting;
     private Uri camera;
     /** Height of the status bar in the page's own pixels. The page draws underneath it. */
@@ -209,6 +212,10 @@ public final class MainActivity extends Activity {
                 });
     }
 
+    private int edge() {
+        return lightIcons ? EDGE & ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR : EDGE;
+    }
+
     private void leave() {
         super.onBackPressed();
     }
@@ -247,12 +254,25 @@ public final class MainActivity extends Activity {
                     int keep = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
                     if (on) getWindow().addFlags(keep);
                     else getWindow().clearFlags(keep);
+                    display = on;
                     getWindow().getDecorView().setSystemUiVisibility(on
                             ? View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
                                     | View.SYSTEM_UI_FLAG_FULLSCREEN
                                     | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                                     | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                            : EDGE);
+                            : edge());
+                }
+            });
+        }
+
+        /** Light icons in the status bar, for a dark picture behind them. */
+        @JavascriptInterface
+        public void lightIcons(final boolean on) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    lightIcons = on;
+                    if (!display) getWindow().getDecorView().setSystemUiVisibility(edge());
                 }
             });
         }

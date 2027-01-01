@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { GarmentSticker } from "@/components/LookBoard";
 import { savedFabric, saveFabric } from "@/lib/fabric-store";
@@ -32,6 +32,22 @@ async function loadFabric(item: ClothingItem): Promise<Fabric> {
   }
 }
 
+/** The last stage, kept when its page closes, so that coming back to it takes no time. */
+let parked: { stage: FigureStage; canvas: HTMLCanvasElement; pixel: boolean } | null = null;
+
+function takeStage(pixel: boolean) {
+  const kept = parked;
+  parked = null;
+  if (kept?.pixel === pixel && !kept.stage.lost) return kept;
+  kept?.stage.dispose();
+  // Edge smoothing is fixed when a canvas is created, so each style needs its own.
+  const canvas = document.createElement("canvas");
+  canvas.className = "absolute inset-0 transition-opacity duration-300";
+  canvas.style.imageRendering = pixel ? "pixelated" : "auto";
+  canvas.style.opacity = "0";
+  return { stage: new FigureStage(canvas, pixel, () => {}), canvas, pixel };
+}
+
 export default function TodayFigure({
   items,
   look,
@@ -41,41 +57,56 @@ export default function TodayFigure({
   look: FigureLook;
   className?: string;
 }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const place = useRef<HTMLDivElement>(null);
   const stage = useRef<FigureStage | null>(null);
+  const canvas = useRef<HTMLCanvasElement | null>(null);
   const [failed, setFailed] = useState(false);
-  const [drawn, setDrawn] = useState(false);
-  const worn = useRef(items);
   const drag = useRef({ x: 0, at: 0, speed: 0 });
+  const outfit = JSON.stringify(items.map((i) => [i.id, stickerPath(i), i.color, i.category]));
   const { data: fabrics } = useQuery({
-    queryKey: ["fabrics", items.map((i) => [i.id, stickerPath(i), i.color, i.category])],
+    queryKey: ["fabrics", outfit],
     staleTime: Infinity,
     queryFn: () => Promise.all(items.map(loadFabric)),
   });
 
-  useEffect(() => {
+  // Before the page is shown, so that a kept figure is there in the first frame.
+  useLayoutEffect(() => {
+    let lost = false;
     try {
-      stage.current = new FigureStage(canvas.current!, look.pixel, () => setFailed(true));
+      const here = takeStage(look.pixel);
+      place.current!.append(here.canvas);
+      stage.current = here.stage;
+      canvas.current = here.canvas;
+      here.stage.wake(() => {
+        lost = true;
+        setFailed(true);
+      });
+      return () => {
+        here.stage.rest();
+        here.canvas.remove();
+        stage.current = null;
+        if (lost) return here.stage.dispose();
+        parked?.stage.dispose();
+        parked = here;
+      };
     } catch {
       setFailed(true);
+      return;
     }
-    return () => {
-      stage.current?.dispose();
-      stage.current = null;
-    };
   }, [look.pixel]);
   useEffect(() => {
-    if (fabrics)
-      void stage.current
-        ?.dress(
+    const now = stage.current;
+    if (fabrics && now)
+      void now
+        .dress(
           items.map((item, i) => ({ item, fabric: fabrics[i]! })),
           look,
-          worn.current !== items,
+          outfit,
         )
-        .then(() => setDrawn(true));
-    // A new look for the same outfit, such as another hair colour, comes without the twirl.
-    worn.current = items;
-  }, [items, fabrics, look]);
+        .then(() => {
+          if (canvas.current && now.wears(outfit, look)) canvas.current.style.opacity = "1";
+        });
+  }, [items, outfit, fabrics, look]);
 
   if (failed)
     return (
@@ -89,6 +120,7 @@ export default function TodayFigure({
     );
   return (
     <div
+      ref={place}
       className={`relative cursor-grab touch-pan-y active:cursor-grabbing ${className}`}
       role="img"
       aria-label={`Character wearing ${items.map((i) => i.name).join(", ")}`}
@@ -112,13 +144,6 @@ export default function TodayFigure({
         const rested = e.timeStamp - drag.current.at > 60;
         stage.current?.hold(false, rested ? 0 : drag.current.speed);
       }}
-    >
-      <canvas
-        key={String(look.pixel)} // Edge smoothing is fixed when a canvas is created.
-        ref={canvas}
-        className="absolute inset-0 transition-opacity duration-300"
-        style={{ imageRendering: look.pixel ? "pixelated" : "auto", opacity: drawn ? 1 : 0 }}
-      />
-    </div>
+    />
   );
 }

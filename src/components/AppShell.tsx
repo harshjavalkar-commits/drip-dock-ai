@@ -26,7 +26,7 @@ import {
   UserRound,
   LogOut,
 } from "lucide-react";
-import { leaveStep, PLACES, tick } from "@/lib/feel";
+import { leaveStep, PLACES, tick, underStatusBar } from "@/lib/feel";
 import { DEMO, SERVERLESS } from "@/lib/native";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
@@ -93,6 +93,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [title, setTitle] = useState<string | null>(null);
   const workspace = path === "/studio";
   useSystemBack();
+  const router = useRouter();
+  // The other places are read once Home stands still, so that the first tap finds them ready.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      for (const to of PLACES) void router.preloadRoute({ to });
+    }, 2500);
+    return () => clearTimeout(timer);
+  }, [router]);
   useLayoutEffect(() => {
     if (DEMO)
       document.documentElement.style.setProperty("--strip", path === "/today" ? "0px" : "1.75rem");
@@ -184,6 +192,7 @@ function TopBar({ path, title }: { path: string; title: string | null }) {
     window.addEventListener("scroll", read, { passive: true });
     return () => window.removeEventListener("scroll", read);
   }, [path]);
+  useEffect(() => underStatusBar({ covered: under }), [under]);
   const round =
     "press pointer-events-auto relative grid size-10 place-items-center rounded-full before:absolute before:-inset-1";
   const plate = under ? "text-foreground hover:bg-foreground/5" : "glass text-foreground";

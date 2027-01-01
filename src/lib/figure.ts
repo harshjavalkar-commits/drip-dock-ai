@@ -809,6 +809,12 @@ const SETTLE = 420;
 /** Faster than this the figure is only a blur. */
 const MAX_SPIN = 0.022;
 
+/** A page or a sheet is moving, or covers the figure. All of the phone's time goes there. */
+const NAMED = typeof CSS !== "undefined" && CSS.supports("selector(:active-view-transition)");
+const busy = () =>
+  (NAMED && document.documentElement.matches(":active-view-transition")) ||
+  !!document.querySelector("[data-vaul-drawer]");
+
 /** Runs the figure on a canvas. Slow turning, capped frame rate, still while hidden. */
 export class FigureStage {
   private renderer: THREE.WebGLRenderer;
@@ -826,6 +832,10 @@ export class FigureStage {
   private spin = 0;
   private seen = true;
   private watch: IntersectionObserver;
+  private size = "";
+  /** What the figure wears, and what it wears and looks like. Empty until it is drawn. */
+  private outfit = "";
+  private drawn = "";
   private readonly still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   constructor(
@@ -836,28 +846,62 @@ export class FigureStage {
     // Smooth edges come from drawing at double size. Built-in smoothing leaves pinholes between
     // triangles and would blur the pixel style.
     this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false });
-    canvas.addEventListener("webglcontextlost", onFail);
+    // Asking for errors makes the page wait for every shader.
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
+    canvas.addEventListener("webglcontextlost", () => this.onFail());
     this.observer = new ResizeObserver(() => this.resize());
-    this.observer.observe(canvas.parentElement!);
     // Nothing is drawn while the figure is scrolled away. That keeps scrolling light on old phones.
     this.watch = new IntersectionObserver(([entry]) => (this.seen = entry!.isIntersecting));
-    this.watch.observe(canvas.parentElement!);
+  }
+
+  /** Starts in the canvas's place on the page. */
+  wake(onFail: () => void) {
+    this.onFail = onFail;
+    this.observer.observe(this.canvas.parentElement!);
+    this.watch.observe(this.canvas.parentElement!);
+    cancelAnimationFrame(this.frame);
     this.frame = requestAnimationFrame(this.tick);
   }
 
-  async dress(garments: { item: Garment; fabric: Fabric }[], look: FigureLook, twirl = false) {
+  /** Stops, but keeps everything ready. Starting over takes a phone a quarter of a second. */
+  rest() {
+    cancelAnimationFrame(this.frame);
+    this.observer.disconnect();
+    this.watch.disconnect();
+    this.onFail = () => {};
+    this.hold(false);
+  }
+
+  /** Android took the drawing away, which it may do while the app is in the background. */
+  get lost() {
+    return this.renderer.getContext().isContextLost();
+  }
+
+  wears(outfit: string, look: FigureLook) {
+    return this.drawn === outfit + JSON.stringify(look);
+  }
+
+  /** `outfit` names the clothes, so that the same ones aren't made twice. */
+  async dress(garments: { item: Garment; fabric: Fabric }[], look: FigureLook, outfit: string) {
     const request = ++this.request;
+    if (this.wears(outfit, look)) return;
     try {
       const next = await buildFigure(garments, look);
       // A newer outfit, or leaving the page, wins over a slow download.
+      if (request !== this.request) return next.dispose();
+      // Prepared aside where the phone can, so that the page keeps moving.
+      await this.renderer.compileAsync(next.root, this.camera, this.scene).catch(() => {});
       if (request !== this.request) return next.dispose();
       if (this.figure) {
         this.scene.remove(this.figure.root);
         this.figure.dispose();
         // A new outfit arrives with a twirl, which ends about one turn further on.
-        if (twirl && !this.still && !this.held) this.spin = (Math.PI * 2) / SETTLE;
+        // A new look for the same outfit, such as another hair colour, comes without it.
+        if (outfit !== this.outfit && !this.still && !this.held) this.spin = (Math.PI * 2) / SETTLE;
       }
       this.figure = next;
+      this.outfit = outfit;
+      this.drawn = outfit + JSON.stringify(look);
       this.scene.add(next.root);
       this.resize();
     } catch {
@@ -878,6 +922,9 @@ export class FigureStage {
   private resize() {
     const { clientWidth: w, clientHeight: h } = this.canvas.parentElement!;
     if (!w || !h) return;
+    // Setting a size clears the picture, even when it is the same size.
+    if (this.size === `${w} ${h}`) return this.draw();
+    this.size = `${w} ${h}`;
     this.renderer.setPixelRatio(this.pixel ? 260 / h : 2);
     this.renderer.setSize(w, h);
     this.camera.aspect = w / h;
@@ -894,7 +941,7 @@ export class FigureStage {
     const elapsed = now - this.last;
     // Half the frames are enough for the slow turn. A finger or a flick gets all of them.
     const lively = this.held || Math.abs(this.spin) > 0.0006;
-    if (this.still || !this.seen || (!lively && elapsed < 32)) return;
+    if (this.still || !this.seen || busy() || (!lively && elapsed < 32)) return;
     this.last = now;
     this.clock += Math.min(elapsed, 100);
     // Lingers a little on the front, where the clothes are.
@@ -919,9 +966,7 @@ export class FigureStage {
 
   dispose() {
     this.request++;
-    cancelAnimationFrame(this.frame);
-    this.observer.disconnect();
-    this.watch.disconnect();
+    this.rest();
     this.figure?.dispose();
     this.renderer.dispose();
   }

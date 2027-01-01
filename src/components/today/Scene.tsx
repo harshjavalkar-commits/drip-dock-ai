@@ -1,10 +1,22 @@
 import { useId } from "react";
 import type { Weather } from "@/lib/weather";
 
+/** Dark enough to need light text and icons on top. */
+export const isNight = (hour: number) => hour < 6 || hour >= 19;
+
 /** The illustration behind the character. It shows today's sky, and the time of day. */
-export function Scene({ weather, hour }: { weather: Weather | null; hour: number }) {
+export function Scene({
+  weather,
+  hour,
+  low,
+}: {
+  weather: Weather | null;
+  hour: number;
+  /** Puts the sun or moon lower, out of the way of a clock. */
+  low?: boolean;
+}) {
   const id = useId();
-  const night = hour < 6 || hour >= 19;
+  const night = isNight(hour);
   const dusk = !night && hour >= 17;
   const sky = weather?.sky ?? "Clear";
   const wet = /rain|drizzle|shower|thunder/i.test(sky) && !/snow/i.test(sky);
@@ -83,7 +95,13 @@ export function Scene({ weather, hour }: { weather: Weather | null; hour: number
           />
         ))}
       {!grey && (
-        <circle cx="150" cy="150" r={night ? 62 : 82} fill={c.orb} opacity={night ? 0.92 : 1} />
+        <circle
+          cx="150"
+          cy={low ? 192 : 150}
+          r={night ? 62 : 82}
+          fill={c.orb}
+          opacity={night ? 0.92 : 1}
+        />
       )}
       <g fill={c.cloud} opacity={clouds}>
         <path d="M-14 122a22 22 0 0 1 32-19 30 30 0 0 1 55 5 19 19 0 0 1 17 25H-14z" />

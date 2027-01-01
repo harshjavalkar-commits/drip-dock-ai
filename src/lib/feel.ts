@@ -56,3 +56,10 @@ export function leaveStep() {
   leave?.();
   return !!leave;
 }
+
+const behind = { night: false, covered: false };
+/** Tells Android what its status bar lies on, so that the clock there stays readable. */
+export function underStatusBar(change: Partial<typeof behind>) {
+  Object.assign(behind, change);
+  native?.lightIcons?.(behind.night && !behind.covered);
+}
