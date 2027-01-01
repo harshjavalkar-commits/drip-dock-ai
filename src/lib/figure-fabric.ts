@@ -111,6 +111,11 @@ const HEIGHT = 384;
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const ramp = (a: number, b: number, v: number) => clamp((v - a) / (b - a), 0, 1);
+/** Deep necklines level off towards the limit instead of being cut square. */
+const modest = (t: number) => {
+  const most = 1.25 - LOWEST;
+  return 1.25 - most * (1 - Math.exp(-(1.25 - t) / most));
+};
 const middle = (values: number[]) => [...values].sort((a, b) => a - b)[values.length >> 1] ?? 0;
 const smooth = (values: number[], reach: number) =>
   values.map((_, i) => {
@@ -356,7 +361,7 @@ export function readFabric(image: ImageBitmap, item: Garment): Fabric {
     let line = tops.map((t, i) => (i > peak && !cut.sleeveless ? 1.4 : t));
     line = smooth(line, 1).map((t, i) =>
       // Straps go over the shoulder without a break.
-      Math.abs(i - peak) <= 1 || t > high - 0.02 ? 1.4 : Math.max(LOWEST, t),
+      Math.abs(i - peak) <= 1 || t > high - 0.02 ? 1.4 : modest(t),
     );
     cut.front = line;
     cut.back = line.map((t, i) => (i < peak && t < 1.3 ? t + (1.2 - t) * 0.6 : t));

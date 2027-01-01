@@ -167,6 +167,8 @@ const VERTEX = `
     vOpen = shape.w;
     vPoint = point;
     point = built;
+    // A lengthened skirt clears the hips, which it now passes higher up.
+    point.xz *= 1.0 + 0.16 * uLong * smoothstep(0.87, 0.77, point.y);
     point.y -= max(0.0, 0.84 - point.y) * uLong;
     if (uHead > 0.5) {
       // The neck keeps its width, so the head still sits on it.
@@ -673,9 +675,8 @@ export async function buildFigure(
     }
     for (const [index, { paint, geometry }] of pieces.entries()) {
       if (name === "body" && index === FOOT && closedShoes) continue;
-      // The photo already shows its buttons, cords and belt. Nothing is added to it.
-      if (print && (["light", "dark"].includes(paint) || (name === "dress" && paint === "trim")))
-        continue;
+      // A belt isn't added to a dress whose photo we have.
+      if (print && name === "dress" && paint === "trim") continue;
       const color =
         paint === "trim"
           ? shade(main, 0.8)
