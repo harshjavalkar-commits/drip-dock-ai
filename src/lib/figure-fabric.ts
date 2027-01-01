@@ -527,7 +527,9 @@ export function readFabric(image: ImageBitmap, item: Garment, clean = false): Fa
       // Both sides count, and the higher one wins: a hole in the cutout is not a neckline.
       const at = [-2, 0, 2].flatMap((d) =>
         [-1, 1].map((s) =>
-          begins(clamp(Math.round(WIDTH / 2 + ((s * out) / across) * (WIDTH / 2) + d), 0, WIDTH - 1)),
+          begins(
+            clamp(Math.round(WIDTH / 2 + ((s * out) / across) * (WIDTH / 2) + d), 0, WIDTH - 1),
+          ),
         ),
       );
       return high - (Math.min(...at) / HEIGHT) * (high - low);

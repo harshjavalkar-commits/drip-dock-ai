@@ -1,6 +1,6 @@
 # DripDock status
 
-Baseline audit and progress log. Last updated 2026-12-31.
+Baseline audit and progress log. Last updated 2027-01-01.
 
 **Tested** means an automated browser or unit test exercises it, with Supabase simulated. Nothing below has been
 tested with a real account since the 2026-10-06 check described in `LOOK_STUDIO.md`.
@@ -22,7 +22,10 @@ tested with a real account since the 2026-10-06 check described in `LOOK_STUDIO.
 | "Log wear" could count twice a day | Inflated wear counts, wrong cost per wear | Fixed, tested in the planner |
 | Landing page description was garbled | Broken text in search results and link previews | Fixed |
 | `mini_you_profiles.style` missing in the live database | Saving a MiniYou style fails | Fixed by `dock_studio.sql`, run on 2027-01-01 |
-| Deleting a garment leaves its photos in storage | Private files linger | Open |
+| Deleting a garment leaves its photos in storage | Private files linger | Fixed in app 0.14, tested. Older leftovers can be deleted from Profile |
+| Quick match gave coats in summer and at 25° | Wrong suggestions | Fixed in 0.14, tested. It follows notes, then the occasion, then the forecast at home |
+| With no connection, a wear or plan gave no sign and was lost if the app closed | Lost records | Fixed in 0.14, tested. Kept on the device and sent later (`src/lib/outbox.ts`) |
+| Packing needed the website's server | Broken in the phone app | Fixed in 0.14, tested. Made on the device |
 | Leaked-password check is off; `handle_new_user` is callable through the API | Supabase security warnings | Open |
 
 Plans saved east of UTC before the fix may sit one day early. They were not changed.
@@ -49,10 +52,13 @@ Plans saved east of UTC before the fix may sit one day early. They were not chan
 | Save, rename, duplicate, delete, tag, describe and favourite looks | Done. Tested, except favouriting. `dock_studio.sql` is on the live database |
 | Collections of looks | Missing |
 | PNG export at double size, transparent, titled or labelled | Done. Titles and labels not tested |
-| Outfit generator: occasion, season, colour, formality, pattern | Done without AI, tested. Weather is used by Today's fit only. Style input missing |
+| Outfit generator: occasion, season, colour, formality, pattern | Done without AI, tested. Weather at home counts in Today's fit, the Stylist and the Studio's shuffle. Style input missing |
 | AI stylist | Partial. Three outfits for an occasion; not a conversation. Not tested |
 | Planner, "I wore this", wear history | Month view works, tested. No week view or repeat detection |
-| Packing lists, wishlist, insights, MiniYou | Built earlier, not retested |
+| Packing lists | Done without AI, tested |
+| Wishlist, insights | Working. Amounts show in the home city's currency or the one picked in Profile, and are never converted |
+| MiniYou | Built earlier, not retested |
+| Opening the app with no connection | **Partial.** Waiting wears and plans are kept, but the wardrobe itself can't be read |
 | Sharing links, public profiles, community, remix, challenges | Missing |
 | Virtual try-on | Missing. Unused backend exists |
 
