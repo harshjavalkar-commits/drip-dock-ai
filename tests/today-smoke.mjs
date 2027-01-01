@@ -57,7 +57,8 @@ async function open(options) {
     const table = url.pathname.split("/").pop();
     if (table === "clothing_items") {
       if (method === "PATCH") { items.filter((i) => i.id === id).forEach((i) => Object.assign(i, body)); return json([]); }
-      return json(items);
+      const only = url.searchParams.get("id")?.match(/^in\.\((.*)\)$/)?.[1].replaceAll('"', "").split(",");
+      return json(only ? items.filter((i) => only.includes(i.id)) : items);
     }
     if (table === "calendar_plans") { if (method === "POST") { db.plans.push({ id: `plan-${db.plans.length}`, ...body }); return json([], 201); } return json(db.plans); }
     if (table === "wear_logs") { if (method === "POST") { db.wears.push(...body); return json([], 201); } return json(db.wears); }
