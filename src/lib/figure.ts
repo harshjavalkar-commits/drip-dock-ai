@@ -129,10 +129,13 @@ const VERTEX = `
     // Trouser legs as wide as the real ones, at the thigh, the knee and the hem. Each leg grows
     // around its own middle and stops where the two meet.
     float legs = y > 0.4 ? mix(uLegs.y, uLegs.x, ramp(0.4, 0.62, y)) : mix(uLegs.z, uLegs.y, ramp(0.06, 0.4, y));
+    // The shape's folds at the knee would grow into a bulge.
+    legs *= 1.0 - 0.16 * clamp(uLegs.z - 1.0, 0.0, 1.0) * bump(y, 0.4, 0.07);
     legs = mix(legs, 1.0, smoothstep(0.59, 0.76, y));
     vec2 bare = vec2(x, z);
     vec2 leg = vec2(0.1, -0.012);
-    bare = leg + (bare - leg) * legs;
+    // Less from front to back, or the hem would flare out behind the heels.
+    bare = leg + (bare - leg) * vec2(legs, mix(1.0, legs, 0.55));
     x = max(min(x, 0.004), bare.x);
     z = bare.y;
     float f = uBuild.x;
@@ -207,7 +210,8 @@ const FRAGMENT = `
   uniform float uCap;
   uniform float uTuck;
   uniform float uTrim;
-  uniform float uOver;
+  uniform vec3 uOver;
+  uniform vec3 uBehind;
   uniform float uCalf;
   uniform float uHeel;
   uniform float uUnder;
@@ -378,8 +382,10 @@ const FRAGMENT = `
     if (uCap > 0.0 && vPoint.y > 1.63 + vPoint.z * 0.12) discard;
     // Boot shafts disappear inside long trousers.
     if (vPoint.y > uTrim) discard;
-    // A waistband under a loose top would push through it.
-    if (vPoint.y > uOver) discard;
+    // A waistband under a loose top would push through it. The cloth ends just above the top's hem,
+    // which curves up at the sides on a shirt.
+    vec3 over = vPoint.z < 0.0 ? uBehind : uOver;
+    if (over.x < 2.0 && vPoint.y > min(0.715, over.x - over.y * exp(-pow(vPoint.x / 0.1, 2.0)) + over.z)) discard;
     // Sleeves and collar backs under a jacket would push through it.
     if (abs(vPoint.x) > uUnder || (uUnder < 1.0 && vPoint.z < -0.03)) discard;
     // Calves stay inside boots, and heels inside long trousers.
@@ -662,6 +668,9 @@ export async function buildFigure(
   );
   const capped = garments.some((g) => g.item.category === "Caps");
 
+  const top = shapes.find((s) => s.garment && slotOf(s.garment.item.category) === "top");
+  const hem = HEMS[top?.name ?? ""] ?? STRAIGHT;
+
   for (const { name, garment, pieces } of shapes) {
     const slot = garment && slotOf(garment.item.category);
     const isHair = name.startsWith("hair");
@@ -702,6 +711,10 @@ export async function buildFigure(
                 ? new THREE.Color("#c3b89f")
                 : main;
       const skin = name === "body" ? 1 : 0;
+      const under = (edge: Hem) =>
+        slot === "bottom" && loose
+          ? new THREE.Vector3(...edge, overlap(cut?.legs?.[0] ?? 1))
+          : new THREE.Vector3(9, 0, 0);
       const uniforms = {
         uColor: { value: color },
         uSoft: { value: look.pixel ? 0.001 : 0.012 },
@@ -709,13 +722,9 @@ export async function buildFigure(
         uTuck: { value: tucked && slot === "top" ? 0.845 : -1 },
         uSlim: { value: coat && ["dress", "gown", "skirt"].includes(name) ? 0.3 : 0 },
         uTrim: { value: name === "boots" && longLegs ? 0.13 : 9 },
-        // Hidden under a loose top. Wide trousers would stick out past it, so they end at its hem.
-        uOver: {
-          value:
-            slot === "bottom" && loose
-              ? 0.715 - Math.min(0.043, Math.max(0, (cut?.legs?.[0] ?? 1) - 1) / 3)
-              : 9,
-        },
+        uOver: { value: under(hem) },
+        // Under a jacket only the front of a top is drawn, so the jacket's hem counts behind.
+        uBehind: { value: under(slots.has("outer") ? STRAIGHT : hem) },
         uCalf: { value: name === "body" && index === 0 && booted ? 0.25 : -1 },
         uHeel: { value: slot === "shoes" && longLegs ? 1 : 0 },
         uUnder: { value: slots.has("outer") && slot === "top" ? 0.16 : 9 },
@@ -779,6 +788,12 @@ export async function buildFigure(
     dispose: () => owned.forEach((o) => o.dispose()),
   };
 }
+/** Lowest edge of each top at its sides, and how much lower it hangs in the middle. */
+type Hem = [side: number, drop: number];
+const HEMS: Record<string, Hem> = { shirt: [0.7, 0.045] };
+const STRAIGHT: Hem = [0.675, 0];
+/** How far trousers reach up under a top. Wide ones would stick out past it, so they reach less. */
+const overlap = (thigh: number) => Math.max(0.008, 0.043 - Math.max(0, thigh - 1) / 3);
 const NO_LINE = new Array<number>(CUT_STEPS).fill(9);
 const UNDER = "#cfc8bd";
 const INK = 0.00125;

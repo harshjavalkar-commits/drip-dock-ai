@@ -354,7 +354,7 @@ export function readFabric(image: ImageBitmap, item: Garment, clean = false): Fa
     }
     // The figure is short and broad, so a cut wider than usual has to be drawn wider still to read
     // as wide. The whole leg follows from thigh to hem, or wide trousers would look like flares.
-    const show = (k: number) => (k > 1 ? 1 + (k - 1) * 1.25 : k);
+    const show = (k: number) => (k > 1 ? 1 + (k - 1) * 1.85 : k);
     const end = show(width(0.82, 0.92, hem));
     const middling = Math.max(show(width(0.52, 0.64, knee)), 1 + (end - 1) * 0.85);
     const upper = Math.max(width(0.36, 0.44, thigh), 1 + (middling - 1) * 0.75);

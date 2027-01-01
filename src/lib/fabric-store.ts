@@ -6,7 +6,7 @@ import type { Fabric, Garment } from "./figure-fabric";
  * Emptied on sign-out. Raise the number whenever garments are read or drawn differently.
  */
 const PREFIX = "dripdock-fabrics-";
-const STORE = `${PREFIX}5`;
+const STORE = `${PREFIX}6`;
 const MOST = 80;
 
 const open = () =>
