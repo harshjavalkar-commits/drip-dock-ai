@@ -5,6 +5,8 @@
  * It can tell a top, a bottom, a dress and shoes apart. It cannot name every kind of garment:
  * the category is a best guess from length, sleeves and colour, and the person confirms it.
  */
+import { nameOf } from "./garment-types.ts";
+
 export type Mark = { x: number; y: number; seen: number };
 export type Scene = {
   width: number;
@@ -403,25 +405,6 @@ function describePattern(lab: Float32Array, mask: Mask, w: number, h: number) {
   if (n < 150) return null;
   return busy / n < 0.12 && hue / n < 0.08 ? "Solid" : null;
 }
-
-const SINGULAR: Record<string, string> = {
-  "T-Shirts": "T-shirt",
-  Shirts: "shirt",
-  Coats: "coat",
-  Jeans: "jeans",
-  Trousers: "trousers",
-  Shorts: "shorts",
-  Skirts: "skirt",
-  Dresses: "dress",
-  Shoes: "shoes",
-  Caps: "cap",
-  Bags: "bag",
-};
-const nameOf = (color: string | null, category: string) => {
-  const noun = SINGULAR[category] ?? category.toLowerCase();
-  const text = color && color !== "Multi" ? `${color} ${noun}` : noun;
-  return text[0]!.toUpperCase() + text.slice(1);
-};
 
 /* ---------------------------------------------------------------- */
 /* Putting it together                                               */
