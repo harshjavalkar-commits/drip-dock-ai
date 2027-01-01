@@ -28,8 +28,13 @@ function Dialog({
   const [own, setOwn] = React.useState(defaultOpen);
   const open = given ?? own;
   const set = (next: boolean) => {
-    setOwn(next);
-    onOpenChange?.(next);
+    const change = () => {
+      setOwn(next);
+      onOpenChange?.(next);
+    };
+    // What a sheet holds is put together in small steps, so that an old phone keeps up.
+    if (next && phone) React.startTransition(change);
+    else change();
   };
   return (
     <Sheet.Provider value={phone ? { open, set } : null}>

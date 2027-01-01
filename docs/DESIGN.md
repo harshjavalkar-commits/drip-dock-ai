@@ -12,7 +12,8 @@ The look and the movement of the app. Values live in `src/styles.css`; don't wri
 ## Movement
 
 - `press` answers the finger at once. `tick()` adds a light vibration where a choice is made, never on every tap.
-- Pages: forward comes from the right, back leaves to the right, a piece grows out of its tile. Dock places only fade, because people switch them all day. See `src/lib/feel.ts`.
+- Pages: forward comes from the right, back leaves to the right, a piece grows out of its tile. Dock places only fade, because people switch them all day. See `src/lib/feel.ts`. They don't use the browser's view transitions: taking a picture of both pages held the OnePlus 5T still for about 0.1 s. `AppShell` moves the dock at once and renders the new place in small steps.
+- A phone on its side has the dock at the left (the `short:` styles), because its height is scarce.
 - `Dialog` is a sheet on phones that a finger can pull down, and a window on larger screens.
 - Only `transform` and `opacity` move. Less movement is asked for by the phone: everything turns into a short fade.
 

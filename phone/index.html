@@ -13,6 +13,54 @@
     />
   </head>
   <body>
+    <!-- Stands in for Home until the app has started, so that opening it isn't a blank page. -->
+    <div id="start" aria-hidden="true" hidden>
+      <i></i>
+      <b></b>
+    </div>
+    <style>
+      #start {
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        background: #f1f5f2;
+      }
+      #start i {
+        position: absolute;
+        inset: 0 0 auto;
+        height: max(24rem, 58vh);
+        background: #a9d6dc;
+      }
+      #start.night i {
+        background: #1b1f45;
+      }
+      #start b {
+        position: absolute;
+        inset: calc(max(24rem, 58vh) - 1.75rem) 0 0;
+        border-radius: 1.75rem 1.75rem 0 0;
+        background: #f1f5f2;
+      }
+      @media (min-width: 768px) {
+        #start > * {
+          display: none;
+        }
+      }
+    </style>
+    <script>
+      {
+        // Only for Home and someone who is signed in. Supabase keeps the session under this name.
+        let home = false;
+        try {
+          home =
+            /^\/(home)?$/.test(location.pathname) &&
+            Object.keys(localStorage).some((key) => /^sb-.+-auth-token$/.test(key));
+        } catch {}
+        const start = document.getElementById("start");
+        const hour = new Date().getHours();
+        start.classList.toggle("night", hour < 6 || hour >= 19);
+        start.hidden = !home;
+      }
+    </script>
     <div id="root"></div>
     <script type="module" src="/main.tsx"></script>
   </body>

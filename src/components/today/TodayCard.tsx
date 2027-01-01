@@ -16,7 +16,7 @@ import { PieceTile } from "@/components/PieceTile";
 import { isNight, Scene } from "@/components/today/Scene";
 import { TodaySettings, useFigureLook } from "@/components/today/TodaySettings";
 import { useToday } from "@/hooks/useToday";
-import { openPiece, tick, underStatusBar } from "@/lib/feel";
+import { openPiece, STAGE_AT_TOP, tick, underStatusBar } from "@/lib/feel";
 import { umbrella } from "@/lib/today";
 import { cn } from "@/lib/utils";
 
@@ -33,20 +33,26 @@ export function TodayCard({ hello }: { hello: string }) {
 
   const night = isNight(today.now.getHours());
   useEffect(() => {
-    underStatusBar({ night });
-    return () => underStatusBar({ night: false });
+    const atTop = window.matchMedia(STAGE_AT_TOP);
+    const tell = () => underStatusBar({ night: night && atTop.matches });
+    tell();
+    atTop.addEventListener("change", tell);
+    return () => {
+      atTop.removeEventListener("change", tell);
+      underStatusBar({ night: false });
+    };
   }, [night]);
 
   return (
     <section
       aria-labelledby="today-title"
-      className="max-md:-mx-(--gutter) max-md:-mt-[calc(var(--bar)+0.25rem)] md:surface md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] md:overflow-hidden"
+      className="max-md:-mx-(--gutter) max-md:-mt-[calc(var(--bar)+0.25rem)] md:surface md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] md:overflow-clip short:-mt-13"
     >
       <div
         data-stage
-        className="relative h-[max(24rem,58svh)] overflow-hidden bg-[#a9d6dc] max-md:[clip-path:inset(0)] md:h-auto md:min-h-[32rem]"
+        className="relative h-[max(24rem,58svh)] overflow-hidden bg-[#a9d6dc] max-md:[clip-path:inset(0)] md:h-auto md:min-h-[32rem] short:min-h-0 short:overflow-clip"
       >
-        <div className="stage-drift absolute inset-0">
+        <div className="stage-drift absolute inset-0 short:sticky short:inset-auto short:top-(--top) short:h-[calc(100dvh-var(--top))]">
           {/* The sky of the previous weather is replaced without a cut. */}
           <div key={weather?.sky ?? ""} className="fade absolute inset-0">
             <Scene weather={weather} hour={today.now.getHours()} />
@@ -63,7 +69,7 @@ export function TodayCard({ hello }: { hello: string }) {
           <TodaySettings today={today} look={look} onLook={setLook}>
             <button
               aria-label="Settings"
-              className="glass press absolute bottom-11 right-4 grid size-11 place-items-center rounded-full md:bottom-4"
+              className="glass press absolute bottom-11 right-4 grid size-11 place-items-center rounded-full md:bottom-4 short:bottom-auto short:top-[calc(100dvh-var(--top)-4.25rem)]"
             >
               <SlidersHorizontal className="size-5" strokeWidth={1.9} />
             </button>

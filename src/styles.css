@@ -6,6 +6,8 @@
 @import "@fontsource-variable/dm-sans/opsz.css";
 
 @custom-variant dark (&:is(.dark *));
+/* A phone lying on its side. */
+@custom-variant short (@media (orientation: landscape) and (max-height: 500px) and (max-width: 1023px));
 
 /*
  * DripDock design system. Green and sun yellow from the logo, on a pale, slightly green ground, so
@@ -420,6 +422,7 @@
 
 :root {
   --gutter: 1.25rem;
+  --rail: 0px;
 }
 @media (min-width: 640px) {
   :root {
@@ -547,9 +550,30 @@
   }
 }
 .dock-pill {
+  transform: translateX(var(--at));
   transition:
     transform 300ms var(--ease-drawer),
     opacity 200ms ease;
+}
+
+/* A phone lying on its side has no height to spare, so the dock stands at the left. */
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 1023px) {
+  :root {
+    --rail: 4.75rem;
+    --dock: 0.5rem;
+    --gutter: 1.25rem;
+  }
+  .dock-pill {
+    transform: translateY(var(--at));
+  }
+  .workspace {
+    padding-left: var(--rail);
+  }
+}
+
+/* A new place fades in where the last one was. See AppShell. */
+.arrive {
+  animation: fade 160ms ease backwards;
 }
 
 /* Today's stage falls behind slowly while the sheet with the outfit comes up over it. */

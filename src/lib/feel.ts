@@ -1,6 +1,9 @@
 import type { AnyRouter } from "@tanstack/react-router";
 import { native } from "@/lib/native";
 
+/** Where the picture on Home reaches up behind the status bar. Wider, it sits inside a card. */
+export const STAGE_AT_TOP = "(max-width: 767px)";
+
 /** A light tick under the finger, on the phones and browsers that can do it. */
 export function tick() {
   if (native?.tick) native.tick();
@@ -36,7 +39,7 @@ export const pageTransition: Exclude<
     // The character starts up as the display opens, which would hold a moving page still.
     if (from.pathname === "/today" || to.pathname === "/today") return false;
     if (from.pathname.startsWith("/item/") || to.pathname.startsWith("/item/")) return ["piece"];
-    if (PLACES.includes(from.pathname) && PLACES.includes(to.pathname)) return ["place"];
+    if (PLACES.includes(from.pathname) && PLACES.includes(to.pathname)) return false; // See AppShell.
     return [(to.state.__TSR_index ?? 0) < (from.state.__TSR_index ?? 0) ? "pop" : "push"];
   },
 };

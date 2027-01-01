@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import { tanstackRouter } from "@tanstack/router-plugin/vite";
 
 const at = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const server = at("./phone/no-server.ts");
@@ -55,7 +56,19 @@ export default defineConfig({
   assetsInclude: ["**/*.bin"],
   // The clothes finder's worker loads its parts on demand, which needs module format.
   worker: { format: "es" },
-  plugins: [react(), tailwindcss(), demo && oneFile],
+  plugins: [
+    // Each screen becomes a file of its own, so that the app opens without reading all of them.
+    !demo &&
+      tanstackRouter({
+        autoCodeSplitting: true,
+        routesDirectory: at("./src/routes"),
+        // It always writes its own list of screens. The website's list stays as it is.
+        generatedRouteTree: at("./node_modules/.cache/phone-routes.gen.ts"),
+      }),
+    react(),
+    tailwindcss(),
+    demo && oneFile,
+  ],
   resolve: {
     alias: [
       // The clothes finder needs downloads that the demo page can't make. One piece at a time does not.

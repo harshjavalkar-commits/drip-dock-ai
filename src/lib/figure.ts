@@ -860,6 +860,8 @@ export class FigureStage {
     this.observer.observe(this.canvas.parentElement!);
     this.watch.observe(this.canvas.parentElement!);
     cancelAnimationFrame(this.frame);
+    // The page comes first: its own frame is busy enough on an old phone.
+    this.last = performance.now() + 60;
     this.frame = requestAnimationFrame(this.tick);
   }
 
@@ -904,6 +906,7 @@ export class FigureStage {
       this.drawn = outfit + JSON.stringify(look);
       this.scene.add(next.root);
       this.resize();
+      this.draw();
     } catch {
       if (request === this.request && !this.figure) this.onFail();
     }
@@ -923,7 +926,7 @@ export class FigureStage {
     const { clientWidth: w, clientHeight: h } = this.canvas.parentElement!;
     if (!w || !h) return;
     // Setting a size clears the picture, even when it is the same size.
-    if (this.size === `${w} ${h}`) return this.draw();
+    if (this.size === `${w} ${h}`) return void (this.still && this.draw());
     this.size = `${w} ${h}`;
     this.renderer.setPixelRatio(this.pixel ? 260 / h : 2);
     this.renderer.setSize(w, h);

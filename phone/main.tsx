@@ -23,4 +23,8 @@ else if (location.pathname === "/") history.replaceState(null, "", start);
 // Android also sets this whenever the bars change. Here it is right from the first frame.
 if (native?.top) document.documentElement.style.setProperty("--inset-top", `${native.top()}px`);
 
+const ready = router.subscribe("onResolved", () => {
+  document.getElementById("start")?.remove();
+  ready();
+});
 createRoot(document.getElementById("root")!).render(<RouterProvider router={router} />);
