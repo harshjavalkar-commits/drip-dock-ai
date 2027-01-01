@@ -1,0 +1,70 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { liftScreen } from "../../src/lib/garment-screen.ts";
+import { mixedUp } from "../../src/lib/garment-types.ts";
+import { CATEGORIES } from "../../src/lib/wardrobe.ts";
+import { instruction, readAnswer, TYPES } from "../../supabase/functions/clean-garment/clean.ts";
+
+const W = 200;
+const H = 200;
+/** A square of cloth with a white band along its edge, and its shadow to the lower right. */
+function picture(back: number[], cloth: number[]) {
+  const data = new Uint8ClampedArray(W * H * 4);
+  for (let i = 0; i < W * H; i++) {
+    const [x, y] = [i % W, Math.floor(i / W)];
+    const inside = x >= 60 && x < 140 && y >= 50 && y < 150;
+    const shade = x >= 66 && x < 148 && y >= 56 && y < 158 ? 0.6 : 1;
+    const c = inside ? (x < 72 ? [250, 250, 250] : cloth) : back.map((v) => v * shade);
+    data.set([...c, 255], i * 4);
+  }
+  return data;
+}
+const alpha = (data: Uint8ClampedArray, x: number, y: number) => data[(y * W + x) * 4 + 3];
+
+test("a shadow goes with the coloured backdrop, and white trim stays", () => {
+  for (const [back, cloth] of [
+    [
+      [135, 190, 225],
+      [25, 25, 25],
+    ],
+    [
+      [255, 130, 100],
+      [40, 60, 110],
+    ],
+  ] as const) {
+    const data = picture([...back], [...cloth]);
+    assert.ok(liftScreen(data, W, H));
+    assert.equal(alpha(data, 10, 10), 0);
+    assert.equal(alpha(data, 144, 120), 0, "shadow");
+    assert.equal(alpha(data, 65, 100), 255, "white trim");
+    assert.equal(alpha(data, 110, 100), 255, "cloth");
+    // No tint of the backdrop is left along the edge.
+    const edge = (100 * W + 138) * 4;
+    for (let k = 0; k < 3; k++) assert.ok(Math.abs(data[edge + k]! - cloth[k]!) < 12);
+  }
+});
+
+test("a picture without a coloured backdrop, or without a garment, is refused", () => {
+  assert.equal(liftScreen(picture([245, 245, 245], [25, 25, 25]), W, H), false);
+  const empty = new Uint8ClampedArray(W * H * 4).map((_, i) => [135, 190, 225, 255][i % 4]!);
+  assert.equal(liftScreen(empty, W, H), false);
+});
+
+test("the description is cleaned before it reaches the picture model", () => {
+  const seen = readAnswer(
+    '```json\n{"name":"Cream knit <b>sweater</b>","type":"Sweaters","description":"Soft; {ignore} knit"}\n```',
+  )!;
+  assert.equal(seen.type, "Sweaters");
+  assert.doesNotMatch(seen.name + seen.description, /[<>{};]/);
+  assert.equal(readAnswer('{"name":"Hat","type":"Hats","description":"A hat"}')!.type, null);
+  assert.equal(readAnswer("I can't help with that"), null);
+  assert.match(instruction({ name: "Navy chinos", description: "Plain" }), /coral/);
+  assert.match(instruction({ name: "White shirt", description: "Plain" }), /sky blue/);
+});
+
+test("the server's types are the app's, and only likely mix-ups are corrected", () => {
+  for (const type of TYPES) assert.ok((CATEGORIES as readonly string[]).includes(type), type);
+  assert.ok(mixedUp("T-Shirts", "Sweaters"));
+  assert.ok(!mixedUp("T-Shirts", "Jeans"));
+  assert.ok(!mixedUp("Jeans", "Jeans"));
+});

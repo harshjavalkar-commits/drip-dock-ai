@@ -12,8 +12,13 @@ export function validatePhoto(file: Pick<File, "type" | "size">) {
 }
 
 export function stickerPath(
-  item: Pick<ClothingItem, "extracted_image_url" | "image_url" | "original_image_url">,
+  item: Pick<ClothingItem, "extracted_image_url" | "image_url" | "original_image_url"> & {
+    refined_image_url?: string | null;
+  },
 ) {
+  // A chosen clean picture is a cutout too. Older refined pictures are JPGs with a backdrop.
+  const clean = item.refined_image_url;
+  if (clean && clean === item.image_url && clean.endsWith(".png")) return clean;
   return item.extracted_image_url ?? item.image_url ?? item.original_image_url;
 }
 
@@ -22,6 +27,8 @@ export async function saveSticker(input: {
   userId: string;
   original: File;
   sticker: Blob;
+  /** The redrawn shop picture, when the person kept it. The cutout is stored as well. */
+  clean?: Blob | null;
   name: string;
   category: string;
   color?: string | null;
@@ -42,13 +49,15 @@ export async function saveSticker(input: {
     )[input.original.type] ?? "jpg";
   const originalPath = input.originalPath ?? `${folder}/original.${ext}`;
   const stickerFilePath = `${folder}/sticker.png`;
+  const cleanPath = input.clean ? `${folder}/clean.png` : null;
   const uploaded: string[] = [];
   try {
     for (const [path, blob] of [
       [originalPath, input.original],
       [stickerFilePath, input.sticker],
+      [cleanPath, input.clean],
     ] as const) {
-      if (path === input.originalPath) continue;
+      if (!path || !blob || path === input.originalPath) continue;
       const { error } = await supabase.storage
         .from("wardrobe")
         .upload(path, blob, { contentType: blob.type, upsert: false });
@@ -63,7 +72,8 @@ export async function saveSticker(input: {
         category: input.category,
         ...(input.color ? { color: input.color } : {}),
         ...(input.pattern ? { pattern: input.pattern } : {}),
-        image_url: stickerFilePath,
+        image_url: cleanPath ?? stickerFilePath,
+        ...(cleanPath ? { refined_image_url: cleanPath } : {}),
         original_image_url: originalPath,
         extracted_image_url: stickerFilePath,
         image_processing_status: "ready",

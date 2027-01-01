@@ -1,0 +1,58 @@
+import { context, decode, encode, makeCanvas } from "@/lib/canvas";
+import { liftGarment } from "@/lib/garment-finder";
+import { supabase } from "@/lib/supabase";
+
+/** The picture model accepts pictures below 512 pixels. */
+const PAGE = 504;
+const ROOM = 460;
+
+export type CleanPicture = { cutout: Blob; name: string; type: string | null };
+/** `stop` means that the next pieces would fail in the same way today. */
+export class NoCleanPicture extends Error {
+  stop: boolean;
+  constructor(message: string, stop: boolean) {
+    super(message);
+    this.stop = stop;
+  }
+}
+
+async function toPage(cutout: Blob) {
+  const piece = await decode(cutout);
+  const scale = ROOM / Math.max(piece.width, piece.height);
+  const [w, h] = [piece.width * scale, piece.height * scale];
+  const page = makeCanvas(PAGE, PAGE);
+  const ctx = context(page);
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, PAGE, PAGE);
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(piece, (PAGE - w) / 2, (PAGE - h) / 2, w, h);
+  const bytes = new Uint8Array(await (await encode(page, "image/png")).arrayBuffer());
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 8192)
+    binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return btoa(binary);
+}
+
+/**
+ * Has one cutout redrawn as a smooth shop picture. Only the cutout leaves the device, never the
+ * photo it came from. The server step is supabase/functions/clean-garment.
+ */
+export async function cleanPicture(
+  cutout: Blob,
+  hint: { type: string; color: string | null; seed?: number },
+): Promise<CleanPicture> {
+  const { data, error } = await supabase.functions.invoke("clean-garment", {
+    body: { image: await toPage(cutout), mime: "image/png", ...hint },
+  });
+  if (error) {
+    const response = (error as { context?: unknown }).context;
+    const status = response instanceof Response ? response.status : 0;
+    const said = response instanceof Response ? await response.json().catch(() => null) : null;
+    throw new NoCleanPicture(
+      typeof said?.error === "string" ? said.error : "Clean pictures can't be reached right now.",
+      ![400, 413, 422, 502].includes(status),
+    );
+  }
+  const bytes = Uint8Array.from(atob(data.image), (c) => c.charCodeAt(0));
+  return { cutout: await liftGarment(new Blob([bytes])), name: data.name, type: data.type };
+}

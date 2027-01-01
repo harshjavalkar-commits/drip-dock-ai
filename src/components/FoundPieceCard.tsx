@@ -1,37 +1,29 @@
 import { useState } from "react";
-import { Check, Eraser } from "lucide-react";
+import { Check, Eraser, Loader2, RefreshCw } from "lucide-react";
 import { TypePicker } from "@/components/TypePicker";
 import { correct } from "@/lib/garment-types";
 import { COLORS } from "@/lib/wardrobe";
-import type { CutPiece } from "@/lib/garment-finder";
-
-export type ReviewPiece = CutPiece & {
-  id: string;
-  /** The photo it came from. */
-  file: File;
-  url: string;
-  keep: boolean;
-  /** Set once the person has ticked or unticked it, so nothing changes their choice. */
-  touched?: boolean;
-  /** Set once the person has tidied the edges by hand. */
-  tidied?: boolean;
-  alike: string | null;
-};
+import { chosen, type ReviewPiece } from "@/lib/review-piece";
 
 export function FoundPieceCard({
   piece,
   disabled,
   onChange,
   onEdit,
+  onRedo,
 }: {
   piece: ReviewPiece;
   disabled: boolean;
   onChange: (patch: Partial<ReviewPiece>) => void;
   onEdit: () => void;
+  /** Draws the shop picture once more. */
+  onRedo: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const shop = chosen(piece);
   const note =
     piece.alike ??
+    (shop ? "Redrawn by AI. Check print and details" : null) ??
     (!piece.clear
       ? "Hard to make out here. Try another photo"
       : piece.patched
@@ -57,7 +49,13 @@ export function FoundPieceCard({
         onClick={() => onChange({ keep: !piece.keep, touched: true })}
         className="sticker-preview relative flex aspect-square items-center justify-center overflow-hidden rounded-2xl p-3"
       >
-        <img src={piece.url} alt="" className="max-h-full max-w-full object-contain" />
+        <img src={shop?.url ?? piece.url} alt="" className="max-h-full max-w-full object-contain" />
+        {piece.shop?.state === "working" && (
+          <span className="absolute inset-x-2 bottom-2 flex items-center justify-center gap-1.5 rounded-full bg-card/90 px-2 py-1 text-xs">
+            <Loader2 size={12} className="animate-spin" />
+            Cleaning
+          </span>
+        )}
         <span
           className={`absolute right-2 top-2 grid size-7 place-items-center rounded-full border ${
             piece.keep ? "bg-primary text-primary-foreground" : "bg-card"
@@ -66,6 +64,30 @@ export function FoundPieceCard({
           {piece.keep && <Check size={15} />}
         </span>
       </button>
+      {piece.shop?.state === "ready" && (
+        <div className="grid grid-cols-2 gap-2" role="group" aria-label="Picture to keep">
+          {(
+            [
+              ["Clean", piece.shop.url, false],
+              ["My photo", piece.url, true],
+            ] as const
+          ).map(([label, url, plain]) => (
+            <button
+              key={label}
+              type="button"
+              disabled={disabled}
+              aria-pressed={!!piece.plain === plain}
+              onClick={() => onChange({ plain })}
+              className={`flex min-h-11 min-w-0 flex-col items-center gap-1 rounded-lg border p-1.5 text-xs ${
+                !!piece.plain === plain ? "border-primary bg-accent" : ""
+              }`}
+            >
+              <img src={url} alt="" className="size-8 shrink-0 object-contain" />
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="flex items-start justify-between gap-2">
         <p className="min-w-0 break-words pt-3 text-sm font-medium leading-snug">
           {piece.name.trim() || "No name yet"}
@@ -89,20 +111,22 @@ export function FoundPieceCard({
             maxLength={120}
             disabled={disabled}
             value={piece.name}
-            onChange={(e) => onChange({ name: e.target.value })}
+            onChange={(e) => onChange({ name: e.target.value, named: true })}
             className={field}
           />
           <TypePicker
             value={piece.category}
             piece={piece.name}
             disabled={disabled}
-            onChange={(category) => onChange(correct(piece, { category }))}
+            onChange={(category) => onChange({ ...correct(piece, { category }), named: true })}
           />
           <select
             aria-label="Piece colour"
             disabled={disabled}
             value={piece.color ?? ""}
-            onChange={(e) => onChange(correct(piece, { color: e.target.value || null }))}
+            onChange={(e) =>
+              onChange({ ...correct(piece, { color: e.target.value || null }), named: true })
+            }
             className={field}
           >
             <option value="">Colour not set</option>
@@ -119,6 +143,17 @@ export function FoundPieceCard({
             <Eraser size={14} />
             Tidy edges
           </button>
+          {(piece.shop?.state === "ready" || piece.shop?.state === "failed") && (
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={onRedo}
+              className="inline-flex min-h-11 items-center gap-2 text-xs underline underline-offset-4"
+            >
+              <RefreshCw size={14} />
+              {piece.shop.state === "ready" ? "Clean it again" : "Try a clean picture again"}
+            </button>
+          )}
         </>
       )}
     </li>

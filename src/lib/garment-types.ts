@@ -44,6 +44,10 @@ export function nameOf(color: string | null, category: string) {
   return text[0]!.toUpperCase() + text.slice(1);
 }
 
+/** A second opinion on the type is taken only for a likely mix-up, never a shirt for shoes. */
+export const mixedUp = (a: string, b: string) =>
+  a !== b && LIKELY.some((types) => types.includes(a) && types.includes(b));
+
 /** A correction to the type or colour, with the automatic name kept in step. */
 export function correct<T extends { name: string; category: string; color: string | null }>(
   piece: T,

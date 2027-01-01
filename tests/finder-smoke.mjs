@@ -38,13 +38,15 @@ await context.route(`${HOST}**`, (route) => {
   return route.fulfill({ path: download(new URL(route.request().url()).pathname.slice(1)), headers: { "access-control-allow-origin": "*" } });
 });
 
-let failNextSave = false;
+let failNextSave = false, shopAnswer = null;
+const asked = [];
 const originals = [], stickers = [], rows = [];
 await context.route("https://**.supabase.co/**", async (route) => {
   const request = route.request(), url = new URL(request.url()), post = request.method() === "POST";
   const json = (value, status = 200) => route.fulfill({ status, contentType: "application/json", headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, body: JSON.stringify(value) });
   if (request.method() === "OPTIONS") return json({});
   if (url.pathname.includes("/auth/v1/user")) return json(user);
+  if (url.pathname.endsWith("/functions/v1/clean-garment")) { asked.push(request.postDataJSON()); return shopAnswer(json); }
   if (post && url.pathname.includes("/storage/v1/object/sign/")) return json({ signedURL: "/x" });
   if (post && url.pathname.includes("/storage/v1/object/")) {
     if (failNextSave && url.pathname.endsWith("sticker.png")) { failNextSave = false; return json({ message: "network trouble" }, 500); }
@@ -63,6 +65,9 @@ await context.route("https://**.supabase.co/**", async (route) => {
 await page.goto(`${base}/upload`);
 await page.getByRole("button", { name: /Choose photos/ }).waitFor();
 await page.getByRole("button", { name: /Find clothes in my photos/ }).click();
+// Everything up to the last part runs without clean pictures.
+assert.ok(await page.getByLabel("Make clean shop pictures").isChecked());
+await page.getByLabel("Make clean shop pictures").uncheck();
 const jpg = readFileSync(download("mediapipe-assets/male_full_height_hands.jpg"));
 const bent = readFileSync(download("mediapipe-assets/pose.jpg"));
 const empty = Buffer.from(await page.evaluate(() => {
@@ -149,6 +154,7 @@ assert.equal(rows[1].name, "My black shirt");
 assert.ok(rows.every((r) => r.category && r.color && r.extracted_image_url !== r.original_image_url));
 
 // The models are kept, so a second visit does not download them again.
+assert.equal(asked.length, 0, "nothing is sent when clean pictures are off");
 await page.reload();
 await page.getByRole("button", { name: /Find clothes in my photos/ }).click();
 await page.waitForTimeout(1500);
@@ -179,7 +185,52 @@ const flat = Buffer.from(await page.evaluate(() => {
 await picker.setInputFiles([{ name: "flat.jpg", mimeType: "image/jpeg", buffer: flat }]);
 await page.getByText("Red T-shirt", { exact: true }).waitFor({ timeout: 60000 });
 await page.screenshot({ path: `${out}/finder-flat.png` });
+
+// With clean pictures on, a ticked piece is redrawn by the server step and both pictures are offered.
+const drawn = await page.evaluate(() => {
+  const c = document.createElement("canvas"); c.width = c.height = 1024;
+  const x = c.getContext("2d"); x.fillStyle = "#8cc0e2"; x.fillRect(0, 0, 1024, 1024);
+  x.shadowColor = "#0007"; x.shadowBlur = 24; x.shadowOffsetX = x.shadowOffsetY = 14; x.fillStyle = "#b2262e";
+  x.beginPath(); [[330, 180], [694, 180], [930, 330], [840, 480], [710, 400], [710, 860], [314, 860], [314, 400], [184, 480], [94, 330]].forEach((p) => x.lineTo(...p)); x.fill();
+  x.shadowColor = "transparent"; x.fillStyle = "#fff"; x.fillRect(314, 820, 396, 40);
+  return c.toDataURL("image/jpeg", 0.95).split(",")[1];
+});
+await page.reload();
+await page.getByRole("button", { name: /Find clothes in my photos/ }).click();
+assert.ok(!(await page.getByLabel("Make clean shop pictures").isChecked()), "the choice is remembered");
+await page.getByLabel("Make clean shop pictures").check();
+let release; const held = new Promise((done) => { release = done; });
+shopAnswer = async (json) => { await held; return json({ image: drawn, name: "Red knit sweater", type: "Sweaters" }); };
+await picker.setInputFiles([{ name: "flat.jpg", mimeType: "image/jpeg", buffer: flat }]);
+const wait = page.getByRole("button", { name: "Cleaning 1 picture" });
+await wait.waitFor({ timeout: 60000 });
+assert.ok(await wait.isDisabled());
+release();
+await page.getByText("Red knit sweater", { exact: true }).waitFor();
+assert.deepEqual([asked.length, asked[0].type, asked[0].color, asked[0].mime], [1, "T-Shirts", "Red", "image/png"]);
+const shown = () => cards.first().locator("img").getAttribute("src");
+const clean = await shown();
+await page.getByRole("button", { name: "My photo" }).click();
+assert.notEqual(await shown(), clean);
+await page.getByRole("button", { name: "Clean", exact: true }).click();
+assert.equal(await shown(), clean);
+assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "no sideways scroll");
+await page.screenshot({ path: `${out}/finder-clean.png` });
+await page.getByRole("button", { name: "Add 1 piece" }).click();
+await page.getByText("1 piece added.").waitFor();
+const saved = rows.at(-1);
+assert.equal(saved.category, "Sweaters");
+assert.ok(saved.image_url.endsWith("/clean.png") && saved.refined_image_url === saved.image_url);
+assert.ok(saved.extracted_image_url.endsWith("/sticker.png") && /original\./.test(saved.original_image_url), "the person's own pictures are kept");
+
+// When the day's free pictures are used up, the piece can still be added as it is.
+await page.reload();
+await page.getByRole("button", { name: /Find clothes in my photos/ }).click();
+shopAnswer = (json) => json({ error: "Today's free clean pictures are used up." }, 429);
+await picker.setInputFiles([{ name: "flat.jpg", mimeType: "image/jpeg", buffer: flat }]);
+await page.getByText("Today's free clean pictures are used up.").waitFor({ timeout: 60000 });
+await page.getByRole("checkbox").first().waitFor();
 assert.deepEqual(errors, []);
 console.log("other hosts contacted:", [...new Set(outside.map((r) => r.split(" ")[1].split("/")[0]))].join(", "));
-console.log("PASS: finding and cutting with the real models, repeats, empty photo, edge tidy, partial save failure, one download, a responsive page, a piece laid flat, nothing uploaded before saving.");
+console.log("PASS: finding and cutting with the real models, repeats, empty photo, edge tidy, partial save failure, one download, a responsive page, a piece laid flat, clean pictures with a way back, nothing uploaded before saving.");
 await browser.close();

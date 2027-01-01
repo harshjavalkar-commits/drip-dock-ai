@@ -1,0 +1,147 @@
+/**
+ * Turns a rough garment cutout into a shop-style picture with two models on Cloudflare Workers AI.
+ * A small vision model first says what the piece is, and the picture model then redraws it. Without
+ * that description, colour and type alone gave a sleeveless shirt sleeves.
+ */
+export const LOOKS = "@cf/google/gemma-4-26b-a4b-it";
+export const DRAWS = "@cf/black-forest-labs/flux-2-klein-4b";
+
+/** The app's own names, so an answer can be used as it is. A test keeps them in step. */
+export const TYPES = [
+  "T-Shirts",
+  "Shirts",
+  "Polos",
+  "Tops",
+  "Hoodies",
+  "Jackets",
+  "Coats",
+  "Sweaters",
+  "Jeans",
+  "Trousers",
+  "Shorts",
+  "Skirts",
+  "Dresses",
+  "Ethnic wear",
+  "Shoes",
+  "Formal shoes",
+  "Sneakers",
+  "Boots",
+  "Sandals",
+];
+
+export type Hint = { type: string; color: string | null };
+export type Seen = { name: string; type: string | null; description: string };
+
+const words = (value: unknown, most: number) =>
+  typeof value === "string"
+    ? value
+        .replace(/[^\p{L}\p{N} ,.'&/()-]/gu, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, most)
+    : "";
+
+export function question({ type, color }: Hint) {
+  const piece = `${words(color, 20)} ${words(type, 30)}`.trim();
+  return `This is a rough cutout of one garment, taken from a photo of a person. Hands, hair or bags may have left gaps in it, and bits of other clothes may show. The garment to describe is the ${piece || "largest piece"}. The type and colour were guessed by a simple program: correct them if the picture shows otherwise, but never switch to another garment that is also visible.
+Answer with JSON only:
+{"name": "2 to 4 word shop name with its colour, like Cream knit sweater",
+"type": the closest of ${JSON.stringify(TYPES)}; a kurta, kurti, saree or sherwani is Ethnic wear,
+"description": "at most 45 words for an illustrator who will redraw this one piece: exact colour, garment type, sleeve length (say sleeveless if the armholes show no sleeve), neckline or waistband, closure, length (full length when the edge of the picture cuts off trouser legs), fabric, pattern or print, colour of trims, and whether its front or its back is seen. Only what is visible. Mention pockets only if you see them. Never mention people, gaps or other clothes, and do not quote any lettering."}`;
+}
+
+/** Null when the answer can't be used. Its words go into the next prompt, so they are cleaned. */
+export function readAnswer(text: string): Seen | null {
+  try {
+    const answer = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+    const name = words(answer.name, 60);
+    const description = words(answer.description, 400);
+    const type = TYPES.includes(answer.type) ? (answer.type as string) : null;
+    return name && description ? { name, type, description } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** White would swallow white soles and trims, so the backdrop is a colour the garment doesn't have. */
+const backdrop = (text: string) =>
+  /blue|navy|denim|teal|turquoise|aqua|indigo|purple|lilac|lavender/i.test(text)
+    ? "one flat, solid, even coral orange"
+    : "one flat, solid, even sky blue";
+
+export const instruction = ({ name, description }: Omit<Seen, "type">) =>
+  `Redraw the garment from image 0 as a clean online shop product photo: ${name}. ${description}
+Show this one garment alone, with nothing layered over or under it. Leave out the person, skin, hair, other clothes and bags. Image 0 is only a rough, torn and tilted cutout, so do not copy its outline: straighten the garment into its proper shape, upright, both sides mirroring each other. Straight-on view, laid flat, freshly ironed and completely smooth, centred, the whole garment in frame with space around it. Soft even light, no shadow. The background is ${backdrop(`${name} ${description}`)}, with nothing of that colour on the garment.
+Keep the colour, fabric, print, lettering and trims exactly as in image 0. Complete missing edges in the simplest way, continuing the cloth that is visible. Add no pockets, labels, tags, specks or text.`;
+
+export class CleanError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function call(base: string, token: string, model: string, init: RequestInit, wait: number) {
+  const response = await fetch(`${base}/ai/run/${model}`, {
+    ...init,
+    method: "POST",
+    headers: { ...(init.headers as Record<string, string>), Authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(wait),
+  });
+  const body = await response.json().catch(() => null);
+  if (response.ok && body?.result) return body.result;
+  const code = body?.errors?.[0]?.code;
+  console.error("Workers AI", model, response.status, code);
+  // 4006: the free units of the day are used up. They return at midnight UTC.
+  if (code === 4006) throw new CleanError("Today's free clean pictures are used up.", 429);
+  throw new CleanError("The picture could not be cleaned this time.", 502);
+}
+
+export async function cleanGarment(
+  image: Uint8Array<ArrayBuffer>,
+  mime: string,
+  hint: Hint,
+  { account, token }: { account: string; token: string },
+  /** The same number gives the same picture, so another try needs another number. */
+  seed = 7,
+) {
+  const base = `https://api.cloudflare.com/client/v4/accounts/${account}`;
+  let binary = "";
+  for (let i = 0; i < image.length; i += 8192)
+    binary += String.fromCharCode(...image.subarray(i, i + 8192));
+  const answer = await call(
+    base,
+    token,
+    LOOKS,
+    {
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messages: [
+          {
+            role: "user",
+            content: [
+              { type: "text", text: question(hint) },
+              { type: "image_url", image_url: { url: `data:${mime};base64,${btoa(binary)}` } },
+            ],
+          },
+        ],
+        max_tokens: 300,
+        temperature: 0,
+        chat_template_kwargs: { enable_thinking: false },
+      }),
+    },
+    25_000,
+  );
+  const seen = readAnswer(answer.choices?.[0]?.message?.content ?? "");
+  if (!seen) throw new CleanError("This piece could not be made out.", 422);
+  const form = new FormData();
+  form.set("prompt", instruction(seen));
+  form.set("width", "1024");
+  form.set("height", "1024");
+  form.set("seed", String(seed));
+  form.set("input_image_0", new Blob([image], { type: mime }), "garment");
+  const drawn = await call(base, token, DRAWS, { body: form }, 60_000);
+  if (typeof drawn.image !== "string") throw new CleanError("No picture came back.", 502);
+  return { image: drawn.image as string, name: seen.name, type: seen.type };
+}

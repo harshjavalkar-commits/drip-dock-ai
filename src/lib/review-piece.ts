@@ -1,0 +1,24 @@
+import type { CutPiece } from "@/lib/garment-finder";
+
+export type ReviewPiece = CutPiece & {
+  id: string;
+  /** The photo it came from. */
+  file: File;
+  url: string;
+  keep: boolean;
+  /** Set once the person has ticked or unticked it, so nothing changes their choice. */
+  touched?: boolean;
+  /** Set once the person has tidied the edges by hand. */
+  tidied?: boolean;
+  alike: string | null;
+  /** The redrawn shop picture of this piece, once asked for. */
+  shop?: { state: "working" | "failed" } | { state: "ready"; cutout: Blob; url: string };
+  /** The person wants their own photo's cutout instead. */
+  plain?: boolean;
+  /** Set once the person has changed the name, type or colour, so nothing overrules them. */
+  named?: boolean;
+};
+
+/** The picture that will be saved as the piece's own. */
+export const chosen = (piece: ReviewPiece) =>
+  piece.shop?.state === "ready" && !piece.plain ? piece.shop : null;

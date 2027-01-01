@@ -1,7 +1,8 @@
-import { decode, encode, type Canvas } from "@/lib/canvas";
+import { context, decode, encode, makeCanvas, type Canvas } from "@/lib/canvas";
 import { cutFromBackdrop, cutOut } from "@/lib/garment-cut";
 import { readScene } from "@/lib/garment-models";
-import { isSmall } from "@/lib/garment-pieces";
+import { isSmall, visibleRect } from "@/lib/garment-pieces";
+import { liftScreen } from "@/lib/garment-screen";
 import { findPieces, type SeenPiece } from "@/lib/garment-vision";
 
 export type CutPiece = Omit<SeenPiece, "alpha" | "slot" | "patch"> & {
@@ -14,6 +15,24 @@ export type CutPiece = Omit<SeenPiece, "alpha" | "slot" | "patch"> & {
   laidOut?: boolean;
   small: boolean;
 };
+
+/** A clean shop picture, cut off the coloured backdrop it is drawn on. */
+export async function liftPicture(picture: Blob): Promise<Blob> {
+  const canvas = await decode(picture);
+  const ctx = context(canvas);
+  const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  if (liftScreen(image.data, canvas.width, canvas.height)) {
+    ctx.putImageData(image, 0, 0);
+    const alpha = image.data.filter((_, i) => i % 4 === 3);
+    const box = visibleRect(alpha, canvas.width, canvas.height);
+    if (box) {
+      const cut = makeCanvas(box.width, box.height);
+      context(cut).drawImage(canvas, -box.x, -box.y);
+      return encode(cut, "image/png");
+    }
+  }
+  throw new Error("The clean picture could not be cut out.");
+}
 
 /** Everything here happens on this device. The photo is not uploaded. Runs in a worker. */
 export async function scanPhoto(file: Blob): Promise<CutPiece[]> {

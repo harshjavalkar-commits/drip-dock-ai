@@ -4,7 +4,7 @@ import { ArrowLeft, ImagePlus, Loader2, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { PageHeader } from "@/components/AppShell";
-import { FoundPieceCard, type ReviewPiece } from "@/components/FoundPieceCard";
+import { FoundPieceCard } from "@/components/FoundPieceCard";
 import { StickerEditor } from "@/components/StickerEditor";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,10 +14,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { cleanPicture, NoCleanPicture } from "@/lib/clean-picture";
 import { findGarments, MAX_FINDER_PHOTOS, prepareFinder } from "@/lib/garment-finder";
+import { mixedUp } from "@/lib/garment-types";
 import { looksAlike } from "@/lib/garment-pieces";
+import { chosen, type ReviewPiece } from "@/lib/review-piece";
 import { saveSticker, validatePhoto } from "@/lib/stickers";
 import { supabase } from "@/lib/supabase";
+
+const CLEAN_KEY = "dripdock-clean-pictures";
+/** Pieces redrawn at the same time. */
+const AT_ONCE = 2;
 
 type Owned = { category: string; color: string | null; pattern: string | null; name: string };
 
@@ -41,6 +48,9 @@ export function GarmentFinder({
   const [editing, setEditing] = useState<ReviewPiece | null>(null);
   const editedBlob = useRef<(() => Promise<Blob>) | null>(null);
   const [editReady, setEditReady] = useState(false);
+  const [cleaning, setCleaning] = useState(() => localStorage.getItem(CLEAN_KEY) !== "off");
+  /** Why no more pieces are redrawn today, such as the free limit. */
+  const [stopped, setStopped] = useState<string | null>(null);
   // Originals already stored, so several pieces from one photo share one file.
   const originals = useRef(new Map<File, string>());
   const mounted = useRef(true);
@@ -83,6 +93,44 @@ export function GarmentFinder({
   }
   const change = (id: string, patch: Partial<ReviewPiece>) =>
     setPieces((all) => all.map((p) => (p.id === id ? { ...p, ...patch } : p)));
+
+  // Ticked pieces are redrawn as shop pictures, a few at a time.
+  const working = pieces.filter((p) => p.shop?.state === "working").length;
+  const next =
+    cleaning && !stopped && !saving && working < AT_ONCE
+      ? pieces.find((p) => p.keep && !p.shop)
+      : undefined;
+  useEffect(() => {
+    if (next) void clean(next);
+  });
+
+  async function clean(piece: ReviewPiece, seed?: number) {
+    if (piece.shop?.state === "ready") drop(piece.shop.url);
+    change(piece.id, { shop: { state: "working" }, plain: false });
+    try {
+      const made = await cleanPicture(piece.cutout, {
+        type: piece.category,
+        color: piece.color,
+        ...(seed ? { seed } : {}),
+      });
+      if (!mounted.current) return;
+      const shop = { state: "ready" as const, cutout: made.cutout, url: preview(made.cutout) };
+      setPieces((all) =>
+        all.map((p) => {
+          // The edges were tidied meanwhile, so this picture is out of date.
+          if (p.id !== piece.id || p.cutout !== piece.cutout) return p;
+          if (p.named) return { ...p, shop };
+          const category = made.type && mixedUp(p.category, made.type) ? made.type : p.category;
+          return { ...p, shop, category, name: made.name };
+        }),
+      );
+    } catch (error) {
+      if (!mounted.current) return;
+      console.error("No clean picture.", error);
+      change(piece.id, { shop: { state: "failed" } });
+      if (error instanceof NoCleanPicture && error.stop) setStopped(error.message);
+    }
+  }
 
   async function scan(files: File[]) {
     if (!files.length || progress) return;
@@ -170,6 +218,7 @@ export function GarmentFinder({
           original: piece.file,
           originalPath: originals.current.get(piece.file) ?? null,
           sticker: piece.cutout,
+          clean: chosen(piece)?.cutout ?? null,
           name: piece.name,
           category: piece.category,
           color: piece.color,
@@ -178,6 +227,7 @@ export function GarmentFinder({
         if (item.original_image_url) originals.current.set(piece.file, item.original_image_url);
         count++;
         drop(piece.url);
+        if (piece.shop?.state === "ready") drop(piece.shop.url);
         setPieces((all) => all.filter((p) => p.id !== piece.id));
       } catch (error) {
         problem = error instanceof Error ? error.message : "Try again.";
@@ -201,7 +251,8 @@ export function GarmentFinder({
     try {
       const cutout = await editedBlob.current();
       drop(editing.url);
-      change(editing.id, { cutout, url: preview(cutout), tidied: true });
+      if (editing.shop?.state === "ready") drop(editing.shop.url);
+      change(editing.id, { cutout, url: preview(cutout), tidied: true, shop: undefined });
       setEditing(null);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not keep this edit.");
@@ -209,6 +260,10 @@ export function GarmentFinder({
   }
 
   const busy = !!progress;
+  const waiting =
+    cleaning && !stopped
+      ? kept.filter((p) => !p.shop || p.shop.state === "working").length
+      : kept.filter((p) => p.shop?.state === "working").length;
   return (
     <div>
       <button
@@ -249,11 +304,30 @@ export function GarmentFinder({
             Choose photos
           </Button>
           <p className="mt-5 max-w-md text-xs leading-relaxed text-muted-foreground">
-            Photos are read on this device, for free, and not sent to an AI service. The first time
-            downloads about 40 MB, so use Wi-Fi if you can. Google's MediaPipe, which does the
-            reading, sends Google usage statistics but never your photos. When you add a piece, its
-            photo is saved to your private wardrobe.
+            Photos are read on this device, for free. The first time downloads about 40 MB, so use
+            Wi-Fi if you can. Google's MediaPipe, which does the reading, sends Google usage
+            statistics but never your photos. When you add a piece, its photo is saved to your
+            private wardrobe.
           </p>
+          <label className="mt-5 flex max-w-md items-start gap-3 text-sm">
+            <input
+              type="checkbox"
+              checked={cleaning}
+              onChange={(e) => {
+                setCleaning(e.target.checked);
+                localStorage.setItem(CLEAN_KEY, e.target.checked ? "on" : "off");
+              }}
+              className="mt-0.5 size-5 shrink-0 accent-primary"
+            />
+            <span>
+              Make clean shop pictures
+              <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">
+                AI smooths out the creases and fills in hidden parts. For this, the cutout of each
+                piece is sent to Cloudflare, but not the whole photo. You can keep your own picture
+                instead.
+              </span>
+            </span>
+          </label>
         </div>
       )}
       {progress && (
@@ -294,6 +368,10 @@ export function GarmentFinder({
                 piece={piece}
                 disabled={saving}
                 onChange={(patch) => change(piece.id, patch)}
+                onRedo={() => {
+                  setStopped(null);
+                  void clean(piece, 1 + Math.floor(Math.random() * 999_999));
+                }}
                 onEdit={() => {
                   editedBlob.current = null;
                   setEditReady(false);
@@ -320,6 +398,11 @@ export function GarmentFinder({
               </button>
             </div>
           )}
+          {stopped && (
+            <p role="status" className="mt-4 text-sm text-muted-foreground">
+              {stopped} The other pieces keep the picture from your photo.
+            </p>
+          )}
           <div className="sticky bottom-24 z-10 mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-3 shadow-sm lg:bottom-4">
             <button
               type="button"
@@ -331,11 +414,15 @@ export function GarmentFinder({
             </button>
             <Button
               className="h-12 rounded-full px-6"
-              disabled={busy || saving || !kept.length}
+              disabled={busy || saving || !kept.length || waiting > 0}
               onClick={() => void save()}
             >
               {saving && <Loader2 size={16} className="animate-spin" />}
-              {saving ? "Adding…" : `Add ${kept.length} ${kept.length === 1 ? "piece" : "pieces"}`}
+              {saving
+                ? "Adding…"
+                : waiting && !busy
+                  ? `Cleaning ${waiting} ${waiting === 1 ? "picture" : "pictures"}…`
+                  : `Add ${kept.length} ${kept.length === 1 ? "piece" : "pieces"}`}
             </Button>
           </div>
         </>
