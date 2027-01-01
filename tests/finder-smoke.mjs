@@ -182,7 +182,10 @@ const flat = Buffer.from(await page.evaluate(() => {
   return c.toDataURL("image/jpeg", 0.9).split(",")[1];
 }), "base64");
 await picker.setInputFiles([{ name: "flat.jpg", mimeType: "image/jpeg", buffer: flat }]);
-await page.getByText("Red T-shirt", { exact: true }).waitFor({ timeout: 60000 });
+// Its outline alone doesn't say what it is, so the page asks instead of guessing.
+await page.getByText("What is it? Pick a type").waitFor({ timeout: 60000 });
+const flatCard = page.getByRole("listitem").filter({ hasText: "Red piece" });
+await flatCard.waitFor();
 await page.screenshot({ path: `${out}/finder-flat.png` });
 
 // With clean pictures on, a ticked piece is redrawn by the server step and both pictures are offered.
@@ -205,7 +208,7 @@ await wait.waitFor({ timeout: 60000 });
 assert.ok(await wait.isDisabled());
 release();
 await page.getByText("Red knit sweater", { exact: true }).waitFor();
-assert.deepEqual([asked.length, asked[0].type, asked[0].color, asked[0].mime], [1, "T-Shirts", "Red", "image/png"]);
+assert.deepEqual([asked.length, asked[0].type, asked[0].color, asked[0].mime], [1, "", "Red", "image/png"]);
 const shown = () => cards.first().locator("img").getAttribute("src");
 const clean = await shown();
 await page.getByRole("button", { name: "My photo" }).click();
@@ -226,7 +229,10 @@ await page.reload();
 shopAnswer = (json) => json({ error: "Today's free clean pictures are used up." }, 429);
 await first.setInputFiles([{ name: "flat.jpg", mimeType: "image/jpeg", buffer: flat }]);
 await page.getByText(/^Today's free clean pictures are used up\. New ones come at \d/).waitFor({ timeout: 60000 });
-assert.ok(await page.getByRole("button", { name: "Add 1 piece" }).isEnabled());
+await page.getByRole("button", { name: "Add 1 piece" }).click();
+await page.getByText("Pick a type for one piece first.").waitFor();
+await page.getByRole("button", { name: "Shirts", exact: true }).click();
+await page.getByText("Red shirt", { exact: true }).waitFor();
 await page.screenshot({ path: `${out}/finder-used-up.png` });
 
 // The camera goes the same way. A photo that can't be read can be cut out by hand, and is then cleaned.
@@ -249,9 +255,34 @@ await page.reload();
 shopAnswer = () => {};
 await first.setInputFiles([{ name: "flat.jpg", mimeType: "image/jpeg", buffer: flat }]);
 await page.getByRole("button", { name: "Don't wait" }).click({ timeout: 60000 });
+await page.getByRole("button", { name: "T-Shirts", exact: true }).click();
 await page.getByRole("button", { name: "Add 1 piece" }).click();
 await page.getByText("1 piece added.").waitFor();
 assert.ok(rows.at(-1).image_url.endsWith("/sticker.png"));
+assert.equal(rows.at(-1).category, "T-Shirts");
+
+// A finished cutout is only looked at for its type, which costs far less than a clean picture.
+const ready = Buffer.from(await page.evaluate(() => {
+  const c = document.createElement("canvas"); c.width = 500; c.height = 600;
+  const x = c.getContext("2d"); x.fillStyle = "#1f2f5c"; x.beginPath();
+  [[200, 60], [300, 60], [320, 250], [430, 540], [70, 540], [180, 250]].forEach((p) => x.lineTo(...p)); x.fill();
+  return c.toDataURL("image/png").split(",")[1];
+}), "base64");
+await page.reload();
+shopAnswer = (json) => json({ name: "Navy flared dress", type: "Dresses" });
+const askedBefore = asked.length;
+await first.setInputFiles([{ name: "ready.png", mimeType: "image/png", buffer: ready }]);
+await page.getByText("Navy flared dress", { exact: true }).waitFor({ timeout: 60000 });
+await page.getByText("Used as it is, because it is already cut out").waitFor();
+await page.waitForTimeout(500);
+assert.deepEqual(asked.slice(askedBefore).map((a) => a.look), [true]);
+await page.screenshot({ path: `${out}/finder-ready.png` });
+// It can still be cleaned when asked for.
+shopAnswer = (json) => json({ image: drawn, name: "Navy flared dress", type: "Dresses" });
+await openAll();
+await page.getByRole("button", { name: "Make a clean picture" }).click();
+await page.getByRole("button", { name: "My photo" }).waitFor();
+assert.ok(!asked.at(-1).look);
 assert.deepEqual(errors, []);
 console.log("other hosts contacted:", [...new Set(outside.map((r) => r.split(" ")[1].split("/")[0]))].join(", "));
 console.log("PASS: finding and cutting with the real models, repeats, empty photo, edge tidy, partial save failure, one download, a responsive page, a piece laid flat, clean pictures with a way back, nothing uploaded before saving.");

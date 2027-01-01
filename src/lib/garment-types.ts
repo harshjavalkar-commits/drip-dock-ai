@@ -6,6 +6,9 @@ const LIKELY = [
   ["Sneakers", "Shoes", "Formal shoes", "Boots", "Sandals"],
 ];
 
+/** Offered when nothing is known yet. Every other type is under More. */
+export const COMMON = ["T-Shirts", "Shirts", "Dresses", "Skirts", "Jackets"];
+
 /** Up to five types shown as pictures. The current one is always among them. */
 export function typeChoices(suggested: string, current: string): string[] {
   const group = LIKELY.find((types) => types.includes(suggested)) ?? [];
@@ -61,6 +64,16 @@ const NOUNS: [RegExp, string][] = [
   [/\b(sneakers|trainers)\b/gi, "Sneakers"],
   [/\bboots\b/gi, "Boots"],
   [/\bsandals\b/gi, "Sandals"],
+  [/\b(loafers|oxfords|brogues)\b/gi, "Formal shoes"],
+  [/\bwatch(es)?\b/gi, "Watches"],
+  [/\brings?\b/gi, "Rings"],
+  [/\bbracelets?\b/gi, "Bracelets"],
+  [/\bnecklaces?\b/gi, "Necklaces"],
+  [/\bearrings?\b/gi, "Jewellery"],
+  [/\bsunglasses\b/gi, "Sunglasses"],
+  [/\b(caps?|hats?|beanies?)$/gi, "Caps"],
+  [/\b(bag|tote|handbag|backpack|purse)s?\b/gi, "Bags"],
+  [/\bbelts?$/gi, "Belts"],
 ];
 /** The type that a name states. The last word counts: a "shirt dress" is a dress. */
 export function typeInName(name: string): string | null {
@@ -95,7 +108,7 @@ export function correct<T extends { name: string; category: string; color: strin
   piece: T,
   patch: { category?: string; color?: string | null },
 ) {
-  const automatic = piece.name === nameOf(piece.color, piece.category);
+  const automatic = !piece.name || piece.name === nameOf(piece.color, piece.category);
   const next = { category: piece.category, color: piece.color, ...patch };
   return automatic ? { ...patch, name: nameOf(next.color, next.category) } : patch;
 }

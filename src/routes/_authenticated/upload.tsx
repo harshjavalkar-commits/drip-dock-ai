@@ -143,8 +143,8 @@ function UploadPage() {
                   <span className="mb-0.5 block text-base font-semibold text-foreground">
                     Make clean shop pictures
                   </span>
-                  AI smooths out the creases and fills in hidden parts. Only the cutout of each
-                  piece is sent to Cloudflare for this, not the whole photo.
+                  AI smooths out the creases, fills in hidden parts and names each piece. Only the
+                  cutout of each piece is sent to Cloudflare for this, not the whole photo.
                 </span>
               </label>
               <p className="px-1">

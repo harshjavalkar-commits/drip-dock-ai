@@ -53,8 +53,25 @@ export async function cleanPicture(
   cutout: Blob,
   hint: { type: string; color: string | null; seed?: number },
 ): Promise<CleanPicture> {
+  const data = await ask(cutout, hint);
+  const bytes = Uint8Array.from(atob(data.image), (c) => c.charCodeAt(0));
+  return { cutout: await liftGarment(new Blob([bytes]), cutout), name: data.name, type: data.type };
+}
+
+/**
+ * Asks only what the piece is, without a new picture. It costs about a twentieth of a clean one.
+ */
+export async function namePiece(
+  cutout: Blob,
+  hint: { type: string; color: string | null },
+): Promise<{ name: string; type: string | null }> {
+  const { name, type } = await ask(cutout, { ...hint, look: true });
+  return { name, type };
+}
+
+async function ask(cutout: Blob, more: object) {
   const { data, error } = await supabase.functions.invoke("clean-garment", {
-    body: { image: await toPage(cutout), mime: "image/png", ...hint },
+    body: { image: await toPage(cutout), mime: "image/png", ...more },
   });
   if (error) {
     const response = (error as { context?: unknown }).context;
@@ -70,6 +87,5 @@ export async function cleanPicture(
       ![400, 413, 422, 502].includes(status),
     );
   }
-  const bytes = Uint8Array.from(atob(data.image), (c) => c.charCodeAt(0));
-  return { cutout: await liftGarment(new Blob([bytes]), cutout), name: data.name, type: data.type };
+  return data;
 }

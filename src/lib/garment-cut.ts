@@ -96,7 +96,10 @@ const asPiece = async (found: ReturnType<typeof readyCutout>) => {
   const flags = { partial: false, guessed: false, clear: true, patched: false, laidOut: true };
   return { ...piece, ...flags, ...(await finishPiece(canvas)) };
 };
-export const readyPiece = (photo: Canvas) => asPiece(readyCutout(photo));
+export const readyPiece = async (photo: Canvas) => {
+  const piece = await asPiece(readyCutout(photo));
+  return piece && { ...piece, ready: true };
+};
 /** Colour and pattern of a piece the person cut out. Nothing was cut away when it still fills the picture. */
 export function readCloth(cutout: Canvas) {
   const found = readyCutout(cutout, 0.995);

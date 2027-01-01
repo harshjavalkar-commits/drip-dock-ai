@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { CATEGORIES } from "@/lib/wardrobe";
-import { typeChoices } from "@/lib/garment-types";
+import { COMMON, typeChoices } from "@/lib/garment-types";
 
 /** Line drawings on a 24 by 24 grid. */
 const DRAWINGS: Record<string, string> = {
@@ -56,6 +56,7 @@ export function TypePicker({
   disabled,
   onChange,
 }: {
+  /** Empty when the type isn't known. */
   value: string;
   /** Names the group for screen readers. */
   piece: string;
@@ -64,7 +65,9 @@ export function TypePicker({
 }) {
   // Built around the first suggestion, so the pictures stay put after a tap.
   const [suggested] = useState(value);
-  const choices = typeChoices(suggested, value).filter((type) => DRAWINGS[type]);
+  const choices = (suggested ? typeChoices(suggested, value) : COMMON).filter(
+    (type) => DRAWINGS[type],
+  );
   const all = (
     <select
       aria-label="Piece category"
@@ -77,6 +80,7 @@ export function TypePicker({
           : "h-11 w-full min-w-0 rounded-xl border border-input bg-card px-3 text-base"
       }
     >
+      {!value && <option value="">Pick a type</option>}
       {CATEGORIES.map((c) => (
         <option key={c}>{c}</option>
       ))}

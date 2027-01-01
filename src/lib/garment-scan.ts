@@ -14,6 +14,10 @@ export type CutPiece = Omit<SeenPiece, "alpha" | "slot" | "patch"> & {
   patched: boolean;
   /** True when nobody wears it: one piece on a plain backdrop. */
   laidOut?: boolean;
+  /** True when the picture came in as a finished cutout, so it needs no cleaning. */
+  ready?: boolean;
+  /** The type is no more than a guess, so the AI or the person has to say. */
+  unsure?: boolean;
   small: boolean;
 };
 
