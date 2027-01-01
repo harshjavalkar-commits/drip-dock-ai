@@ -33,7 +33,8 @@ export const pageTransition: Exclude<
     if (!fromLocation || !pathChanged) return false;
     const from = fromLocation as Step;
     const to = toLocation as Step;
-    if (from.pathname === "/today" || to.pathname === "/today") return ["fade"];
+    // The character starts up as the display opens, which would hold a moving page still.
+    if (from.pathname === "/today" || to.pathname === "/today") return false;
     if (from.pathname.startsWith("/item/") || to.pathname.startsWith("/item/")) return ["piece"];
     if (PLACES.includes(from.pathname) && PLACES.includes(to.pathname)) return ["place"];
     return [(to.state.__TSR_index ?? 0) < (from.state.__TSR_index ?? 0) ? "pop" : "push"];

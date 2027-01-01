@@ -123,7 +123,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-dvh overflow-x-clip">
       {DEMO && (
-        <p className="fixed inset-x-0 top-0 z-40 flex h-(--top) items-end justify-center bg-[#8f3f22] pb-1.5 text-xs font-semibold leading-none text-white">
+        <p className="fixed inset-x-0 top-(--inset-top) z-40 flex h-(--strip) items-center justify-center bg-[#8f3f22] text-xs font-semibold leading-none text-white">
           Sample app. These aren&apos;t your clothes
         </p>
       )}
