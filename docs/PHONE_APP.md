@@ -31,3 +31,9 @@ while it is open.
 - The APK is signed with a key made on the machine that built it. An APK built elsewhere won't install over it: remove
   the old one first (the wardrobe is in the account, not on the phone). A store release needs a permanent key.
 - The wardrobe and the day's weather need a connection when the app starts.
+
+## Tested
+
+On an emulated Android 14 phone: the app opens on the sign-in page, and with sample clothes Home and the screen saver
+show Today's fit. Signed out, the screen saver asks the person to sign in. Not tested: a real phone, signing in,
+camera and gallery upload inside the app, downloads, Android 8 to 13.

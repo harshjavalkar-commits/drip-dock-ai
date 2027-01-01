@@ -35,6 +35,9 @@ adb root && sleep 3 && adb wait-for-device # starting a screen saver by command 
 adb logcat -c
 adb shell cmd alarm set-timezone Asia/Kolkata # daytime when this was written, so the picture is not dimmed
 adb shell settings put secure screensaver_enabled 1
+# Android's own tips and the emulator's slow launcher would cover the app.
+adb shell settings put secure immersive_mode_confirmations confirmed
+adb shell settings put global hide_error_dialogs 1
 adb shell settings put secure screensaver_components $app/.DisplayDream
 
 adb install -r out/DripDock.apk
