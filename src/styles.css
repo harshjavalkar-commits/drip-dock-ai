@@ -607,6 +607,7 @@
 }
 ::view-transition-group(dock) {
   z-index: 3;
+  border-radius: 999px; /* or its glass shows square corners while moving */
 }
 ::view-transition-old(piece),
 ::view-transition-new(piece) {

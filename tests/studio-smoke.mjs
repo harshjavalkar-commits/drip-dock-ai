@@ -229,7 +229,7 @@ await page.goto(`${base}/calendar`);
 const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
 await button("Plan this day").waitFor();
 await page.locator("main").getByRole("button", { name: String(Number(today.slice(8))), exact: true }).click();
-await page.getByRole("combobox").last().click(); await page.getByRole("option", { name: "Monday look" }).click();
+await page.getByRole("radio", { name: "Monday look" }).click();
 await button("Plan this day").click();
 await button("I wore this").click();
 await page.getByText(/Logged \d+ pieces as worn/).waitFor();

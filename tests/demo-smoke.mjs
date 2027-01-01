@@ -68,6 +68,7 @@ await tab("Wardrobe");
 await page.getByText("My red tee").waitFor();
 await shot("added");
 await page.getByText("My red tee").tap();
+await page.getByRole("button", { name: "Edit details and picture" }).tap();
 await page.getByText("Cutout ready").waitFor();
 await page.getByText("No refined picture").waitFor();
 assert.equal(await page.getByText("Approved", { exact: true }).count(), 0);

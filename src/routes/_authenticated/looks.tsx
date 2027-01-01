@@ -203,7 +203,7 @@ function Looks() {
                 ))}
               </div>
               <label className="eyebrow mt-5 block">
-                Name
+                Name your edit
                 <Input
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
