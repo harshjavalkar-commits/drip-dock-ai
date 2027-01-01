@@ -51,7 +51,7 @@ expect "Today's fit\|Today&apos;s fit" "home shows today's fit"
 sleep 4; shot 3-home
 dream 45 4-screen-saver
 adb shell am start -W -n $app/.MainActivity
-sleep 8; adb shell input swipe 540 1700 540 500 600; sleep 2
+sleep 8; adb shell input swipe 540 1700 540 400 600; sleep 2; adb shell input swipe 540 1700 540 400 600; sleep 3
 tap "Phone display"
 sleep 12; shot 5-phone-display
 # The controls hide by themselves, so bring them back before each look.

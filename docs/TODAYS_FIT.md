@@ -26,6 +26,8 @@ stays on the device where it was made until then. Character settings are also pe
 - A photo that still has its background is not painted on. The garment's labelled colour is used.
 - Earrings, rings and other small accessories are listed by name but not drawn.
 - MiniYou pictures are flat images, so they can't turn. The figure is separate for now.
+- Where a worn garment's cutout is narrower than the shape, the cloth beside the gap is mirrored into it. Sleeveless
+  pieces still get short sleeves, and floor-length dresses are drawn knee-length.
 
 ## Changing the shapes
 

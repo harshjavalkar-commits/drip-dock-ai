@@ -113,11 +113,66 @@ export function readFabric(image: ImageBitmap, item: Garment): Fabric {
   const front = document.createElement("canvas");
   front.width = 128;
   front.height = 192;
-  const paint = front.getContext("2d")!;
+  const paint = front.getContext("2d", { willReadFrequently: true })!;
+  paint.drawImage(source, left, top, right - left + 1, bottom - top + 1, 0, 0, 128, 192);
+  if (!["jeans", "trousers", "shorts"].includes(SHAPES[item.category] ?? "")) {
+    const photo = paint.getImageData(0, 0, 128, 192);
+    growCloth(photo.data, 128, 192, slotOf(item.category) === "full");
+    paint.putImageData(photo, 0, 0);
+  }
+  paint.globalCompositeOperation = "destination-over";
   paint.fillStyle = color;
   paint.fillRect(0, 0, 128, 192);
-  paint.drawImage(source, left, top, right - left + 1, bottom - top + 1, 0, 0, 128, 192);
   return { color, front };
+}
+
+/**
+ * A worn garment narrows at the waist and opens at the neck, so its cutout doesn't fill the
+ * shape. The cloth next to each gap is mirrored into it, which continues folds and patterns
+ * without stretching a print. Sides first, then the neck from the cloth below it, for dresses only:
+ * on a top, the print on the chest would show up again at the collar.
+ */
+function growCloth(data: Uint8ClampedArray, w: number, h: number, neck: boolean) {
+  const solid = new Uint8Array(w * h);
+  for (let i = 0; i < solid.length; i++) solid[i] = data[i * 4 + 3]! > 200 ? 1 : 0;
+  const copy = (from: number, to: number) => {
+    data.copyWithin(to * 4, from * 4, from * 4 + 3);
+    data[to * 4 + 3] = 255;
+  };
+  const mirror = (gap: number, span: number) => {
+    const step = gap % (2 * span);
+    return step < span ? step : 2 * span - 1 - step;
+  };
+  const EDGE = 2; // The outermost pixels of a cutout are often tinted by the background.
+  for (let y = 0; y < h; y++) {
+    const row = y * w;
+    let a = 0;
+    let b = w - 1;
+    while (a < w && !solid[row + a]) a++;
+    while (b > a && !solid[row + b]) b--;
+    // A strap or a stray sliver is too narrow to continue sideways.
+    if (b - a < w * 0.25) continue;
+    if (a > 0) a += EDGE;
+    if (b < w - 1) b -= EDGE;
+    const span = Math.ceil((b - a + 1) / 2);
+    for (let x = 0; x < w; x++) {
+      const from = x < a ? a + mirror(a - x - 1, span) : x > b ? b - mirror(x - b - 1, span) : x;
+      if (from === x || !solid[row + from]) continue;
+      copy(row + from, row + x);
+      if (!solid[row + x]) solid[row + x] = 2;
+    }
+  }
+  if (!neck) return;
+  for (let x = 0; x < w; x++) {
+    let y = 0;
+    while (y < h && !solid[y * w + x]) y++;
+    if (!y || y > h / 2) continue;
+    const start = Math.min(h - 1, y + EDGE);
+    for (let up = 0; up < start; up++) {
+      const from = start + mirror(start - up - 1, h - start);
+      if (solid[from * w + x]) copy(from * w + x, up * w + x);
+    }
+  }
 }
 
 const REPEATS = ["Striped", "Checked", "Plaid", "Floral", "Camo", "Textured"];
