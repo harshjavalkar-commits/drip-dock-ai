@@ -54,13 +54,24 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   // The phone display has the whole screen to itself.
-  if (path === "/today") return <>{children}</>;
+  if (path === "/today")
+    return (
+      <>
+        {children}
+        {DEMO && (
+          <span className="pointer-events-none fixed left-1/2 top-2 z-50 -translate-x-1/2 rounded-full bg-[#8f3f22] px-3 py-1 text-[10px] font-semibold uppercase tracking-widest text-white">
+            Sample
+          </span>
+        )}
+      </>
+    );
 
   return (
     <div className="room min-h-screen">
-      {DEMO && !workspace && (
-        <p className="border-b border-border bg-accent px-5 py-2 text-center text-xs lg:pl-64">
-          Demo: sample clothes and weather. Anything you add stays in this browser.
+      {DEMO && (
+        <p className="bg-[#8f3f22] px-5 py-2 text-center text-xs font-medium text-white lg:pl-64">
+          <strong className="mr-2 uppercase tracking-widest">Sample</strong>
+          These aren&apos;t your clothes. Use the real DripDock for your own.
         </p>
       )}
       {/* Desktop sidebar */}

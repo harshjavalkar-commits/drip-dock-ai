@@ -20,6 +20,8 @@ export type Cut = {
   longSleeves?: boolean;
   /** Metres of sleeve along the upper arm. Null keeps the shape's own sleeve. */
   sleeve: number | null;
+  /** Width of the trouser legs at thigh, knee and hem, compared with the shape's own. */
+  legs?: [thigh: number, knee: number, hem: number];
   /** 0 is the shape's own length and 1 reaches the floor. */
   long: number;
 };
@@ -102,6 +104,16 @@ export const PRINT: Record<string, [half: number, bottom: number, top: number]> 
   skirt: [0.25, 0.44, 0.89],
   dress: [0.28, 0.358, 1.25],
   kurta: [0.22, 0.43, 1.26],
+};
+
+/**
+ * How wide a leg of each shape looks at thigh, knee and hem, next to the cloth around its hips.
+ * These are the proportions of an ordinary straight cut.
+ */
+const LEG_WIDTHS: Record<string, [thigh: number, knee: number, hem: number]> = {
+  jeans: [0.58, 0.52, 0.4],
+  trousers: [0.58, 0.52, 0.4],
+  shorts: [0.62, 0.62, 0.62],
 };
 
 /** Steps of the neckline, and how far from the middle the last one is, in metres. */
@@ -201,6 +213,7 @@ export function readFabric(image: ImageBitmap, item: Garment, clean = false): Fa
                 .map((v) => v || 1e9),
             ),
         );
+  if (LEG_WIDTHS[base]) cut.legs = readLegs(LEG_WIDTHS[base]);
   if (base === "skirt") cut.long = ramp(1.9, 2.7, tall / Math.max(1, waist));
 
   // A bodice no taller than it is wide starts at the bust, not at the shoulder.
@@ -316,6 +329,30 @@ export function readFabric(image: ImageBitmap, item: Garment, clean = false): Fa
     waist = body;
     cuff = end + step;
     return { ...NO_CUT, longSleeves: true };
+  }
+
+  /** Cloth in a row without the gap between the legs, compared with a straight cut. */
+  function readLegs([thigh, knee, hem]: [number, number, number]): Cut["legs"] {
+    const cloth = (from: number, to: number) =>
+      middle(
+        range(from, to).map((y) => {
+          let n = 0;
+          for (let x = 0; x < w; x++) if (solid(x, top + y)) n++;
+          return n;
+        }),
+      );
+    // Halfway between waistband and hips: elastic gathers the one, and a loose cut widens the other.
+    const body = (cloth(0.02, 0.08) + cloth(0.25, 0.31)) / 2;
+    const width = (from: number, to: number, usual: number) =>
+      clamp(cloth(from, to) / 2 / Math.max(1, body) / usual, 0.95, 1.7);
+    if (base === "shorts") {
+      const end = width(0.8, 0.9, hem);
+      return [width(0.6, 0.7, thigh), end, end];
+    }
+    const middling = width(0.52, 0.64, knee);
+    // The thigh leads smoothly into a wide knee.
+    const upper = Math.max(width(0.36, 0.44, thigh), (1 + middling) / 2);
+    return [upper, middling, width(0.82, 0.92, hem)];
   }
 
   /** Height of a dress above its waist, compared with its width there. */

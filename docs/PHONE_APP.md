@@ -9,6 +9,7 @@ Today's fit. The website's code is shared, not copied: the app is the same React
 | Android shell: one WebView, photo picker, camera, downloads | `android/`, `./android/build.sh` |
 | Screen saver (`DisplayDream`) | Android starts it when the phone charges or docks, if the person chose DripDock |
 | Demo with sample clothes and no account | `npm run build:demo` gives one file, `dist-demo/index.html` |
+| Sample app, with its own icon and a "Sample" mark on every screen | `SAMPLE=1 DEMO=1 ./android/build.sh`. Adding clothes there points to the real app |
 | Emulator test | `.github/workflows/android.yml`, `tests/android/run.sh` |
 
 The app uses the same account and database as the site. Its files are inside the APK, so a change reaches phones only

@@ -218,10 +218,17 @@ function StatusCard({
 }
 
 function StatusCards({ images }: { images: AtelierImages }) {
-  const status: RefinementStatus = images.refinement_status ?? "not_started";
   const hasOriginal = Boolean(images.original_image_url);
   const hasRefined = Boolean(images.refined_image_url);
+  // Only a picture that exists can be refined or approved, whatever an older import has stored.
+  const status: RefinementStatus = hasRefined
+    ? (images.refinement_status ?? "refined")
+    : "not_started";
   const approved = status === "approved";
+  const wearing =
+    approved && images.image_url === images.refined_image_url
+      ? "Your wardrobe shows it"
+      : "Approve once the finish looks right";
   return (
     <div className="mt-5 grid gap-3 sm:grid-cols-3">
       <StatusCard
@@ -236,18 +243,14 @@ function StatusCards({ images }: { images: AtelierImages }) {
         detail={
           hasRefined
             ? "Catalogue version stored"
-            : "Generated automatically after upload"
+            : "Tap Refine garment to make one"
         }
         done={hasRefined}
       />
       <StatusCard
         label="Archive ready"
-        state={approved ? "Approved" : "Pending approval"}
-        detail={
-          approved
-            ? "Locked in as the wardrobe image"
-            : "Approve once the finish looks right"
-        }
+        state={approved ? "Approved" : hasRefined ? "Pending approval" : "No refined picture"}
+        detail={hasRefined ? wearing : "Your wardrobe shows the cutout or the original"}
         done={approved}
       />
     </div>
@@ -327,7 +330,11 @@ export function AtelierStudio({
         {hasPhoto ? (
           <span className="text-xs text-muted-foreground">
             {images.image_processing_status === "ready"
-              ? "Catalogue finish ready"
+              ? images.refined_image_url
+                ? "Catalogue finish ready"
+                : images.extracted_image_url
+                  ? "Cutout ready"
+                  : "Original photo saved"
               : images.image_processing_status === "failed"
                 ? "Processing failed — use the original or retake"
                 : "Processing…"}
@@ -454,7 +461,9 @@ export function AtelierStudio({
               }
             >
               <Check className="mr-1.5 h-4 w-4" strokeWidth={1.5} />
-              {images.refinement_status === "approved" ? "Approved" : "Approve for archive"}
+              {images.refined_image_url && images.refinement_status === "approved"
+                ? "Approved"
+                : "Approve for archive"}
             </Button>
             <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm transition-colors hover:bg-accent">
               <Camera className="h-4 w-4" strokeWidth={1.5} />

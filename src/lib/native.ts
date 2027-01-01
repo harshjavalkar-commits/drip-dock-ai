@@ -4,6 +4,8 @@ type Native = {
   display: (on: boolean) => void;
   /** Opens Android's screen saver settings, where DripDock can be chosen. */
   openScreenSaver: () => void;
+  /** Opens the real DripDock from the sample app. False when it isn't installed. */
+  openDripDock?: () => boolean;
 };
 declare global {
   interface ImportMetaEnv {

@@ -30,6 +30,7 @@ cp -r android/res "$out/res"
 rename=()
 if [ "${SAMPLE:-}" = 1 ]; then
   rename=(--rename-manifest-package app.dripdock.sample)
+  cp android/sample-icon.png "$out/res/mipmap-xxxhdpi/icon.png"
   sed -i 's/">DripDock</">DripDock sample</; s/">DripDock: Today/">DripDock sample: Today/' "$out/res/values/values.xml"
 fi
 aapt package -f -m -J "$out/gen" "${rename[@]}" -M android/AndroidManifest.xml -S "$out/res" -A "$out/assets" \

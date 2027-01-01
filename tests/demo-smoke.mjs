@@ -47,6 +47,9 @@ await shot("planner");
 // Add a piece from a photo. It is still there after a reload.
 await tab("Home");
 await page.getByRole("link", { name: /add clothes|add a piece|add/i }).first().tap();
+await page.getByText("Add your own clothes in the real DripDock.").waitFor();
+await shot("sample-notice");
+await page.getByRole("button", { name: "Just try it here" }).tap();
 const photo = await page.evaluate(() => {
   const c = document.createElement("canvas"); c.width = 600; c.height = 700;
   const g = c.getContext("2d"); g.fillStyle = "#f4f2ee"; g.fillRect(0, 0, 600, 700);
@@ -63,6 +66,11 @@ await page.getByRole("region", { name: "Today's fit" }).waitFor();
 await tab("Wardrobe");
 await page.getByText("My red tee").waitFor();
 await shot("added");
+await page.getByText("My red tee").tap();
+await page.getByText("Cutout ready").waitFor();
+await page.getByText("No refined picture").waitFor();
+assert.equal(await page.getByText("Approved", { exact: true }).count(), 0);
+await shot("piece");
 await tab("Home");
 await page.getByRole("link", { name: "Phone display" }).first().tap();
 await page.locator("main.dark canvas").waitFor();

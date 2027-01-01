@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { StickerEditor } from "@/components/StickerEditor";
 import { GooglePhotosImport } from "@/components/GooglePhotosImport";
 import { GarmentFinder } from "@/components/GarmentFinder";
-import { DEMO } from "@/lib/native";
+import { DEMO, native } from "@/lib/native";
 import { CATEGORIES } from "@/lib/wardrobe";
 import { MAX_IMPORT_FILES, saveSticker, validatePhoto } from "@/lib/stickers";
 
@@ -23,7 +23,39 @@ export const Route = createFileRoute("/_authenticated/upload")({
   head: () => ({ meta: [{ title: "Add a piece — DripDock" }] }),
   component: UploadPage,
 });
+/** The sample app keeps clothes in this one app only, so nobody should add their own by mistake. */
+function SampleNotice({ onTry }: { onTry: () => void }) {
+  const [missing, setMissing] = useState(false);
+  return (
+    <section className="surface mx-auto mt-8 max-w-lg p-6 sm:p-8">
+      <span className="eyebrow">Sample app</span>
+      <h1 className="mt-3 text-4xl">Add your own clothes in the real DripDock.</h1>
+      <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
+        This sample only shows how DripDock works. Clothes added here stay here: they don&apos;t
+        reach your account, and they don&apos;t get clean shop pictures.
+      </p>
+      {native?.openDripDock && (
+        <Button
+          className="mt-6 h-12 w-full rounded-full"
+          onClick={() => setMissing(!native?.openDripDock?.())}
+        >
+          Open the real DripDock
+        </Button>
+      )}
+      {missing && (
+        <p className="mt-3 text-sm" role="alert">
+          DripDock isn&apos;t installed on this phone yet.
+        </p>
+      )}
+      <Button variant="ghost" className="mt-3 w-full rounded-full" onClick={onTry}>
+        Just try it here
+      </Button>
+    </section>
+  );
+}
+
 function UploadPage() {
+  const [trying, setTrying] = useState(false);
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [queue, setQueue] = useState<File[]>([]);
@@ -108,6 +140,7 @@ function UploadPage() {
         onSaved={(count) => setSaved((n) => n + count)}
       />
     );
+  if (DEMO && !trying) return <SampleNotice onTry={() => setTrying(true)} />;
   return (
     <div
       onPaste={paste}

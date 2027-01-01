@@ -198,6 +198,20 @@ public final class MainActivity extends Activity {
             });
         }
 
+        /** The sample app has its own package name. This opens the real app beside it. */
+        @JavascriptInterface
+        public boolean openDripDock() {
+            try {
+                startActivity(new Intent(Intent.ACTION_MAIN)
+                        .addCategory(Intent.CATEGORY_LAUNCHER)
+                        .setClassName("app.dripdock.phone", "app.dripdock.phone.MainActivity")
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                return true;
+            } catch (ActivityNotFoundException none) {
+                return false;
+            }
+        }
+
         @JavascriptInterface
         public void openScreenSaver() {
             runOnUiThread(new Runnable() {

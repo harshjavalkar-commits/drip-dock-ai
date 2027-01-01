@@ -105,6 +105,7 @@ const VERTEX = `
   uniform float uLong;
   uniform vec2 uBuild;
   uniform float uLimbs;
+  uniform vec3 uLegs;
   varying vec3 vNormal;
   varying vec3 vPoint;
   varying float vOpen;
@@ -125,6 +126,15 @@ const VERTEX = `
     float x = abs(p.x);
     float y = p.y;
     float z = p.z;
+    // Trouser legs as wide as the real ones, at the thigh, the knee and the hem. Each leg grows
+    // around its own middle and stops where the two meet.
+    float legs = y > 0.4 ? mix(uLegs.y, uLegs.x, ramp(0.4, 0.62, y)) : mix(uLegs.z, uLegs.y, ramp(0.06, 0.4, y));
+    legs = mix(legs, 1.0, smoothstep(0.58, 0.76, y));
+    vec2 bare = vec2(x, z);
+    vec2 leg = vec2(0.1, -0.012);
+    bare = leg + (bare - leg) * legs;
+    x = max(min(x, 0.004), bare.x);
+    z = bare.y;
     float f = uBuild.x;
     float m = uBuild.y;
     // How much of this point belongs to an arm
@@ -717,6 +727,7 @@ export async function buildFigure(
         uFront: { value: cut?.front ?? NO_LINE },
         uRear: { value: cut?.back ?? NO_LINE },
         uLong: { value: (cut?.long ?? 0) * (name === "skirt" ? 0.8 : 0.62) },
+        uLegs: { value: new THREE.Vector3(...(cut?.legs ?? [1, 1, 1])) },
         // A skirt hangs clear of the legs.
         uLimbs: { value: SKIRTS.includes(name) ? 0 : 1 },
         uBuild: {

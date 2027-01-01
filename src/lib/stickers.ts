@@ -79,7 +79,7 @@ export async function saveSticker(input: {
         image_processing_status: "ready",
         image_processing_stage: "complete",
         image_processed_at: new Date().toISOString(),
-        refinement_status: "approved",
+        refinement_status: cleanPath ? "approved" : "not_started",
       } as never)
       .select()
       .single();
