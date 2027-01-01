@@ -44,12 +44,48 @@ await shot("stylist");
 await tab("Planner");
 await shot("planner");
 
+// A trip, packed from the demo's clothes. Ticks and deleting survive a reload.
+await page.getByRole("link", { name: "Pack for a trip" }).tap();
+await page.getByLabel("Destination").fill("Goa");
+await page.getByRole("button", { name: "Hot & dry" }).tap();
+await page.getByRole("button", { name: "Beach" }).tap();
+await page.getByRole("button", { name: "One day less" }).tap();
+await shot("packing-form");
+await page.getByRole("button", { name: "Build list" }).tap();
+const list = page.locator("article", { hasText: "Goa" });
+await list.getByText("Beach · Hot & dry · 4 days").waitFor();
+const boxes = list.getByRole("checkbox");
+const total = await boxes.count();
+assert.ok(total > 5, `only ${total} things packed`);
+for (const index of [0, 1, 2]) await boxes.nth(index).tap({ delay: 0 });
+await list.getByText(`3 of ${total} packed`).waitFor();
+await page.waitForTimeout(900);
+await shot("packing-list");
+await page.reload();
+await tab("Planner");
+await page.getByRole("link", { name: "Pack for a trip" }).tap();
+await list.getByText(`3 of ${total} packed`).waitFor();
+await list.getByRole("button", { name: "Delete Goa list" }).tap();
+await list.waitFor({ state: "detached" });
+await page.getByRole("button", { name: "Undo" }).tap();
+await list.getByText(`3 of ${total} packed`).waitFor();
+await list.getByRole("button", { name: "Delete Goa list" }).tap();
+await list.waitFor({ state: "detached" });
+
+// The stylist's notes change the match, and the page says what it understood.
+await tab("Stylist");
+await page.getByLabel("Anything else").fill("Chilly, no jeans");
+await page.getByRole("button", { name: "Quick match, no AI" }).tap();
+await page.getByText("Your notes: dressed for cool weather, no jeans.").waitFor();
+await page.waitForTimeout(900);
+await shot("stylist-notes");
+
 // Add a piece from a photo. It is still there after a reload.
 await tab("Home");
 await page.getByRole("link", { name: /add clothes|add a piece|add/i }).first().tap();
-await page.getByText("Add your own clothes in the real DripDock.").waitFor();
-await shot("sample-notice");
-await page.getByRole("button", { name: "Just try it here" }).tap();
+await page.getByText("Add your own clothes in the DripDock app.").waitFor();
+await shot("notice");
+await page.getByRole("button", { name: "Try it here" }).tap();
 const photo = await page.evaluate(() => {
   const c = document.createElement("canvas"); c.width = 600; c.height = 700;
   const g = c.getContext("2d"); g.fillStyle = "#f4f2ee"; g.fillRect(0, 0, 600, 700);

@@ -21,22 +21,12 @@ else
   echo "6be2218c6a53fe3c57bc22ebdc723edcb7270a8a6f187545708aa5c0ed813977  $platform" | sha256sum -c --quiet
 fi
 
-# DEMO=1 puts the sample wardrobe inside instead, to test the Android parts without an account.
+# DEMO=1 puts the sample wardrobe inside instead, for the emulator test only, which has no account.
 if [ "${DEMO:-}" = 1 ]; then npm run build:demo && cp -r dist-demo "$out/assets/www"
 else npm run build:phone && cp -r dist-phone "$out/assets/www"; fi
 
-# SAMPLE=1 (with DEMO=1) gives that build its own name, so it installs beside the real app.
 cp -r android/res "$out/res"
-rename=()
-if [ "${SAMPLE:-}" = 1 ]; then
-  rename=(--rename-manifest-package app.dripdock.sample)
-  cp android/sample-icon-foreground.png "$out/res/mipmap-xxxhdpi/icon_foreground.png"
-  sed -i 's/#14684a/#b4532f/' "$out/res/values/icon_colors.xml"
-  sed -i '/monochrome/d' "$out/res/mipmap-anydpi-v26/icon.xml" # That one is the real logo.
-  cp android/sample-icon.png "$out/res/mipmap-xxxhdpi/icon.png"
-  sed -i 's/">DripDock</">DripDock sample</; s/">DripDock: Today/">DripDock sample: Today/' "$out/res/values/values.xml"
-fi
-aapt package -f -m -J "$out/gen" "${rename[@]}" -M android/AndroidManifest.xml -S "$out/res" -A "$out/assets" \
+aapt package -f -m -J "$out/gen" -M android/AndroidManifest.xml -S "$out/res" -A "$out/assets" \
   -I "$platform" -F "$out/app.zip"
 javac -nowarn -Xlint:-options --release 8 -classpath "$platform" -d "$out/classes" \
   $(find android/src "$out/gen" -name '*.java')

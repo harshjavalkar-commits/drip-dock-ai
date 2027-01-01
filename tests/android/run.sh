@@ -77,10 +77,6 @@ sleep 4; shot 6-screen-saver-settings
 adb shell dumpsys activity activities | grep -m1 -i "ResumedActivity"
 if adb shell dumpsys activity activities | grep -i "ResumedActivity" | grep -q -i settings; then echo "PASS: the button opens the phone's screen saver settings"; else echo "FAIL: settings"; fail=1; fi
 
-# What the sample app's button asks for, while this app is already open.
-adb shell am start -W -n $app/.MainActivity --ez app.dripdock.ADD_CLOTHES true
-expect "Add your own clothes" "the sample app's button opens the add screen"
-
 adb logcat -d > out/logcat.txt
 # What happened to the app's own processes.
 grep -E "app\.dripdock|lowmemorykiller|F DEBUG|F libc|Fatal signal|DreamManager|DreamController|DisplayDream|chromium.*(ERROR|FATAL|Uncaught)" out/logcat.txt |

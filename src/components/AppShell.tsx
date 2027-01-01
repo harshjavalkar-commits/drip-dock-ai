@@ -29,7 +29,7 @@ import {
   LogOut,
 } from "lucide-react";
 import { leaveStep, PLACES, STAGE_AT_TOP, tick, underStatusBar } from "@/lib/feel";
-import { DEMO, SERVERLESS } from "@/lib/native";
+import { DEMO } from "@/lib/native";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 
@@ -44,8 +44,7 @@ export const MORE_NAV = [
   { to: "/upload", label: "Add clothes", icon: Plus },
   { to: "/today", label: "Phone display", icon: MonitorSmartphone },
   { to: "/looks", label: "Quick cards", icon: GalleryVertical },
-  // Packing lists are written by the website's server.
-  ...(SERVERLESS ? [] : [{ to: "/packing", label: "Packing", icon: Luggage } as const]),
+  { to: "/packing", label: "Packing", icon: Luggage },
   { to: "/analytics", label: "Insights", icon: BarChart3 },
   { to: "/wishlist", label: "Wishlist", icon: Heart },
   { to: "/miniyou", label: "MiniYou", icon: Smile },
@@ -133,7 +132,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {children}
         {DEMO && (
           <span className="pointer-events-none fixed left-1/2 top-2 z-50 -translate-x-1/2 rounded-full bg-[#8f3f22] px-3 py-1 text-[11px] font-semibold text-white">
-            Sample
+            Demo
           </span>
         )}
       </>
@@ -145,7 +144,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="min-h-dvh overflow-x-clip">
       {DEMO && (
         <p className="fixed inset-x-0 top-(--inset-top) z-40 flex h-(--strip) items-center justify-center bg-[#8f3f22] text-xs font-semibold leading-none text-white">
-          Sample app. These aren&apos;t your clothes
+          Demo. These aren&apos;t your clothes
         </p>
       )}
       {/* Desktop sidebar */}

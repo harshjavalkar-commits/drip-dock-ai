@@ -9,7 +9,6 @@ Today's fit. The website's code is shared, not copied: the app is the same React
 | Android shell: one WebView, photo picker, camera, downloads | `android/`, `./android/build.sh` |
 | Screen saver (`DisplayDream`) | Android starts it when the phone charges or docks, if the person chose DripDock |
 | Demo with sample clothes and no account | `npm run build:demo` gives one file, `dist-demo/index.html` |
-| Sample app, with its own icon and a "Sample" mark on every screen | `SAMPLE=1 DEMO=1 ./android/build.sh`. Adding clothes there points to the real app |
 | Emulator test | `.github/workflows/android.yml`, `tests/android/run.sh` |
 
 The app uses the same account and database as the site. Its files are inside the APK, so a change reaches phones only
@@ -29,7 +28,8 @@ while it is open.
 ## Limits
 
 - Android 8 or later. iPhones can't install it, so they use the website.
-- The AI stylist and packing lists need the site's server and are hidden in the app.
+- The AI stylist needs the site's server and is hidden in the app. Quick match does its work there, and reads the notes
+  (`src/lib/outfit-notes.ts`). Packing lists are made on the device everywhere (`src/lib/packing.ts`).
 - The APK is signed with a key made on the machine that built it. An APK built elsewhere won't install over it: remove
   the old one first (the wardrobe is in the account, not on the phone). A store release needs a permanent key.
 - The wardrobe and the day's weather need a connection when the app starts.

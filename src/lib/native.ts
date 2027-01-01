@@ -4,8 +4,6 @@ type Native = {
   display: (on: boolean) => void;
   /** Opens Android's screen saver settings, where DripDock can be chosen. */
   openScreenSaver: () => void;
-  /** Opens the real DripDock from the sample app. False when it isn't installed. */
-  openDripDock?: () => boolean;
   /** Height of the status bar, which the page reaches up behind. */
   top?: () => number;
   /** Light icons in the status bar, for a dark picture behind them. */

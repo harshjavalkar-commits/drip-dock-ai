@@ -18,29 +18,18 @@ export const Route = createFileRoute("/_authenticated/upload")({
   head: () => ({ meta: [{ title: "Add a piece — DripDock" }] }),
   component: UploadPage,
 });
-/** The sample app keeps clothes in this one app only, so nobody should add their own by mistake. */
-function SampleNotice({ onTry }: { onTry: () => void }) {
-  const [missing, setMissing] = useState(false);
+/** The demo keeps clothes in this one browser only, so nobody should expect them in their account. */
+function DemoNotice({ onTry }: { onTry: () => void }) {
   return (
     <section className="surface mx-auto max-w-lg p-6 sm:p-8 lg:mt-8">
-      <span className="eyebrow">Sample app</span>
-      <h1 className="mt-2 text-[1.75rem]">Add your own clothes in the real DripDock.</h1>
+      <span className="eyebrow">Demo</span>
+      <h1 className="mt-2 text-[1.75rem]">Add your own clothes in the DripDock app.</h1>
       <p className="mt-3 text-[0.9375rem] leading-relaxed text-muted-foreground">
-        This sample only shows how DripDock works. Clothes added here stay here: they don&apos;t
-        reach your account, and they don&apos;t get clean shop pictures.
+        This demo only shows how DripDock works. Clothes added here stay here: they don&apos;t reach
+        your account, and they don&apos;t get clean shop pictures.
       </p>
-      {native?.openDripDock && (
-        <Button className="mt-6 h-12 w-full" onClick={() => setMissing(!native?.openDripDock?.())}>
-          Open the real DripDock
-        </Button>
-      )}
-      {missing && (
-        <p className="mt-3 text-sm" role="alert">
-          DripDock isn&apos;t installed on this phone yet.
-        </p>
-      )}
-      <Button variant="ghost" className="mt-2 w-full" onClick={onTry}>
-        Just try it here
+      <Button className="mt-6 h-12 w-full" onClick={onTry}>
+        Try it here
       </Button>
     </section>
   );
@@ -79,7 +68,7 @@ function UploadPage() {
         onSaved={(count) => setSaved((n) => n + count)}
       />
     );
-  if (DEMO && !trying) return <SampleNotice onTry={() => setTrying(true)} />;
+  if (DEMO && !trying) return <DemoNotice onTry={() => setTrying(true)} />;
   return (
     <div
       onPaste={paste}

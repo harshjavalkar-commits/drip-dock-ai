@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Luggage, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { primaryImagePath } from "@/lib/atelier";
 import { tick } from "@/lib/feel";
@@ -129,7 +129,16 @@ function CalendarPage() {
 
   return (
     <>
-      <PageHeader title="Planner" />
+      <PageHeader
+        title="Planner"
+        action={
+          <Button asChild variant="outline">
+            <Link to="/packing">
+              <Luggage /> Pack for a trip
+            </Link>
+          </Button>
+        }
+      />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         <section className="surface min-w-0 p-4 sm:p-6">

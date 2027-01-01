@@ -32,7 +32,6 @@ import org.json.JSONObject;
 /** The app itself: DripDock's screens, plus the few things a web page can't do on Android. */
 public final class MainActivity extends Activity {
     private static final int PICK_PHOTOS = 1;
-    private static final String ADD = "app.dripdock.ADD_CLOTHES";
     /** The page reaches up behind the status bar, which has dark icons. */
     private static final int EDGE = View.SYSTEM_UI_FLAG_LAYOUT_STABLE
             | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
@@ -55,17 +54,6 @@ public final class MainActivity extends Activity {
         if (id != 0) top = getResources().getDimension(id) / getResources().getDisplayMetrics().density;
         getWindow().getDecorView().setSystemUiVisibility(EDGE);
         open(saved);
-    }
-
-    @Override
-    protected void onNewIntent(Intent intent) {
-        super.onNewIntent(intent);
-        if (intent.hasExtra(ADD)) page.loadUrl(start(intent));
-    }
-
-    /** The sample app asks for the add screen. Other apps can't choose any other page. */
-    private static String start(Intent intent) {
-        return Page.HOME + (intent.hasExtra(ADD) ? "upload" : "");
     }
 
     private void open(Bundle saved) {
@@ -129,7 +117,7 @@ public final class MainActivity extends Activity {
             }
         });
         setContentView(frame);
-        if (saved == null || page.restoreState(saved) == null) page.loadUrl(start(getIntent()));
+        if (saved == null || page.restoreState(saved) == null) page.loadUrl(Page.HOME);
     }
 
     private void browse(Uri uri) {
@@ -292,21 +280,6 @@ public final class MainActivity extends Activity {
                     page.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                 }
             });
-        }
-
-        /** The sample app has its own package name. This opens the real app beside it. */
-        @JavascriptInterface
-        public boolean openDripDock() {
-            try {
-                startActivity(new Intent(Intent.ACTION_MAIN)
-                        .addCategory(Intent.CATEGORY_LAUNCHER)
-                        .setClassName("app.dripdock.phone", "app.dripdock.phone.MainActivity")
-                        .putExtra(ADD, true)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                return true;
-            } catch (ActivityNotFoundException none) {
-                return false;
-            }
         }
 
         @JavascriptInterface

@@ -14,6 +14,7 @@ import { ItemImage } from "@/components/ItemImage";
 import { PageHeader } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { readNotes } from "@/lib/outfit-notes";
 import { currentSeason, generateOutfitsLocally, outfitKey } from "@/lib/styling";
 import { cn } from "@/lib/utils";
 import { OCCASIONS } from "@/lib/wardrobe";
@@ -34,6 +35,9 @@ export const Route = createFileRoute("/_authenticated/stylist")({
   component: Stylist,
 });
 
+const DEAF =
+  "Quick match didn't understand your notes. It knows the weather, colours and pieces, such as “chilly”, “no jeans” or “my brown boots”.";
+
 function Stylist() {
   const { user } = useAuth();
   const { data: items = [] } = useItems();
@@ -43,6 +47,7 @@ function Stylist() {
 
   const [occasion, setOccasion] = useState<string>("Smart Casual");
   const [notes, setNotes] = useState("");
+  const [heard, setHeard] = useState<string | null>(null);
   const [results, setResults] = useState<GeneratedOutfit[]>([]);
 
   // New looks land below the fold on a phone, so go to them.
@@ -55,17 +60,26 @@ function Stylist() {
 
   // Works offline and without AI credits, from the details recorded on each piece.
   function matchLocally() {
+    const read = readNotes(notes, items);
     const styled = generateOutfitsLocally({
       items,
       occasion,
-      season: currentSeason(),
+      season: read.season ?? currentSeason(),
+      excludedIds: read.excludedIds,
       count: 3,
       avoid: results.map((r) => outfitKey(r.item_ids)),
     }).filter((outfit) => outfit.ids.length > 1);
     if (!styled.length) {
-      toast("No other combinations yet. Add more pieces to your wardrobe.");
+      toast(
+        read.excludedIds.length
+          ? "No other combinations with your notes. Try asking for less."
+          : "No other combinations yet. Add more pieces to your wardrobe.",
+      );
       return;
     }
+    setHeard(
+      !notes.trim() ? null : read.used.length ? `Your notes: ${read.used.join(", ")}.` : DEAF,
+    );
     setResults(
       styled.map((outfit) => ({
         title: `${outfit.style} look`,
@@ -81,6 +95,7 @@ function Stylist() {
   const run = useMutation({
     mutationFn: async () => generate({ data: { occasion, notes: notes.trim() || undefined } }),
     onSuccess: (data) => {
+      setHeard(null);
       setResults(data);
       if (data.length === 0)
         toast.error("The stylist couldn't build a full look — add more pieces.");
@@ -204,7 +219,7 @@ function Stylist() {
           maxLength={300}
           onChange={(e) => setNotes(e.target.value)}
           aria-label="Anything else"
-          placeholder="Anything else? Dinner outdoors, chilly evening…"
+          placeholder="Anything else? Chilly evening, no jeans, my brown boots…"
           className="mt-4 min-h-20"
         />
         {!SERVERLESS && (
@@ -241,6 +256,7 @@ function Stylist() {
       {results.length > 0 ? (
         <section ref={found} className="stagger mb-10 scroll-mt-(--bar) space-y-4">
           <h2 className="text-[1.375rem]">Suggestions</h2>
+          {heard && <p className="text-[0.9375rem] text-muted-foreground">{heard}</p>}
           {results.map((outfit, index) => (
             <OutfitCard
               key={`${outfit.title}-${index}`}
