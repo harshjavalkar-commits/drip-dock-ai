@@ -129,7 +129,7 @@ const VERTEX = `
     // Trouser legs as wide as the real ones, at the thigh, the knee and the hem. Each leg grows
     // around its own middle and stops where the two meet.
     float legs = y > 0.4 ? mix(uLegs.y, uLegs.x, ramp(0.4, 0.62, y)) : mix(uLegs.z, uLegs.y, ramp(0.06, 0.4, y));
-    legs = mix(legs, 1.0, smoothstep(0.58, 0.76, y));
+    legs = mix(legs, 1.0, smoothstep(0.59, 0.76, y));
     vec2 bare = vec2(x, z);
     vec2 leg = vec2(0.1, -0.012);
     bare = leg + (bare - leg) * legs;
@@ -709,7 +709,13 @@ export async function buildFigure(
         uTuck: { value: tucked && slot === "top" ? 0.845 : -1 },
         uSlim: { value: coat && ["dress", "gown", "skirt"].includes(name) ? 0.3 : 0 },
         uTrim: { value: name === "boots" && longLegs ? 0.13 : 9 },
-        uOver: { value: slot === "bottom" && loose ? 0.715 : 9 },
+        // Hidden under a loose top. Wide trousers would stick out past it, so they end at its hem.
+        uOver: {
+          value:
+            slot === "bottom" && loose
+              ? 0.715 - Math.min(0.043, Math.max(0, (cut?.legs?.[0] ?? 1) - 1) / 3)
+              : 9,
+        },
         uCalf: { value: name === "body" && index === 0 && booted ? 0.25 : -1 },
         uHeel: { value: slot === "shoes" && longLegs ? 1 : 0 },
         uUnder: { value: slots.has("outer") && slot === "top" ? 0.16 : 9 },
