@@ -17,6 +17,8 @@ Status: built and tested in desktop Chromium. It runs on a OnePlus 5T; only one 
    mostly one-colour top is filled the same way, so part of a print under it is lost. The card says so, and the original photo is kept.
 5. Pieces that would be hard to recognise are set aside as unclear: seated or bent poses, slivers, covered garments, partly seen shoes.
    They sit behind a "Show unclear pieces" button and are never ticked for the person.
+   For a piece laid flat, `garment-backdrop.ts` also follows cords and straps that lie out on the backdrop. A dark object that touches the
+   piece can't be told from it and stays in the cutout.
    A picture that is already cut out skips the models (`readyPiece` in `garment-cut.ts`). A photo that can't be read can be tried again or
    cut out by hand. The demo swaps `garment-finder.ts` for `phone/demo/no-finder.ts`, which needs no downloads and takes one piece at a time.
 6. The person reviews every piece. Only ticked pieces are saved.

@@ -73,3 +73,25 @@ test("cloth in the backdrop's own colour is refused instead of offered as scraps
   assert.equal(other.solid, true);
   assert.equal(liftBackdrop(photo(legs, [60, 90, 140], [196, 190, 178]), W, H).solid, true);
 });
+
+test("a drawstring lying out on the sheet stays with its trousers", () => {
+  const ring = (x: number, y: number) => Math.hypot((x - 120) / 1.4, y - 28);
+  const tied = (x: number, y: number) => legs(x, y) || (ring(x, y) > 11 && ring(x, y) < 13.5);
+  const data = photo(tied, [34, 34, 38], [196, 190, 178]);
+  const { alpha } = liftBackdrop(data, W, H);
+  const plain = liftBackdrop(photo(legs, [34, 34, 38], [196, 190, 178]), W, H).alpha;
+  let cord = 0;
+  let kept = 0;
+  let extra = 0;
+  for (let y = 0; y < 28; y++)
+    for (let x = 0; x < W; x++) {
+      const on = alpha[y * W + x]! > 128;
+      if (ring(x, y) > 11 && ring(x, y) < 13.5) {
+        cord++;
+        if (on) kept++;
+      } else if (on) extra++;
+      assert.ok(plain[y * W + x]! < 128, "nothing is added without one");
+    }
+  assert.ok(kept / cord > 0.6 && extra < cord * 0.5, `${kept} of ${cord}, ${extra} beside it`);
+  assert.equal(alpha[28 * W + 120], 0, "the sheet inside the loop is gone");
+});
