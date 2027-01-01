@@ -155,6 +155,7 @@ await phone.screenshot({ path: `${output}/today-controls.png` });
 const locksBefore = await phone.evaluate(() => window.locks);
 await phone.evaluate(() => { window.lastLock.released = true; window.lastLock.dispatchEvent(new Event("release")); document.dispatchEvent(new Event("visibilitychange")); });
 await phone.waitForFunction((before) => window.locks === before + 1, locksBefore);
+await phone.locator("main").tap({ position: { x: 200, y: 300 } }); // The controls hide after 8 seconds.
 await button(phone, "Start").tap();
 await button(phone, "Start").waitFor({ state: "detached" });
 assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight));
@@ -187,5 +188,28 @@ await offline.locator("canvas").waitFor();
 assert.ok(await offline.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "home fits the phone");
 await offline.screenshot({ path: `${output}/today-home-phone.png`, fullPage: true });
 assert.deepEqual([...page.errors, ...offline.errors], []);
-console.log("PASS: daily pick, weather, city search, swap, wear logging, second device, wake lock, fullscreen, midnight rollover, night dimming, weather outage.");
+// A wardrobe with one piece, then with none: the character is still there, and stand-ins are named as such.
+weather.down = false;
+db.plans.length = 0;
+db.city = null;
+const jeans = items.find((item) => item.category === "Jeans");
+const starter = await open({ viewport: { width: 400, height: 860 }, deviceScaleFactor: 2 });
+for (const own of [[jeans], []]) {
+  items.splice(0, items.length, ...own);
+  await starter.goto(`${base}/home`);
+  const card = starter.getByRole("region", { name: "Today's fit" });
+  await card.getByRole("img", { name: /^Character wearing .*Plain top/ }).waitFor();
+  assert.equal(await card.getByText("Stand-in, not yours").count(), own.length ? 2 : 3);
+  await card.getByRole("link", { name: own.length ? "Add a top and shoes to complete it." : "Add a top, a bottom and shoes to complete it." }).waitFor();
+  assert.equal(await card.getByRole("button", { name: "Wear this" }).count(), own.length);
+  await starter.waitForTimeout(1500);
+  await card.scrollIntoViewIfNeeded();
+  await starter.screenshot({ path: `${output}/today-with-${own.length}.png` });
+  await starter.goto(`${base}/today?screensaver`);
+  await starter.getByText("Stand-in, not yours").first().waitFor();
+  await starter.waitForTimeout(1500);
+  await starter.screenshot({ path: `${output}/display-with-${own.length}.png` });
+}
+assert.deepEqual(starter.errors, []);
+console.log("PASS: daily pick, weather, city search, swap, wear logging, second device, wake lock, fullscreen, midnight rollover, night dimming, weather outage, one piece and empty wardrobes.");
 await browser.close();

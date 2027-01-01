@@ -29,6 +29,7 @@ export type Cut = {
 export type Fabric = { color: string; cloth: HTMLCanvasElement | null; cut: Cut };
 
 const NO_CUT: Cut = { front: null, back: null, sleeveless: false, sleeve: null, long: 0 };
+export const STAND_IN = "stand-in";
 const NAMED: Record<string, string> = {
   Black: "#262422",
   White: "#f2efe8",
@@ -48,6 +49,8 @@ const NAMED: Record<string, string> = {
   Orange: "#d5803c",
   Silver: "#bcbfc3",
   Gold: "#c9a24f",
+  /** What the character wears where the wardrobe has nothing. Close to its plain undersuit. */
+  [STAND_IN]: "#d8d4cc",
 };
 export const plainFabric = (item: Garment): Fabric => ({
   color: NAMED[item.color ?? ""] ?? "#a39b8f",

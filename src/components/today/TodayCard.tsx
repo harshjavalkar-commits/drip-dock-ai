@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { Scene } from "@/components/today/Scene";
 import { TodaySettings, useFigureLook } from "@/components/today/TodaySettings";
 import { useToday } from "@/hooks/useToday";
-import { SLOT_LABELS } from "@/lib/styling";
 import { umbrella } from "@/lib/today";
 
 // The 3D library is large, so it only loads where the character is shown.
@@ -32,7 +31,7 @@ export function TodayCard() {
       <div className="relative h-96 overflow-hidden md:h-auto md:min-h-[28rem]">
         <Scene weather={weather} hour={today.now.getHours()} />
         <Suspense>
-          <LazyFigure items={pieces} look={look} className="h-full" />
+          <LazyFigure items={today.wearing} look={look} className="h-full" />
         </Suspense>
       </div>
       <div className="flex flex-col p-5 sm:p-7">
@@ -66,30 +65,54 @@ export function TodayCard() {
               </Link>
             </li>
           ))}
+          {today.standIns.map((item) => (
+            <li
+              key={item.id}
+              className="flex items-baseline justify-between gap-3 py-2.5 text-muted-foreground"
+            >
+              <span className="min-w-0 truncate">{item.name}</span>
+              <span className="shrink-0 rounded-full border border-dashed border-current px-2 py-0.5 text-xs">
+                Stand-in, not yours
+              </span>
+            </li>
+          ))}
         </ul>
         <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
           {fit.reasons.join(" ")}
-          {fit.missing.length > 0 &&
-            ` Your wardrobe has no ${fit.missing.map((s) => SLOT_LABELS[s].toLowerCase()).join(" or ")} for this yet.`}
+          {today.next && (
+            <>
+              {" "}
+              <Link
+                to="/upload"
+                className="font-medium text-foreground underline underline-offset-4"
+              >
+                {today.next}
+              </Link>
+            </>
+          )}
         </p>
         <div className="mt-auto flex flex-wrap gap-2 pt-6">
-          <Button
-            className="h-11 rounded-full px-5"
-            disabled={today.worn || today.wear.isPending}
-            onClick={() => today.wear.mutate()}
-          >
-            <Check size={16} /> {today.worn ? "Worn today" : "Wear this"}
-          </Button>
-          {fit.source === "pick" && (
+          {pieces.length > 0 && (
+            <Button
+              className="h-11 rounded-full px-5"
+              disabled={today.worn || today.wear.isPending}
+              onClick={() => today.wear.mutate()}
+            >
+              <Check size={16} /> {today.worn ? "Worn today" : "Wear this"}
+            </Button>
+          )}
+          {fit.source === "pick" && pieces.length > 1 && (
             <Button variant="outline" className="h-11 rounded-full bg-card" onClick={today.swap}>
               <RefreshCw size={16} /> Swap
             </Button>
           )}
-          <Button asChild variant="outline" className="h-11 rounded-full bg-card">
-            <Link to="/studio" search={{ items: fit.ids.join(",") }}>
-              <Layers3 size={16} /> Open in Studio
-            </Link>
-          </Button>
+          {pieces.length > 0 && (
+            <Button asChild variant="outline" className="h-11 rounded-full bg-card">
+              <Link to="/studio" search={{ items: fit.ids.join(",") }}>
+                <Layers3 size={16} /> Open in Studio
+              </Link>
+            </Button>
+          )}
           <Button asChild variant="outline" className="h-11 rounded-full bg-card">
             <Link to="/today">
               <MonitorSmartphone size={16} /> Phone display

@@ -1,6 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { pickToday, umbrella, weatherObjection, type TodayItem } from "../../src/lib/today.ts";
+import {
+  nextToAdd,
+  pickToday,
+  umbrella,
+  weatherObjection,
+  type TodayItem,
+} from "../../src/lib/today.ts";
 import { parseWeather, type Weather } from "../../src/lib/weather.ts";
 
 const piece = (id: string, category: string, extra: Partial<TodayItem> = {}): TodayItem => ({
@@ -86,10 +92,31 @@ test("a plan wins, and pieces that were deleted since are dropped", () => {
     "pick",
   );
 });
-test("many swaps never fail, and one piece is not an outfit", () => {
+test("many swaps never fail, and a small wardrobe wears what there is", () => {
   assert.ok(pickToday({ items: items.slice(0, 4), date: "2026-05-01", swaps: 40 }));
-  assert.equal(pickToday({ items: items.slice(0, 1), date: "2026-05-01" }), null);
-  assert.equal(pickToday({ items: [], date: "2026-05-01" }), null);
+  const only = (...own: TodayItem[]) => {
+    const { ids, missing } = pickToday({ items: own, date: "2026-05-01" });
+    return { ids, missing, next: nextToAdd(missing, own) };
+  };
+  assert.deepEqual(only(piece("black", "Trousers")), {
+    ids: ["black"],
+    missing: ["top", "shoes"],
+    next: "Add a top and shoes to complete it.",
+  });
+  assert.deepEqual(only(), {
+    ids: [],
+    missing: ["top", "bottom", "shoes"],
+    next: "Add a top, a bottom and shoes to complete it.",
+  });
+  assert.deepEqual(only(piece("gown", "Dresses")).missing, ["shoes"]);
+  // A plan can leave out something the wardrobe has: a stand-in, but nothing to add.
+  const planned = pickToday({
+    items,
+    date: "2026-05-01",
+    plan: { title: null, item_ids: ["tee"] },
+  });
+  assert.deepEqual(planned.missing, ["bottom", "shoes"]);
+  assert.equal(nextToAdd(planned.missing, items), null);
 });
 test("forecast parsing, umbrella wording and suede in rain", () => {
   const w = parseWeather({

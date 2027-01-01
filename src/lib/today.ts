@@ -17,8 +17,27 @@ export type TodayFit = {
   source: "plan" | "pick";
   title: string;
   reasons: string[];
+  /** A top, bottom or shoes this outfit lacks. The character wears a plain stand-in there. */
   missing: Slot[];
 };
+
+const lacking = (pieces: StyleItem[]): Slot[] => {
+  const worn = new Set(pieces.map((item) => slotOf(item.category)));
+  return (["top", "bottom", "shoes"] as const).filter(
+    (slot) => !worn.has(slot) && !(slot !== "shoes" && worn.has("full")),
+  );
+};
+
+/** What to add next, in one line. Only slots with nothing in the wardrobe are named. */
+export function nextToAdd(missing: Slot[], items: StyleItem[]): string | null {
+  const owned = new Set(items.map((item) => slotOf(item.category)));
+  const names = missing
+    .filter((slot) => !owned.has(slot))
+    .map((slot) => (slot === "shoes" ? "shoes" : `a ${slot}`));
+  if (!names.length) return null;
+  const last = names.pop();
+  return `Add ${names.length ? `${names.join(", ")} and ${last}` : last} to complete it.`;
+}
 
 const RAINY = 50;
 const TYPICAL: Record<string, number> = { Winter: 6, Autumn: 15, Spring: 17, Summer: 26 };
@@ -74,7 +93,7 @@ export function pickToday(input: {
   plan?: { title: string | null; item_ids: string[] } | null;
   /** How many times the person asked for another pick today. */
   swaps?: number;
-}): TodayFit | null {
+}): TodayFit {
   const { items, date, weather, plan, swaps = 0 } = input;
   const owned = new Set(items.map((item) => item.id));
 
@@ -85,7 +104,7 @@ export function pickToday(input: {
       source: "plan",
       title: plan?.title || "Your plan",
       reasons: ["You planned this for today."],
-      missing: [],
+      missing: lacking(items.filter((item) => planned.includes(item.id))),
     };
 
   // Leave out unsuitable and just-worn pieces, but never empty a slot: a repeat beats no trousers.
@@ -128,11 +147,33 @@ export function pickToday(input: {
       avoid.length = 0; // Every combination has been offered: start over.
       next = generate();
     }
-    if (!next) return null;
+    if (!next) break;
     pick = next;
     avoid.push(outfitKey(next.ids));
   }
-  if (!pick || pick.ids.length < 2) return null;
+  if (!pick || pick.ids.length < 2) {
+    // Too few clothes for a whole outfit yet: wear what there is, one piece for each place.
+    const turn = (slot: Slot) => {
+      const all = items.filter((i) => slotOf(i.category) === slot);
+      const fitting = all.filter((i) => !excluded.has(i.id));
+      const list = fitting.length || slot === "outer" || slot === "accessory" ? fitting : all;
+      return list.length ? [list[swaps % list.length]!] : [];
+    };
+    const full = turn("full");
+    const pieces = [
+      ...(full.length ? full : [...turn("top"), ...turn("bottom")]),
+      ...turn("shoes"),
+      ...(excludedSlots.includes("outer") ? [] : turn("outer")),
+      ...turn("accessory"),
+    ];
+    return {
+      ids: pieces.map((item) => item.id),
+      source: "pick",
+      title: "Today's fit",
+      reasons: weather ? [weatherReason(weather)] : [],
+      missing: lacking(pieces),
+    };
+  }
   return {
     ids: pick.ids,
     source: "pick",

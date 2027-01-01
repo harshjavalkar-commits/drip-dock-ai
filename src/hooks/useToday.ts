@@ -7,7 +7,8 @@ import { logWears } from "@/lib/outfits";
 import { useItems, usePlans } from "@/lib/queries";
 import { slotOf } from "@/lib/styling";
 import { supabase } from "@/lib/supabase";
-import { pickToday, type TodayFit } from "@/lib/today";
+import { nextToAdd, pickToday, type TodayFit } from "@/lib/today";
+import type { ClothingItem } from "@/lib/wardrobe";
 import { getWeather, type Weather } from "@/lib/weather";
 
 /** Small per-device setting that survives reloads. */
@@ -59,6 +60,13 @@ export function useMinute() {
   }, []);
   return now;
 }
+
+/** Plain grey clothes for the character where the wardrobe has none. Never saved, never logged. */
+const STAND_INS: Record<string, { name: string; category: string }> = {
+  top: { name: "Plain top", category: "T-Shirts" },
+  bottom: { name: "Plain trousers", category: "Trousers" },
+  shoes: { name: "Plain shoes", category: "Sneakers" },
+};
 
 const ORDER = ["outer", "full", "top", "bottom", "shoes", "accessory"];
 
@@ -151,6 +159,15 @@ export function useToday({ live = false }: { live?: boolean } = {}) {
       .filter((item) => !!item)
       .sort((a, b) => ORDER.indexOf(slotOf(a.category)) - ORDER.indexOf(slotOf(b.category)));
   }, [items, fit]);
+  const standIns = useMemo(
+    () =>
+      (fit?.missing ?? []).map(
+        (slot) =>
+          ({ ...STAND_INS[slot]!, id: `stand-in-${slot}`, color: "stand-in" }) as ClothingItem,
+      ),
+    [fit],
+  );
+  const wearing = useMemo(() => [...pieces, ...standIns], [pieces, standIns]);
 
   const saveCity = useMutation({
     mutationFn: async (label: string | null) => {
@@ -199,6 +216,10 @@ export function useToday({ live = false }: { live?: boolean } = {}) {
     empty: wardrobe.data?.length === 0,
     fit,
     pieces,
+    standIns,
+    /** Everything on the character: owned pieces, then stand-ins. */
+    wearing,
+    next: fit ? nextToAdd(fit.missing, items) : null,
     city: city.data ?? null,
     weather: weather.data ?? null,
     weatherFailed: weather.isError,

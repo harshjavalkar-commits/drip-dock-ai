@@ -92,7 +92,7 @@ function Home() {
         </div>
       </header>
 
-      {items.length > 0 && <TodayCard />}
+      <TodayCard />
 
       {items.length === 0 ? (
         <div className="capture-hero rounded-[2rem] p-8 sm:p-12">

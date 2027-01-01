@@ -110,7 +110,7 @@ function TodayDisplay() {
             <div className="relative my-5 min-h-0 overflow-hidden rounded-3xl landscape:col-start-1 landscape:row-span-2 landscape:row-start-1 landscape:my-0">
               <Scene weather={weather} hour={now.getHours()} />
               <Suspense>
-                <LazyFigure items={pieces} look={look} className="h-full" />
+                <LazyFigure items={today.wearing} look={look} className="h-full" />
               </Suspense>
             </div>
             <div className="landscape:col-start-2 landscape:self-end">
@@ -123,7 +123,17 @@ function TodayDisplay() {
                     </span>
                   </li>
                 ))}
+                {today.standIns.map((item) => (
+                  <li
+                    key={item.id}
+                    className="flex items-baseline justify-between gap-4 text-muted-foreground"
+                  >
+                    <span className="min-w-0 truncate text-lg leading-snug">{item.name}</span>
+                    <span className="shrink-0 text-sm">Stand-in, not yours</span>
+                  </li>
+                ))}
               </ul>
+              {today.next && <p className="mt-3 text-sm">{today.next}</p>}
               {weather && (
                 <div className="mt-4 flex items-end justify-between gap-4 border-t border-white/15 pt-4">
                   <p>
@@ -148,9 +158,7 @@ function TodayDisplay() {
           <p className="self-center text-center text-xl text-muted-foreground" role="status">
             {today.failed
               ? "Your wardrobe couldn't load. Check the connection."
-              : today.ready
-                ? "Add a top, a bottom and shoes to get a daily outfit."
-                : "Getting today's fit"}
+              : "Getting today's fit"}
           </p>
         )}
       </div>
@@ -166,12 +174,16 @@ function TodayDisplay() {
             </Link>
             <button
               className={CONTROL}
-              disabled={!fit || today.worn || today.wear.isPending}
+              disabled={!pieces.length || today.worn || today.wear.isPending}
               onClick={() => today.wear.mutate()}
             >
               <Check size={20} /> {today.worn ? "Worn" : "Wear this"}
             </button>
-            <button className={CONTROL} disabled={fit?.source !== "pick"} onClick={today.swap}>
+            <button
+              className={CONTROL}
+              disabled={fit?.source !== "pick" || pieces.length < 2}
+              onClick={today.swap}
+            >
               <RefreshCw size={20} /> Swap
             </button>
             <TodaySettings today={today} look={look} onLook={setLook}>
