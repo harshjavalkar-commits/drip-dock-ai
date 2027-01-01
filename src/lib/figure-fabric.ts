@@ -16,6 +16,8 @@ export type Cut = {
   front: number[] | null;
   back: number[] | null;
   sleeveless: boolean;
+  /** Sleeves to the wrist, seen on a clean picture. */
+  longSleeves?: boolean;
   /** Metres of sleeve along the upper arm. Null keeps the shape's own sleeve. */
   sleeve: number | null;
   /** 0 is the shape's own length and 1 reaches the floor. */
@@ -124,7 +126,7 @@ const smooth = (values: number[], reach: number) =>
     return near.reduce((sum, v) => sum + v, 0) / near.length;
   });
 
-export function readFabric(image: ImageBitmap, item: Garment): Fabric {
+export function readFabric(image: ImageBitmap, item: Garment, clean = false): Fabric {
   const base = SHAPES[item.category] ?? "";
   const area = PRINT[base];
   // Shoes and accessories only take a colour from the photo, so a small copy is enough.
@@ -179,7 +181,7 @@ export function readFabric(image: ImageBitmap, item: Garment): Fabric {
   const color = `rgb(${recipe.color.join(",")})`;
   if (!area) return { color, cloth: null, cut: NO_CUT };
   const upper = slot !== "bottom";
-  const waist = upper
+  let waist = upper
     ? middle(range(slot === "full" ? 0.3 : 0.55, slot === "full" ? 0.5 : 0.9).map(wide))
     : middle(range(0, 0.15).map(wide));
   const cut = upper && ["tee", "dress"].includes(base) ? readCut() : { ...NO_CUT };
@@ -238,19 +240,39 @@ export function readFabric(image: ImageBitmap, item: Garment): Fabric {
   const neck = cut.front ? Math.min(...cut.front.slice(0, 7)) : high - 0.06;
   const space = (high - neck) / (high - low) + 0.02;
   const down = recipe.print ? Math.max(0, space - recipe.print) * HEIGHT : 0;
-  sheet.drawImage(toCanvas(recipe.front), 0, skip + down, WIDTH, HEIGHT - skip);
+  // A clean picture has no folds or hands in it, so the front is the picture itself.
+  if (clean) sheet.drawImage(front, 0, 0);
+  else sheet.drawImage(toCanvas(recipe.front), 0, skip + down, WIDTH, HEIGHT - skip);
   sheet.fillRect(WIDTH, 0, WIDTH, HEIGHT);
   sheet.drawImage(toCanvas(recipe.back), WIDTH, skip, WIDTH, HEIGHT - skip);
   return { color, cloth, cut };
 
   /** Sleeves stick out past the body. Their depth in the photo gives their length. */
   function readCut(): Cut {
+    const arms = clean ? readArms() : null;
+    if (arms) return arms;
     const sleeved = range(0.04, 0.5).filter((i) => wide(i) > waist * 1.13);
     const named = NO_SLEEVES.test(item.name ?? "");
     if (named || sleeved.length < tall * 0.06) return { ...NO_CUT, sleeveless: true };
     const depth = sleeved[sleeved.length - 1]! / tall;
     const drop = depth * (high - low) - (high - 1.15);
     return { ...NO_CUT, sleeve: depth < 0.3 ? clamp(drop, 0.045, 0.12) : null };
+  }
+
+  /**
+   * Laid flat in a clean picture, sleeves end in a sudden step to the width of the body. Long ones
+   * reach almost as far down as the body is wide.
+   */
+  function readArms(): Cut | null {
+    const step = Math.max(2, Math.round(tall * 0.03));
+    const end = range(0.25, 0.88)
+      .filter((i) => wide(i + step) < wide(i) * 0.85)
+      .pop();
+    if (end === undefined) return null;
+    const body = wide(end + step);
+    if (end < body * 0.85) return null;
+    waist = body;
+    return { ...NO_CUT, longSleeves: true };
   }
 
   /** Height of a dress above its waist, compared with its width there. */

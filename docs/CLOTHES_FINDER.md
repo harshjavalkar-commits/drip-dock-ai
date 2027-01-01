@@ -66,6 +66,18 @@ Known limits:
 
 About 1.1 seconds a photo on a desktop processor. Not measured on a phone.
 
+## Clean shop pictures
+
+Each ticked piece is redrawn as a smooth, front-on picture. The person sees it beside their own cutout and can switch back with one tap. Both are stored with the original photo, so the choice can also be changed later.
+
+1. `src/lib/clean-picture.ts` sends the cutout (504 px) to the `clean-garment` function on Supabase.
+2. The function checks the sign-in and the day's limits (60 a person, 84 in total), then asks Gemma 4 26B to name and describe the piece, and FLUX.2 klein 4B to redraw it. Both run on Cloudflare Workers AI. One picture takes about 117 of the 10,000 free units a day.
+3. The picture comes back on sky blue, or on coral for blue clothes. `src/lib/garment-screen.ts` takes that backdrop and its shadow away on the device.
+
+To install: run `migrations/clean_pictures.sql`, deploy `supabase/functions/clean-garment` with JWT verification off (it checks the sign-in itself), and set the secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. Until then the finder says that clean pictures can't be reached and keeps the cutouts.
+
+Limits seen on ten test garments: lettering that is cut off or covered comes out wrong, small details can be invented (pockets, buttons), and trouser legs cut off by the photo may come back too short.
+
 ## A model that recognises finer types (tested, not added)
 
 [TinyCLIP ViT-39M/16](https://github.com/wkcn/TinyCLIP) (MIT, Microsoft) compares a picture with written descriptions, so no clothing photos
@@ -82,7 +94,7 @@ place to host the file and about 40 MB more on first use, plus the program that 
 
 ## Privacy and licences
 
-- Photos are not uploaded to be read. The browser test checks that nothing is sent before the person saves.
+- Photos are not uploaded to be read. With clean pictures on, which is the default, the cutout of each ticked piece goes to Cloudflare. The browser test checks that nothing is sent before saving when they are off.
 - MediaPipe reports usage and performance metrics to Google, not photos. Its README asks apps to obtain consent where the law requires it.
   The screen tells people; review this before a public launch.
 - The models come from Google's model host on first use (about 26 MB, plus a 14 MB program file) and are then kept in the browser's cache.

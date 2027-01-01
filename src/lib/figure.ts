@@ -612,7 +612,8 @@ export async function buildFigure(
   const slots = new Set(garments.map((g) => slotOf(g.item.category)));
   const wearing = garments.map((g) => {
     const shape = SHAPES[g.item.category];
-    const { sleeveless, front } = g.fabric.cut;
+    const { sleeveless, front, longSleeves } = g.fabric.cut;
+    if (shape === "tee" && longSleeves) return { ...g, shape: "sweater" };
     if (shape === "tee" && (sleeveless || front))
       return { ...g, shape: sleeveless ? "tank" : "scoop" };
     return { ...g, shape: shape === "dress" && sleeveless ? "slip" : shape };

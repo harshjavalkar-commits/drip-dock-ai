@@ -21,7 +21,7 @@ async function loadFabric(item: ClothingItem): Promise<Fabric> {
     if (!blob) return plainFabric(item);
     const image = await createImageBitmap(blob);
     try {
-      const fabric = readFabric(image, item);
+      const fabric = readFabric(image, item, path === item.refined_image_url);
       void saveFabric(path, item, fabric);
       return fabric;
     } finally {
