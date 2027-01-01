@@ -33,6 +33,7 @@ dream() {
 }
 adb root && sleep 3 && adb wait-for-device # starting a screen saver by command needs root
 adb logcat -c
+adb shell cmd alarm set-timezone Asia/Kolkata # daytime when this was written, so the picture is not dimmed
 adb shell settings put secure screensaver_enabled 1
 adb shell settings put secure screensaver_components $app/.DisplayDream
 
@@ -48,15 +49,18 @@ adb shell settings put secure screensaver_components $app/.DisplayDream
 adb shell am start -W -n $app/.MainActivity
 expect "Today's fit\|Today&apos;s fit" "home shows today's fit"
 sleep 4; shot 3-home
-dream 14 4-screen-saver
+dream 45 4-screen-saver
 adb shell am start -W -n $app/.MainActivity
+adb shell input swipe 540 1700 540 500 600; sleep 2
 tap "Phone display"
+sleep 12; shot 5-phone-display
+adb shell input tap 540 900; sleep 1 # a touch brings the controls back
 tap "whenever the phone is charging"
-sleep 4; shot 5-screen-saver-settings
+sleep 4; shot 6-screen-saver-settings
 adb shell dumpsys activity activities | grep -m1 -i "ResumedActivity"
 if adb shell dumpsys activity activities | grep -i "ResumedActivity" | grep -q -i settings; then echo "PASS: the button opens the phone's screen saver settings"; else echo "FAIL: settings"; fail=1; fi
 
-adb logcat -d | grep -E "AndroidRuntime|FATAL|chromium.*(ERROR|Uncaught)" | tail -30
+adb logcat -d | grep -E "E AndroidRuntime|FATAL|chromium.*(ERROR|Uncaught)" | tail -30
 for picture in out/*.png; do
   convert "$picture" -resize 400x -quality 70 /tmp/p.jpg && { echo "PICTURE $(basename "$picture")"; base64 -w0 /tmp/p.jpg; echo; }
 done
