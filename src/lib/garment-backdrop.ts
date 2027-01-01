@@ -14,6 +14,8 @@ export type Lifted = {
   alpha: Uint8ClampedArray;
   /** False when the surroundings are busy, so the result can't be trusted. */
   plain: boolean;
+  /** False when only thin scraps are left, as when the cloth has the backdrop's own colour. */
+  solid: boolean;
   /** Part of the picture that is garment. */
   share: number;
   lab: Float32Array;
@@ -174,7 +176,24 @@ export function liftBackdrop(rgba: Uint8ClampedArray, w: number, h: number): Lif
     const edge = blurred[i]! / ones[i]!;
     alpha[i] = Math.max(0, Math.min(1, (edge - 0.82) / 0.17)) * 255;
   }
-  return { alpha, plain: fits > 0.8, share: n / size, lab, mask };
+  // Shadows and hems around a piece that vanished are narrow. Cloth has a wide middle.
+  let left = w;
+  let right = 0;
+  let first = h;
+  let last = 0;
+  for (let i = 0; i < size; i++) {
+    if (!mask[i]) continue;
+    left = Math.min(left, i % w);
+    right = Math.max(right, i % w);
+    first = Math.min(first, Math.floor(i / w));
+    last = Math.floor(i / w);
+  }
+  const box = Math.max(1, (right - left + 1) * (last - first + 1));
+  const inner = blur(Float32Array.from(mask), w, h, Math.max(1, Math.round(Math.sqrt(box) / 40)));
+  let core = 0;
+  for (let i = 0; i < size; i++) if (inner[i]! > 0.95) core++;
+  const solid = n > box * 0.25 && core > n * 0.35;
+  return { alpha, plain: fits > 0.8, solid, share: n / size, lab, mask };
 }
 
 /** A best guess at what lies there, from its outline. The person can change the type with a tap. */

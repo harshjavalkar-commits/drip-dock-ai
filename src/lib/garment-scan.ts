@@ -33,7 +33,7 @@ export async function scanPhoto(file: Blob): Promise<CutPiece[]> {
     const lone = cutFromBackdrop(photo);
     if (!lone)
       throw new Error(
-        "Nothing could be made out. Use a photo of someone wearing the clothes, or of one piece on a plain background.",
+        "Nothing could be made out. Use a photo of someone wearing the clothes, or of one piece on a plain background in a different colour.",
       );
     const { canvas, ...piece } = lone;
     return [

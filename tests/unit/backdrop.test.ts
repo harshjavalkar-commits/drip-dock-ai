@@ -65,3 +65,11 @@ test("the outline suggests the type", () => {
   const jeans = liftBackdrop(photo(legs, [60, 90, 140], [196, 190, 178]), W, H);
   assert.equal(describeLaidOut(jeans, W, H).category, "Jeans");
 });
+
+test("cloth in the backdrop's own colour is refused instead of offered as scraps", () => {
+  const same = liftBackdrop(photo(tee, [224, 212, 188], [224, 212, 188], 0.1), W, H);
+  assert.equal(same.solid, false);
+  const other = liftBackdrop(photo(tee, [178, 38, 44], [224, 212, 188], 0.1), W, H);
+  assert.equal(other.solid, true);
+  assert.equal(liftBackdrop(photo(legs, [60, 90, 140], [196, 190, 178]), W, H).solid, true);
+});

@@ -48,7 +48,7 @@ export function cutFromBackdrop(photo: Canvas) {
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(photo, 0, 0, width, height);
   const lifted = liftBackdrop(ctx.getImageData(0, 0, width, height).data, width, height);
-  if (!lifted.plain || lifted.share < 0.03 || lifted.share > 0.9) return null;
+  if (!lifted.plain || !lifted.solid || lifted.share < 0.03 || lifted.share > 0.9) return null;
   const crop = { x: 0, y: 0, width: photo.width, height: photo.height };
   const canvas = cutOut(photo, { width, height, crop }, { alpha: lifted.alpha, patch: null });
   return canvas && { canvas, ...describeLaidOut(lifted, width, height) };

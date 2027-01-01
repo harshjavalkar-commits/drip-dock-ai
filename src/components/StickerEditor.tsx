@@ -107,7 +107,9 @@ export function StickerEditor({
     const c = canvas.current;
     const cut = extractGarment(c);
     if (!cut) {
-      toast.error("No plain backdrop was found here. Use Erase, or a photo on a plain sheet.");
+      toast.error(
+        "The piece could not be told from its backdrop. Use Erase, or a plain sheet in another colour.",
+      );
       return;
     }
     snapshot();
