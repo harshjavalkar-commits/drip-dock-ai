@@ -120,7 +120,7 @@ public final class MainActivity extends Activity {
                 top = insets.getSystemWindowInsetTop()
                         / getResources().getDisplayMetrics().density;
                 page.evaluateJavascript(
-                        "document.documentElement.style.setProperty('--inset-top', '" + top + "px')",
+                        "document.documentElement?.style.setProperty('--inset-top', '" + top + "px')",
                         null);
                 return insets.consumeSystemWindowInsets();
             }

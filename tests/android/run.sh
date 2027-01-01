@@ -56,7 +56,7 @@ for turn in 1 2 3; do dream 30 4-screen-saver; done
 adb shell am start -W -n $app/.MainActivity
 sleep 8; adb shell input swipe 540 1600 540 400 1500; sleep 3
 tap "Phone display"
-sleep 12; shot 5-phone-display
+sleep 12; shot 5-phone-display; sleep 15; shot 5-phone-display-later
 # The controls hide by themselves, so bring them back before each look.
 for _ in $(seq 8); do
   adb shell input tap 540 900

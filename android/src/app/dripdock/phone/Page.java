@@ -35,6 +35,7 @@ final class Page {
         TYPES.put("webmanifest", "application/manifest+json");
         TYPES.put("wasm", "application/wasm");
         TYPES.put("png", "image/png");
+        TYPES.put("svg", "image/svg+xml");
         TYPES.put("jpg", "image/jpeg");
         TYPES.put("webp", "image/webp");
         TYPES.put("ico", "image/x-icon");
