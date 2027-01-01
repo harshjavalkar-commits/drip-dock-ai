@@ -61,7 +61,7 @@ export const finishPiece = async (canvas: Canvas) => ({
 });
 
 /** A picture that is already cut out, such as one lifted in iPhone Photos. Null for any other. */
-function readyCutout(photo: Canvas) {
+function readyCutout(photo: Canvas, most = 0.95) {
   const scale = Math.min(1, BACKDROP_EDGE / Math.max(photo.width, photo.height));
   const width = Math.max(1, Math.round(photo.width * scale));
   const height = Math.max(1, Math.round(photo.height * scale));
@@ -81,7 +81,7 @@ function readyCutout(photo: Canvas) {
     lab.set(toLab(data[i * 4]!, data[i * 4 + 1]!, data[i * 4 + 2]!), i * 3);
   }
   const box = visibleRect(alpha, width, height);
-  if (!box || solid < mask.length * 0.02 || solid > mask.length * 0.95) return null;
+  if (!box || solid < mask.length * 0.02 || solid > mask.length * most) return null;
   const canvas = makeCanvas(
     Math.max(1, Math.round(box.width / scale)),
     Math.max(1, Math.round(box.height / scale)),
@@ -97,5 +97,10 @@ const asPiece = async (found: ReturnType<typeof readyCutout>) => {
   return { ...piece, ...flags, ...(await finishPiece(canvas)) };
 };
 export const readyPiece = (photo: Canvas) => asPiece(readyCutout(photo));
+/** Colour and pattern of a piece the person cut out. Nothing was cut away when it still fills the picture. */
+export function readCloth(cutout: Canvas) {
+  const found = readyCutout(cutout, 0.995);
+  return found && { color: found.color, pattern: found.pattern };
+}
 /** One piece that nobody wears, on a plain backdrop. Needs no models. */
 export const lonePiece = (photo: Canvas) => asPiece(cutFromBackdrop(photo));

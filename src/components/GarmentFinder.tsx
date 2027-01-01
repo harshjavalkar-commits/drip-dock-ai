@@ -28,7 +28,21 @@ const AT_ONCE = 2;
 
 type Owned = { category: string; color: string | null; pattern: string | null; name: string };
 
-/** Reads the chosen photos, makes a clean picture of each piece, and has the person review every piece found in them, then save only the ticked ones. */
+/** A piece cut out by hand gets its colour and pattern read, because outfit ideas need them. */
+async function readHandCut(cutout: Blob) {
+  try {
+    const [{ decode }, { readCloth }] = await Promise.all([
+      import("@/lib/canvas"),
+      import("@/lib/garment-cut"),
+    ]);
+    return readCloth(await decode(cutout));
+  } catch (error) {
+    console.error("No colour was read.", error);
+    return null;
+  }
+}
+
+/** Cleans up the chosen photos: finds each piece, has the person review it, and saves the ticked ones. */
 export function GarmentFinder({
   start,
   onClose,
@@ -289,9 +303,18 @@ export function GarmentFinder({
     if (!editing || !editedBlob.current) return;
     try {
       const cutout = await editedBlob.current();
+      const cloth = editing.byHand && !editing.named ? await readHandCut(cutout) : null;
+      if (!mounted.current) return;
       drop(editing.url);
       if (editing.shop?.state === "ready") drop(editing.shop.url);
-      const done = { ...editing, cutout, url: preview(cutout), tidied: true, shop: undefined };
+      const done = {
+        ...editing,
+        ...cloth,
+        cutout,
+        url: preview(cutout),
+        tidied: true,
+        shop: undefined,
+      };
       if (pieces.some((p) => p.id === editing.id)) change(editing.id, done);
       else {
         setPieces((all) => [...all, done]);

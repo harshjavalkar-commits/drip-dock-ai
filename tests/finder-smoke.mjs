@@ -240,7 +240,8 @@ await page.mouse.move(whole.x + 5, whole.y + 5);
 await page.mouse.down(); await page.mouse.move(whole.x + 60, whole.y + 5); await page.mouse.up();
 await dialog.getByRole("button", { name: "Keep this cutout" }).click();
 await page.getByText("Red knit sweater", { exact: true }).waitFor();
-assert.equal(asked.at(-1).type, "", "nothing is claimed about a piece cut out by hand");
+assert.equal(asked.at(-1).type, "", "the type of a piece cut out by hand isn't guessed");
+assert.equal(asked.at(-1).color, "Black", "its colour is read");
 assert.equal(await page.getByRole("button", { name: "Cut it out by hand" }).count(), 0);
 
 // Nobody has to wait for a slow picture.
