@@ -54,5 +54,5 @@ export async function cleanPicture(
     );
   }
   const bytes = Uint8Array.from(atob(data.image), (c) => c.charCodeAt(0));
-  return { cutout: await liftGarment(new Blob([bytes])), name: data.name, type: data.type };
+  return { cutout: await liftGarment(new Blob([bytes]), cutout), name: data.name, type: data.type };
 }

@@ -17,6 +17,8 @@ export type ReviewPiece = CutPiece & {
   plain?: boolean;
   /** Set once the person has changed the name, type or colour, so nothing overrules them. */
   named?: boolean;
+  /** The AI saw another type than the finder did, or none. */
+  unsure?: boolean;
 };
 
 /** The picture that will be saved as the piece's own. */

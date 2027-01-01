@@ -4,16 +4,16 @@ export type { CutPiece };
 export const MAX_FINDER_PHOTOS = 40;
 
 type Reply = { ready?: true; id?: number; found?: unknown; error?: string };
-type Ask = (file?: Blob, lift?: boolean) => Promise<unknown>;
+type Ask = (file?: Blob, own?: Blob) => Promise<unknown>;
 let helper: Promise<Ask> | undefined;
 
 /** Starts the background worker. A browser that can't run it does the work on the page instead. */
 function start(): Promise<Ask> {
   return new Promise((resolve) => {
     const onPage = () =>
-      resolve(async (file, lift) => {
+      resolve(async (file, own) => {
         const scan = await import("@/lib/garment-scan");
-        if (file) return lift ? scan.liftPicture(file) : scan.scanPhoto(file);
+        if (file) return own ? scan.liftPicture(file, own) : scan.scanPhoto(file);
         await (await import("@/lib/garment-models")).loadModels();
         return null;
       });
@@ -28,10 +28,10 @@ function start(): Promise<Ask> {
     worker.onmessage = ({ data }: MessageEvent<Reply>) => {
       if (data.ready)
         return resolve(
-          (file, lift) =>
+          (file, own) =>
             new Promise((done, fail) => {
               open.set(++next, [done, fail]);
-              worker.postMessage({ id: next, file, lift });
+              worker.postMessage({ id: next, file, own });
             }),
         );
       const [done, fail] = open.get(data.id!) ?? [];
@@ -51,7 +51,7 @@ function start(): Promise<Ask> {
   });
 }
 
-const ask: Ask = async (file, lift) => (await (helper ??= start()))(file, lift);
+const ask: Ask = async (file, own) => (await (helper ??= start()))(file, own);
 
 /** Gets the models ready ahead of the first photo. */
 export const prepareFinder = async () => void (await ask());
@@ -59,5 +59,5 @@ export const prepareFinder = async () => void (await ask());
 /** The pieces in one photo. It stays on this device, and the page stays responsive meanwhile. */
 export const findGarments = async (file: File) => ((await ask(file)) ?? []) as CutPiece[];
 
-/** Cuts a clean shop picture off its backdrop, off the page's own thread. */
-export const liftGarment = async (picture: Blob) => (await ask(picture, true)) as Blob;
+/** Cuts a clean picture of `own` off its backdrop, off the page's own thread. */
+export const liftGarment = async (picture: Blob, own: Blob) => (await ask(picture, own)) as Blob;

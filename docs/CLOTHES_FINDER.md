@@ -72,7 +72,8 @@ Each ticked piece is redrawn as a smooth, front-on picture. The person sees it b
 
 1. `src/lib/clean-picture.ts` sends the cutout (504 px) to the `clean-garment` function on Supabase.
 2. The function checks the sign-in and the day's limits (60 a person, 84 in total), then asks Gemma 4 26B to name and describe the piece, and FLUX.2 klein 4B to redraw it. Both run on Cloudflare Workers AI. One picture takes about 117 of the 10,000 free units a day.
-3. The picture comes back on sky blue, or on coral for blue clothes. `src/lib/garment-screen.ts` takes that backdrop and its shadow away on the device.
+3. The picture comes back on sky blue, or on coral for blue clothes. `src/lib/garment-screen.ts` takes that backdrop and its shadow away on the device. `garment-match.ts` then moves its main colours back to those of the cutout, because the model lets them drift.
+4. Name and type come from the same look at the piece. For a piece laid flat the AI's type is used. For a worn piece only a likely mix-up is corrected, and otherwise the card asks the person to check the type.
 
 To install: run `migrations/clean_pictures.sql`, deploy `supabase/functions/clean-garment` with JWT verification off (it checks the sign-in itself), and set the secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. Until then the finder says that clean pictures can't be reached and keeps the cutouts.
 

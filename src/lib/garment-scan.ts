@@ -1,6 +1,7 @@
 import { context, decode, encode, makeCanvas, type Canvas } from "@/lib/canvas";
 import { cutFromBackdrop, cutOut } from "@/lib/garment-cut";
 import { readScene } from "@/lib/garment-models";
+import { matchColours } from "@/lib/garment-match";
 import { isSmall, visibleRect } from "@/lib/garment-pieces";
 import { liftScreen } from "@/lib/garment-screen";
 import { findPieces, type SeenPiece } from "@/lib/garment-vision";
@@ -16,12 +17,14 @@ export type CutPiece = Omit<SeenPiece, "alpha" | "slot" | "patch"> & {
   small: boolean;
 };
 
-/** A clean shop picture, cut off the coloured backdrop it is drawn on. */
-export async function liftPicture(picture: Blob): Promise<Blob> {
+/** A clean shop picture, cut off its coloured backdrop and given the colours of the own cutout. */
+export async function liftPicture(picture: Blob, own: Blob): Promise<Blob> {
   const canvas = await decode(picture);
   const ctx = context(canvas);
   const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
   if (liftScreen(image.data, canvas.width, canvas.height)) {
+    const real = await decode(own);
+    matchColours(image, context(real).getImageData(0, 0, real.width, real.height));
     ctx.putImageData(image, 0, 0);
     const alpha = image.data.filter((_, i) => i % 4 === 3);
     const box = visibleRect(alpha, canvas.width, canvas.height);

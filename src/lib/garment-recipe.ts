@@ -7,7 +7,7 @@
 import { toLab } from "./garment-vision.ts";
 
 export type Pixels = { data: Uint8ClampedArray; width: number; height: number };
-type Point = [number, number, number];
+export type Point = [number, number, number];
 export type Recipe = {
   /** The cloth colour, 0 to 255. */
   color: Point;
@@ -51,7 +51,7 @@ function spread(values: Float32Array, w: number, h: number, r: number) {
 
 type Group = { at: Point; rgb: Point; share: number };
 /** The few colours a garment is made of, largest first. Shades of one colour are one group. */
-function colours(lab: Float32Array, rgb: Uint8ClampedArray, pixels: number[]): Group[] {
+export function colours(lab: Float32Array, rgb: Uint8ClampedArray, pixels: number[]): Group[] {
   const step = Math.max(1, Math.floor(pixels.length / 4000));
   const some = pixels.filter((_, k) => k % step === 0);
   const at = (i: number): Point => [lab[i * 3]!, lab[i * 3 + 1]!, lab[i * 3 + 2]!];

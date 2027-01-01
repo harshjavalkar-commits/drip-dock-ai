@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { matchColours } from "../../src/lib/garment-match.ts";
 import { liftScreen } from "../../src/lib/garment-screen.ts";
-import { mixedUp } from "../../src/lib/garment-types.ts";
+import { settleType, typeInName } from "../../src/lib/garment-types.ts";
+import { toLab } from "../../src/lib/garment-vision.ts";
 import { CATEGORIES } from "../../src/lib/wardrobe.ts";
 import { instruction, readAnswer, TYPES } from "../../supabase/functions/clean-garment/clean.ts";
 
@@ -64,7 +66,66 @@ test("the description is cleaned before it reaches the picture model", () => {
 
 test("the server's types are the app's, and only likely mix-ups are corrected", () => {
   for (const type of TYPES) assert.ok((CATEGORIES as readonly string[]).includes(type), type);
-  assert.ok(mixedUp("T-Shirts", "Sweaters"));
-  assert.ok(!mixedUp("T-Shirts", "Jeans"));
-  assert.ok(!mixedUp("Jeans", "Jeans"));
+  const worn = { name: "Black T-shirt", category: "T-Shirts" };
+  const jeans = { name: "Blue jeans", type: "Jeans" };
+  assert.equal(
+    settleType(worn, { name: "Cream knit sweater", type: "Sweaters" }).category,
+    "Sweaters",
+  );
+  assert.deepEqual(settleType(worn, jeans), { ...worn, unsure: true });
+  // A flat piece was only guessed from its outline, and the name decides over the type.
+  const flat = { name: "Brown shirt", category: "Shirts", laidOut: true };
+  assert.deepEqual(settleType(flat, { name: "Brown pleated trousers", type: "Shirts" }), {
+    name: "Brown pleated trousers",
+    category: "Trousers",
+    unsure: false,
+  });
+  assert.ok(settleType(flat, { name: "Brown piece", type: null }).unsure);
+});
+
+test("a name states its type", () => {
+  for (const [name, type] of [
+    ["Red graphic T-shirt", "T-Shirts"],
+    ["Blue denim shirt", "Shirts"],
+    ["White polo shirt", "Polos"],
+    ["Green shirt dress", "Dresses"],
+    ["Grey sweatshirt", "Sweaters"],
+    ["Red lace top", null],
+  ] as const)
+    assert.equal(typeInName(name), type, name);
+});
+
+test("a redrawn picture gets the real colours back, and its print keeps its own", () => {
+  const paint = (cloth: number[], print: number[]) => {
+    const data = new Uint8ClampedArray(W * H * 4);
+    for (let i = 0; i < W * H; i++) {
+      const [x, y] = [i % W, Math.floor(i / W)];
+      const logo = x > 70 && x < 130 && y > 60 && y < 110;
+      data.set([...(logo ? print : cloth), 255], i * 4);
+    }
+    return { data, width: W, height: H };
+  };
+  const at = (p: { data: Uint8ClampedArray }, x: number, y: number) =>
+    [...p.data.slice((y * W + x) * 4, (y * W + x) * 4 + 3)] as [number, number, number];
+  for (const [real, drawn] of [
+    [
+      [122, 83, 52],
+      [112, 98, 88],
+    ],
+    [
+      [31, 122, 77],
+      [28, 92, 88],
+    ],
+  ]) {
+    const picture = paint(drawn!, [245, 245, 245]);
+    matchColours(picture, paint(real!, [245, 245, 245]));
+    const [l, a, b] = toLab(...at(picture, 20, 20));
+    const [L, A, B] = toLab(...(real as [number, number, number]));
+    assert.ok(Math.hypot(a - A, b - B) < 3 && Math.abs(l - L) < 5, `${at(picture, 20, 20)}`);
+    assert.ok(at(picture, 100, 80).every((v) => Math.abs(v - 245) < 4));
+  }
+  // Another garment's colour is not taken over.
+  const red = paint([200, 30, 40], [200, 30, 40]);
+  matchColours(red, paint([40, 60, 160], [40, 60, 160]));
+  assert.deepEqual(at(red, 20, 20), [200, 30, 40]);
 });

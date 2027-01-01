@@ -44,8 +44,50 @@ export function nameOf(color: string | null, category: string) {
   return text[0]!.toUpperCase() + text.slice(1);
 }
 
-/** A second opinion on the type is taken only for a likely mix-up, never a shirt for shoes. */
-export const mixedUp = (a: string, b: string) =>
+const NOUNS: [RegExp, string][] = [
+  [/\b(t-?\s?shirt|tee)s?\b/gi, "T-Shirts"],
+  [/\bpolos?\b/gi, "Polos"],
+  [/(?<!\bt-?\s?|\bsweat|\bpolo )\bshirts?\b/gi, "Shirts"],
+  [/\b(hoodie|hooded sweatshirt)s?\b/gi, "Hoodies"],
+  [/\b(sweater|jumper|pullover|cardigan|sweatshirt)s?\b/gi, "Sweaters"],
+  [/\b(jacket|blazer)s?\b/gi, "Jackets"],
+  [/\b(coat|parka)s?\b/gi, "Coats"],
+  [/\bjeans\b/gi, "Jeans"],
+  [/\b(trousers|pants|chinos|joggers|slacks|leggings)\b/gi, "Trousers"],
+  [/\bshorts\b/gi, "Shorts"],
+  [/\bskirts?\b/gi, "Skirts"],
+  [/\b(dress|gown)\b/gi, "Dresses"],
+  [/\b(kurta|kurti|saree|sari|sherwani|salwar|lehenga)\b/gi, "Ethnic wear"],
+  [/\b(sneakers|trainers)\b/gi, "Sneakers"],
+  [/\bboots\b/gi, "Boots"],
+  [/\bsandals\b/gi, "Sandals"],
+];
+/** The type that a name states. The last word counts: a "shirt dress" is a dress. */
+export function typeInName(name: string): string | null {
+  let last = -1;
+  let found: string | null = null;
+  for (const [noun, type] of NOUNS)
+    for (const match of name.matchAll(noun))
+      if (match.index > last) [last, found] = [match.index, type];
+  return found;
+}
+
+/**
+ * What to make of the AI's look at a piece. Of a piece that lies flat only the outline was known,
+ * so the AI decides. On a person the finder knows which part of the body was covered: there only a
+ * likely mix-up is corrected, and anything else is left for the person to check.
+ */
+export function settleType(
+  piece: { name: string; category: string; laidOut?: boolean },
+  seen: { name: string; type: string | null },
+) {
+  const type = typeInName(seen.name) ?? seen.type;
+  if (type && (type === piece.category || piece.laidOut || mixedUp(piece.category, type)))
+    return { name: seen.name, category: type, unsure: false };
+  return { name: piece.name, category: piece.category, unsure: true };
+}
+
+const mixedUp = (a: string, b: string) =>
   a !== b && LIKELY.some((types) => types.includes(a) && types.includes(b));
 
 /** A correction to the type or colour, with the automatic name kept in step. */

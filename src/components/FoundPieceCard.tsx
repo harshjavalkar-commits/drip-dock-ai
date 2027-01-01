@@ -23,6 +23,7 @@ export function FoundPieceCard({
   const shop = chosen(piece);
   const note =
     piece.alike ??
+    (piece.unsure && !piece.named ? "Check the type. It isn't certain" : null) ??
     (shop ? "Redrawn by AI. Check print and details" : null) ??
     (!piece.clear
       ? "Hard to make out here. Try another photo"

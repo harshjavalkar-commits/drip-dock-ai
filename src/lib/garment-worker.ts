@@ -2,19 +2,19 @@
 import { liftPicture, scanPhoto } from "@/lib/garment-scan";
 import { loadModels } from "@/lib/garment-models";
 
-/** `lift` cuts one garment off a plain backdrop, without looking for a person. */
-export type Ask = { id: number; file?: Blob; lift?: boolean };
+/** With `own`, the file is a clean picture of that cutout, to be cut off its backdrop. */
+export type Ask = { id: number; file?: Blob; own?: Blob };
 
 // The page's types are loaded here, not a worker's.
 const scope = self as unknown as {
   onmessage: (event: MessageEvent<Ask>) => void;
   postMessage: (message: unknown) => void;
 };
-scope.onmessage = ({ data: { id, file, lift } }) => {
+scope.onmessage = ({ data: { id, file, own } }) => {
   const work: Promise<unknown> = !file
     ? loadModels().then(() => null)
-    : lift
-      ? liftPicture(file)
+    : own
+      ? liftPicture(file, own)
       : scanPhoto(file);
   work.then(
     (found) => scope.postMessage({ id, found }),

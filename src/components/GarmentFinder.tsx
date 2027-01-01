@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { cleanPicture, NoCleanPicture } from "@/lib/clean-picture";
 import { findGarments, MAX_FINDER_PHOTOS, prepareFinder } from "@/lib/garment-finder";
-import { mixedUp } from "@/lib/garment-types";
+import { settleType } from "@/lib/garment-types";
 import { looksAlike } from "@/lib/garment-pieces";
 import { chosen, type ReviewPiece } from "@/lib/review-piece";
 import { saveSticker, validatePhoto } from "@/lib/stickers";
@@ -120,8 +120,7 @@ export function GarmentFinder({
           // The edges were tidied meanwhile, so this picture is out of date.
           if (p.id !== piece.id || p.cutout !== piece.cutout) return p;
           if (p.named) return { ...p, shop };
-          const category = made.type && mixedUp(p.category, made.type) ? made.type : p.category;
-          return { ...p, shop, category, name: made.name };
+          return { ...p, shop, ...settleType(p, made) };
         }),
       );
     } catch (error) {
