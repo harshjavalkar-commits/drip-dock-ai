@@ -8,13 +8,17 @@ export const HAIR_STYLES = {
   curls: "Curls",
   none: "None",
 } as const;
+/** The build of the character. Every garment fits both. */
+export const BODIES = { male: "Male", female: "Female" } as const;
 export type FigureLook = {
+  body: keyof typeof BODIES;
   skin: string;
   hair: keyof typeof HAIR_STYLES;
   hairColor: string;
   pixel: boolean;
 };
 export const DEFAULT_LOOK: FigureLook = {
+  body: "male",
   skin: SKIN_TONES[2]!,
   hair: "short",
   hairColor: HAIR_COLORS[0]!,

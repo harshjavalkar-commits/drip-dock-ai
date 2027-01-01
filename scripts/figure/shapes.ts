@@ -329,6 +329,12 @@ const cuffBand = (r: number, length: number, to = CUFF + 0.004): Sdf => {
 const REGULAR: Fit = { chest: 0.179, waist: 0.174, hem: 0.185, depth: 0.128, folds: 0.004 };
 const teeShape = tShape(REGULAR, sleeve(0.068, 0.067, 0.06, 0, -0.062));
 const tee = neckline(hem(teeShape, floorAt(0.672, 0.07)), 0.08, 0.012);
+/** Cuts the arms out of a sleeveless piece and rolls the edge. Nothing is cut below the armpit. */
+const armhole: Sdf = (x, y) => Math.abs(x) - 0.136 - step(1.13, 1.045, y) * 0.1;
+const tankShape = soft(0.03, trunk(REGULAR), grow(torso, 0.012));
+const tank = neckline(hem(hem(tankShape, floorAt(0.672, 0.07)), armhole, 0.005), 0.108, 0.012);
+/** A T-shirt with a wide neck, for necklines read from the photo. */
+const scoop = neckline(hem(teeShape, floorAt(0.672, 0.07)), 0.108, 0.012);
 const shirtShape = tShape(REGULAR, sleeve(0.068, 0.057, 0.046, 0.005, CUFF));
 const shirtCut: Sdf = (x, y) => 0.7 - y - 0.045 * bell(x, 0.1); // Shirt tails
 const shirt = neckline(hem(shirtShape, shirtCut, 0.005), 0.07, 0.01);
@@ -548,16 +554,15 @@ const dressSkirt = loft(
   ]),
   2.1,
 );
-const dressShape = soft(
-  0.026,
-  (x, y, z) => {
-    const a = Math.atan2(x, z);
-    const flow = step(0.84, 0.45, y) * 0.0135 * Math.sin(a * 9 + Math.sin(a * 2) * 1.3);
-    return mix(dressSkirt(x, y, z) - flow, dressTrunk(x, y, z), step(0.84, 0.92, y));
-  },
-  sleeve(0.066, 0.064, 0.06, 0, -0.105, 0.005),
-  below(above(grow(torso, 0.011), 1.0), 1.4),
-);
+const dressBody: Sdf = (x, y, z) => {
+  const a = Math.atan2(x, z);
+  const flow = step(0.84, 0.45, y) * 0.0135 * Math.sin(a * 9 + Math.sin(a * 2) * 1.3);
+  return mix(dressSkirt(x, y, z) - flow, dressTrunk(x, y, z), step(0.84, 0.92, y));
+};
+const dressTop = below(above(grow(torso, 0.011), 1.0), 1.4);
+const dressShape = soft(0.026, dressBody, sleeve(0.066, 0.064, 0.06, 0, -0.105, 0.005), dressTop);
+const slipShape = hem(hem(soft(0.026, dressBody, dressTop), armhole, 0.005), floorAt(0.36), 0.005);
+const slip = neckline(slipShape, 0.108, 0.026);
 const dress = neckline(hem(dressShape, floorAt(0.36), 0.005), 0.092, 0.026);
 const kurtaSkirt = loft(
   curve([
@@ -787,6 +792,14 @@ export const PARTS: Record<string, Part[]> = {
   "under-top": [part("under", undershirt)],
   "under-bottom": [part("under", undershorts, LEGS)],
   tee: [part("main", tee), part("trim", neckband(teeShape, 0.08, 0.012, 0.0085), TOP, 0.0055)],
+  tank: [part("main", tank)],
+  scoop: [part("main", scoop)],
+  slip: [
+    part("main", slip, [
+      [-0.36, 0.32, -0.31],
+      [0.36, 1.32, 0.31],
+    ]),
+  ],
   polo: [
     part("main", tee),
     part("trim", collar(0.046, 0.16), TOP, 0.0045),

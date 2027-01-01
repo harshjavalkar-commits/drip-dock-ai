@@ -1,237 +1,26 @@
 import * as THREE from "three";
-import type { ClothingItem } from "./wardrobe";
+import {
+  CUT_REACH,
+  CUT_STEPS,
+  LEGS_BY,
+  PRINT,
+  SHAPES,
+  TRUNK_BY,
+  type Fabric,
+  type Garment,
+} from "./figure-fabric";
 import { slotOf } from "./styling";
 import type { FigureLook } from "./figure-look";
 
 /**
  * The Today's fit character: a small 3D figure dressed from the person's own garments.
  * The shapes are sculpted ahead of time (scripts/figure) and chosen by category. The front is
- * painted with the real cutout and the rest takes its main colour, because only the front has
- * been photographed. Drawn like an illustration: three flat tones, ink outlines, a drawn face.
+ * painted with the real cutout, and its cloth continues over the sleeves and the back (see
+ * figure-fabric.ts). Drawn like an illustration: three flat tones, ink outlines, a drawn face.
  * Built for old phones: no shadow maps, no post-processing, small files.
  */
 
-export type Garment = Pick<ClothingItem, "id" | "category" | "color" | "pattern">;
-/** What the figure needs from a garment photo. `front` is null when there is no clean cutout. */
-export type Fabric = { color: string; front: HTMLCanvasElement | null };
-
-const NAMED: Record<string, string> = {
-  Black: "#262422",
-  White: "#f2efe8",
-  Grey: "#8d8c89",
-  Navy: "#26324d",
-  Blue: "#4f78ab",
-  Beige: "#d3bf9f",
-  Brown: "#6f4c34",
-  Cream: "#efe4cd",
-  Green: "#4a7a52",
-  Olive: "#6b6b3f",
-  Red: "#b23a34",
-  Burgundy: "#6a2434",
-  Pink: "#dd9fae",
-  Purple: "#75559a",
-  Yellow: "#e0bd4b",
-  Orange: "#d5803c",
-  Silver: "#bcbfc3",
-  Gold: "#c9a24f",
-};
-export const plainFabric = (item: Garment): Fabric => ({
-  color: NAMED[item.color ?? ""] ?? "#a39b8f",
-  front: null,
-});
-
-/** Reads the main colour from a cutout and crops the part that covers the body. */
-export function readFabric(image: ImageBitmap, item: Garment): Fabric {
-  const scale = Math.min(1, 256 / Math.max(image.width, image.height));
-  const w = Math.max(1, Math.round(image.width * scale));
-  const h = Math.max(1, Math.round(image.height * scale));
-  const source = document.createElement("canvas");
-  source.width = w;
-  source.height = h;
-  const ctx = source.getContext("2d", { willReadFrequently: true })!;
-  ctx.drawImage(image, 0, 0, w, h);
-  const { data } = ctx.getImageData(0, 0, w, h);
-  const solid = (x: number, y: number) => data[(y * w + x) * 4 + 3]! > 128;
-
-  let left = w;
-  let right = -1;
-  let top = h;
-  let bottom = -1;
-  let count = 0;
-  const buckets = new Map<number, [number, number, number, number]>();
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      if (!solid(x, y)) continue;
-      count++;
-      left = Math.min(left, x);
-      right = Math.max(right, x);
-      top = Math.min(top, y);
-      bottom = Math.max(bottom, y);
-      const i = (y * w + x) * 4;
-      const key = ((data[i]! >> 5) << 6) | ((data[i + 1]! >> 5) << 3) | (data[i + 2]! >> 5);
-      const b = buckets.get(key) ?? [0, 0, 0, 0];
-      b[0] += data[i]!;
-      b[1] += data[i + 1]!;
-      b[2] += data[i + 2]!;
-      b[3]++;
-      buckets.set(key, b);
-    }
-  // A photo that still has its background would paint the wall onto the clothes.
-  if (count < 50 || count > w * h * 0.97) return plainFabric(item);
-  const main = [...buckets.values()].sort((a, b) => b[3] - a[3])[0]!;
-  const color = `rgb(${main
-    .slice(0, 3)
-    .map((v) => Math.round(v / main[3]))
-    .join(",")})`;
-
-  // Sleeves stick out sideways in a flat photo. The hem shows how wide the body really is.
-  if (["top", "outer"].includes(slotOf(item.category))) {
-    const rows: [number, number][] = [];
-    for (let y = Math.round(bottom - (bottom - top) * 0.2); y < bottom; y++) {
-      let a = left;
-      let b = right;
-      while (a < b && !solid(a, y)) a++;
-      while (b > a && !solid(b, y)) b--;
-      if (b > a) rows.push([a, b]);
-    }
-    rows.sort((a, b) => a[1] - a[0] - (b[1] - b[0]));
-    const typical = rows[Math.floor(rows.length / 2)];
-    if (typical && typical[1] - typical[0] > (right - left) * 0.25) [left, right] = typical;
-  }
-  // The figure is narrower than a garment laid flat. Crop the sides instead of squeezing the
-  // photo, or a round print turns into an oval. Trouser legs must stay whole.
-  const area = PRINT[SHAPES[item.category] ?? ""];
-  if (area && slotOf(item.category) !== "bottom") {
-    const [half, low, high] = area;
-    const width = ((bottom - top) * 2 * half) / (stretch(high) - stretch(low));
-    const spare = (right - left - width) / 2;
-    if (spare > 0) {
-      left += spare;
-      right -= spare;
-    }
-  }
-  const front = document.createElement("canvas");
-  front.width = 128;
-  front.height = 192;
-  const paint = front.getContext("2d", { willReadFrequently: true })!;
-  paint.drawImage(source, left, top, right - left + 1, bottom - top + 1, 0, 0, 128, 192);
-  if (!["jeans", "trousers", "shorts"].includes(SHAPES[item.category] ?? "")) {
-    const photo = paint.getImageData(0, 0, 128, 192);
-    growCloth(photo.data, 128, 192, slotOf(item.category) === "full");
-    paint.putImageData(photo, 0, 0);
-  }
-  paint.globalCompositeOperation = "destination-over";
-  paint.fillStyle = color;
-  paint.fillRect(0, 0, 128, 192);
-  return { color, front };
-}
-
-/**
- * A worn garment narrows at the waist and opens at the neck, so its cutout doesn't fill the
- * shape. The cloth next to each gap is mirrored into it, which continues folds and patterns
- * without stretching a print. Sides first, then the neck from the cloth below it, for dresses only:
- * on a top, the print on the chest would show up again at the collar.
- */
-function growCloth(data: Uint8ClampedArray, w: number, h: number, neck: boolean) {
-  const solid = new Uint8Array(w * h);
-  for (let i = 0; i < solid.length; i++) solid[i] = data[i * 4 + 3]! > 200 ? 1 : 0;
-  const copy = (from: number, to: number) => {
-    data.copyWithin(to * 4, from * 4, from * 4 + 3);
-    data[to * 4 + 3] = 255;
-  };
-  const mirror = (gap: number, span: number) => {
-    const step = gap % (2 * span);
-    return step < span ? step : 2 * span - 1 - step;
-  };
-  const EDGE = 2; // The outermost pixels of a cutout are often tinted by the background.
-  for (let y = 0; y < h; y++) {
-    const row = y * w;
-    let a = 0;
-    let b = w - 1;
-    while (a < w && !solid[row + a]) a++;
-    while (b > a && !solid[row + b]) b--;
-    // A strap or a stray sliver is too narrow to continue sideways.
-    if (b - a < w * 0.25) continue;
-    if (a > 0) a += EDGE;
-    if (b < w - 1) b -= EDGE;
-    const span = Math.ceil((b - a + 1) / 2);
-    for (let x = 0; x < w; x++) {
-      const from = x < a ? a + mirror(a - x - 1, span) : x > b ? b - mirror(x - b - 1, span) : x;
-      if (from === x || !solid[row + from]) continue;
-      copy(row + from, row + x);
-      if (!solid[row + x]) solid[row + x] = 2;
-    }
-  }
-  if (!neck) return;
-  for (let x = 0; x < w; x++) {
-    let y = 0;
-    while (y < h && !solid[y * w + x]) y++;
-    if (!y || y > h / 2) continue;
-    const start = Math.min(h - 1, y + EDGE);
-    for (let up = 0; up < start; up++) {
-      const from = start + mirror(start - up - 1, h - start);
-      if (solid[from * w + x]) copy(from * w + x, up * w + x);
-    }
-  }
-}
-
-const REPEATS = ["Striped", "Checked", "Plaid", "Floral", "Camo", "Textured"];
-/** Garment category to sculpted shape. Anything not listed is only named, never drawn. */
-const SHAPES: Record<string, string> = {
-  "T-Shirts": "tee",
-  Tops: "tee",
-  Polos: "polo",
-  Shirts: "shirt",
-  Sweaters: "sweater",
-  Hoodies: "hoodie",
-  Jackets: "jacket",
-  Coats: "coat",
-  Jeans: "jeans",
-  Trousers: "trousers",
-  Shorts: "shorts",
-  Skirts: "skirt",
-  Dresses: "dress",
-  "Ethnic wear": "kurta",
-  Sneakers: "sneakers",
-  Boots: "boots",
-  Shoes: "shoes",
-  "Formal shoes": "shoes",
-  Sandals: "sandals",
-  Caps: "cap",
-  Sunglasses: "sunglasses",
-  Bags: "bag",
-  Watches: "watch",
-  Bracelets: "watch",
-  Necklaces: "necklace",
-  Belts: "belt",
-};
-/** Where the garment photo sits on each shape: half-width, bottom and top. */
-const PRINT: Record<string, [half: number, bottom: number, top: number]> = {
-  tee: [0.19, 0.67, 1.25],
-  polo: [0.19, 0.67, 1.25],
-  shirt: [0.19, 0.655, 1.25],
-  sweater: [0.2, 0.68, 1.25],
-  hoodie: [0.2, 0.68, 1.27],
-  jacket: [0.22, 0.69, 1.26],
-  coat: [0.26, 0.385, 1.26],
-  jeans: [0.19, 0.06, 0.89],
-  trousers: [0.185, 0.066, 0.89],
-  shorts: [0.2, 0.44, 0.89],
-  skirt: [0.25, 0.44, 0.89],
-  dress: [0.28, 0.4, 1.25],
-  kurta: [0.22, 0.43, 1.26],
-};
-
-/**
- * The shapes are sculpted at doll proportions. Legs and trunk are lengthened when drawn and the
- * head is made smaller, which gives clothes the length they need to hang properly.
- */
-const LEGS_BY = 0.15;
-const TRUNK_BY = 0.035;
 const HEAD_BY = 0.84;
-const ramp = (a: number, b: number, v: number) => Math.min(1, Math.max(0, (v - a) / (b - a)));
-/** The same as `stretch` in the vertex shader. */
-const stretch = (y: number) => y + LEGS_BY * ramp(0.13, 0.68, y) + TRUNK_BY * ramp(0.72, 1.2, y);
 const HEAD_PIECES = ["cap", "sunglasses", "hair-short", "hair-long"];
 
 /** How the cloth of each shape is drawn: 1 jersey, 2 denim, 3 knit, 4 shirting, 5 wool. */
@@ -243,6 +32,9 @@ const CLOTH: Record<string, number> = {
   sweater: 3,
   shirt: 4,
   kurta: 4,
+  tank: 1,
+  scoop: 1,
+  slip: 4,
   dress: 4,
   skirt: 4,
   trousers: 5,
@@ -309,6 +101,9 @@ const VERTEX = `
   uniform float uSlim;
   uniform float uBack;
   uniform float uHead;
+  uniform float uLong;
+  uniform vec2 uBuild;
+  uniform float uLimbs;
   varying vec3 vNormal;
   varying vec3 vPoint;
   varying float vOpen;
@@ -316,13 +111,63 @@ const VERTEX = `
   float stretch(float y) {
     return y + ${LEGS_BY} * ramp(0.13, 0.68, y) + ${TRUNK_BY} * ramp(0.72, 1.2, y);
   }
+  float bump(float v, float middle, float width) {
+    float t = (v - middle) / width;
+    return exp(-t * t);
+  }
+  /**
+   * Gives the shared shapes a man's or a woman's build. Body and clothes move together, so every
+   * piece fits both.
+   */
+  vec3 build(vec3 p) {
+    float side = p.x < 0.0 ? -1.0 : 1.0;
+    float x = abs(p.x);
+    float y = p.y;
+    float z = p.z;
+    float f = uBuild.x;
+    float m = uBuild.y;
+    // How much of this point belongs to an arm
+    float inner = 0.15 + 0.2 * clamp(1.1 - y, 0.0, 0.35);
+    float arm = smoothstep(inner, inner + 0.055, x) * smoothstep(0.52, 0.6, y) * (1.0 - smoothstep(1.16, 1.24, y));
+    float wide = 1.0
+      + f * (-0.15 * bump(y, 0.945, 0.1) + 0.075 * bump(y, 0.73, 0.12) - 0.085 * smoothstep(1.0, 1.14, y))
+      + m * (0.09 * smoothstep(0.94, 1.1, y) - 0.035 * bump(y, 0.74, 0.12));
+    float deep = 1.0 - f * 0.1 * bump(y, 0.95, 0.1) + m * 0.05 * bump(y, 1.07, 0.12);
+    // Arms keep their shape and move with the shoulder.
+    float down = clamp(1.15 - y, 0.0, 0.5);
+    float low = clamp(0.94 - y, 0.0, 0.25);
+    vec2 bone = vec2(0.178 + min(down, 0.21) * 0.324 + low * 0.213, -0.005 - min(down, 0.21) * 0.071 + low * 0.266);
+    float thick = 1.0 - f * 0.12 + m * 0.13;
+    vec2 limb = bone + (vec2(x, z) - bone) * thick + vec2((-0.019 + 0.02 * smoothstep(1.0, 0.72, y)) * f + 0.021 * m, 0.0);
+    vec2 trunk = vec2(x * wide, z * deep);
+    // Bust and seat
+    trunk.y += f * (0.034 * bump(x, 0.062, 0.05) * bump(y, 1.045, 0.055) * smoothstep(0.0, 0.07, z)
+      - 0.014 * bump(x, 0.07, 0.06) * bump(y, 0.74, 0.07) * smoothstep(0.0, -0.06, z));
+    vec2 q = mix(trunk, limb, arm);
+    // Calves and ankles
+    float shin = (1.0 - smoothstep(0.42, 0.62, y)) * smoothstep(0.0, 0.05, x) * uLimbs;
+    q = mix(q, vec2(0.1, 0.0) + (q - vec2(0.1, 0.0)) * (1.0 - f * 0.1 + m * 0.04), shin);
+    // Neck, then the jaw
+    float neck = bump(y, 1.27, 0.05) * (1.0 - smoothstep(0.1, 0.16, x));
+    q *= 1.0 + neck * (m * 0.12 - f * 0.1);
+    q.x *= 1.0 + uHead * bump(y, 1.4, 0.06) * (m * 0.05 - f * 0.05);
+    return vec3(q.x * side, y, q.y);
+  }
   void main() {
     vec3 point = position * 2.2;
     // A full skirt is pressed in under a long coat.
     point.xz *= 1.0 - uSlim * smoothstep(0.86, 0.6, point.y);
-    vNormal = normalize(mat3(modelMatrix) * shape.xyz);
+    // The surface turns with the build: compare the movement of three neighbouring points.
+    vec3 built = build(point);
+    vec3 bx = build(point + vec3(0.004, 0.0, 0.0)) - built;
+    vec3 by = build(point + vec3(0.0, 0.004, 0.0)) - built;
+    vec3 bz = build(point + vec3(0.0, 0.0, 0.004)) - built;
+    vec3 facing = normalize(cross(by, bz) * shape.x + cross(bz, bx) * shape.y + cross(bx, by) * shape.z);
+    vNormal = normalize(mat3(modelMatrix) * facing);
     vOpen = shape.w;
     vPoint = point;
+    point = built;
+    point.y -= max(0.0, 0.84 - point.y) * uLong;
     if (uHead > 0.5) {
       // The neck keeps its width, so the head still sits on it.
       point.xz *= mix(1.0, ${HEAD_BY}, smoothstep(1.2, 1.3, point.y));
@@ -332,7 +177,7 @@ const VERTEX = `
     }
     vec4 view = modelViewMatrix * vec4(point, 1.0);
     if (uInk > 0.0) {
-      vec3 n = normalize(normalMatrix * shape.xyz);
+      vec3 n = normalize(normalMatrix * facing);
       view.xyz += n * uInk * -view.z;
       // Set back a little, or specks of outline show through shallow folds.
       view.xyz *= 1.0 + uBack / -view.z;
@@ -342,6 +187,7 @@ const VERTEX = `
 
 const FRAGMENT = `
   precision highp float;
+  #define CUT_STEPS ${CUT_STEPS}
   uniform vec3 uColor;
   uniform float uInk;
   uniform float uSoft;
@@ -357,6 +203,10 @@ const FRAGMENT = `
   uniform float uSeams;
   uniform float uRib;
   uniform vec4 uPrint;
+  uniform float uSleeve;
+  uniform float uCut;
+  uniform float uFront[CUT_STEPS];
+  uniform float uRear[CUT_STEPS];
   uniform sampler2D uMap;
   uniform sampler2D uFace;
   varying vec3 vNormal;
@@ -388,6 +238,51 @@ const FRAGMENT = `
   /** Length along the forearm, or along the upper arm, in metres. */
   float foreArm(vec3 p) { return dot(p - vec3(0.246, 0.94, -0.02), vec3(0.2018, -0.9484, 0.2522)); }
   float upperArm(vec3 p) { return dot(p - vec3(0.178, 1.15, -0.005), vec3(0.3075, -0.9496, -0.0678)); }
+
+  /** Where a sleeve begins: negative on the body, positive on the arm. */
+  float onSleeve(vec3 p) {
+    float ax = abs(p.x);
+    return min(ax - 0.157 - (1.2 - p.y) * 0.05 - max(0.0, 1.11 - p.y) * 0.3, p.y - 0.6);
+  }
+  float mirrored(float v) { return clamp(1.0 - abs(1.0 - mod(v, 2.0)), 0.01, 0.99); }
+  /** Half sideways distance, half angle: pictures look flat in front and still wrap the sides. */
+  float wrap(float across, float deep) {
+    float turn = atan(across, abs(deep) + 0.0001);
+    return mix(sin(turn), turn / 1.5708, 0.5);
+  }
+  vec3 garment(vec3 p) {
+    float ax = abs(p.x);
+    float side = p.x < 0.0 ? -1.0 : 1.0;
+    float v = (p.y - uPrint.y) / (uPrint.z - uPrint.y);
+    float u = wrap(ax, p.z * 1.3);
+    if (uPrint.w > 1.5) {
+      // Each trouser leg is wrapped on its own.
+      float leg = (0.095 + 0.085 * wrap(ax - 0.095, p.z)) / uPrint.x;
+      u = mix(u, leg, smoothstep(0.74, 0.64, p.y));
+    }
+    u = clamp(0.5 + 0.5 * side * u, 0.01, 0.99);
+    v = clamp(v, 0.01, 0.99);
+    vec3 front = texture2D(uMap, vec2(u * 0.5, v)).rgb;
+    vec3 back = texture2D(uMap, vec2(0.5 + u * 0.5, v)).rgb;
+    vec3 cloth = mix(back, front, smoothstep(-0.02, 0.02, p.z));
+    float sleeve = uPrint.w > 1.5 ? 0.0 : smoothstep(-0.003, 0.003, onSleeve(p));
+    if (sleeve > 0.0) {
+      float along = p.y > 0.94 ? upperArm(vec3(ax, p.yz)) : 0.221 + foreArm(vec3(ax, p.yz));
+      vec3 q = vec3(ax, p.yz) - vec3(0.178, 1.15, -0.005) - vec3(0.3075, -0.9496, -0.0678) * min(along, 0.221);
+      float turn = atan(q.x + q.y * 0.3, q.z) * 0.065;
+      vec2 at = vec2(mirrored(0.5 + side * turn / (uPrint.x * 1.64)), mirrored((1.12 - along - uPrint.y) / (uPrint.z - uPrint.y)));
+      cloth = mix(cloth, texture2D(uMap, vec2(0.5 + at.x * 0.5, at.y)).rgb, sleeve);
+    }
+    return cloth;
+  }
+  /** Height where the cloth ends at this distance from the middle. */
+  float neckline(float ax, float z) {
+    float at = clamp(ax / ${CUT_REACH} * float(CUT_STEPS) - 0.5, 0.0, float(CUT_STEPS) - 1.001);
+    int i = int(at);
+    float front = mix(uFront[i], uFront[i + 1], fract(at));
+    float rear = mix(uRear[i], uRear[i + 1], fract(at));
+    return mix(rear, front, smoothstep(-0.03, 0.03, z));
+  }
 
   /** Seams in x, topstitching in y. */
   vec2 seams(vec3 p) {
@@ -480,14 +375,12 @@ const FRAGMENT = `
     // A top is tucked into a skirt.
     if (vPoint.y < uTuck && abs(vPoint.x) < 0.212) discard;
     vec3 base = uColor;
-    if (uPrint.x > 0.0 && (uPrint.w > 0.5 || vPoint.z > 0.0)) {
-      float u = vPoint.x / uPrint.x * 0.5 + 0.5;
-      float v = (vPoint.y - uPrint.y) / (uPrint.z - uPrint.y);
-      // Stripes and checks carry on along the sleeves. A single print stays on the chest.
-      if (uPrint.w > 0.5) u = 1.0 - abs(1.0 - mod(u, 2.0));
-      float inside = step(0.0, u) * step(u, 1.0);
-      base = mix(base, texture2D(uMap, vec2(clamp(u, 0.01, 0.99), clamp(v, 0.01, 0.99))).rgb, inside);
-    }
+    float edge = 1.0; // Distance to a cut edge, for its hem
+    if (uCut > 0.5) edge = neckline(abs(vPoint.x), vPoint.z) - vPoint.y;
+    if (uSleeve < 1.0 && onSleeve(vPoint) > -0.004)
+      edge = min(edge, uSleeve - upperArm(vec3(abs(vPoint.x), vPoint.yz)));
+    if (edge < 0.0) discard;
+    if (uPrint.x > 0.0) base = garment(vPoint);
     float light = dot(base, vec3(0.2126, 0.7152, 0.0722));
     if (uInk > 0.0) {
       gl_FragColor = vec4(mix(base * 0.22, vec3(0.012, 0.008, 0.02), 0.55), 1.0);
@@ -528,6 +421,9 @@ const FRAGMENT = `
           color = mix(color, face.rgb, face.a);
         }
       }
+      // The rolled edge of a neckline or armhole, and the inside of the cloth behind it
+      if (edge < 0.0075) color *= mix(0.55, 0.84, step(0.0016, edge));
+      if (!gl_FrontFacing) color = base * vec3(0.3, 0.27, 0.36);
       gl_FragColor = vec4(color, 1.0);
     }
     #include <colorspace_fragment>
@@ -557,10 +453,11 @@ function drawFace(look: FigureLook, closed: boolean) {
     c.fillStyle = blush;
     c.fillRect(x - 46, 276, 92, 92);
   }
+  const female = look.body === "female";
   for (const s of [-1, 1]) {
     c.save();
     c.translate(256 + s * 108, 268);
-    c.scale(s * 1.2, 1.24); // +x now points to the outer corner
+    c.scale(s * 1.2, female ? 1.3 : 1.12); // +x now points to the outer corner
     if (closed) {
       c.strokeStyle = ink;
       c.lineWidth = 9;
@@ -622,6 +519,20 @@ function drawFace(look: FigureLook, closed: boolean) {
       c.quadraticCurveTo(38, -36, 6, -37);
       c.quadraticCurveTo(-26, -34, -45, 8);
       c.fill();
+      if (female) {
+        c.strokeStyle = ink;
+        c.lineWidth = 5.5;
+        for (const [x, y, dx, dy] of [
+          [55, -15, 17, -9],
+          [50, -28, 15, -14],
+          [40, -39, 10, -16],
+        ] as const) {
+          c.beginPath();
+          c.moveTo(x, y);
+          c.quadraticCurveTo(x + dx * 0.7, y + dy * 0.3, x + dx, y + dy);
+          c.stroke();
+        }
+      }
       c.strokeStyle = tone(0.4, 0.24, 0.24);
       c.lineWidth = 4;
       c.beginPath();
@@ -632,9 +543,15 @@ function drawFace(look: FigureLook, closed: boolean) {
     // Brow
     c.fillStyle = look.hair === "none" ? "#3a2a24" : look.hairColor;
     c.beginPath();
-    c.moveTo(-44, -66);
-    c.quadraticCurveTo(2, -92, 54, -70);
-    c.quadraticCurveTo(4, -80, -42, -54);
+    if (female) {
+      c.moveTo(-36, -68);
+      c.quadraticCurveTo(10, -96, 56, -68);
+      c.quadraticCurveTo(10, -86, -35, -60);
+    } else {
+      c.moveTo(-48, -64);
+      c.quadraticCurveTo(4, -92, 58, -72);
+      c.quadraticCurveTo(6, -74, -45, -47);
+    }
     c.closePath();
     c.fill();
     c.restore();
@@ -644,8 +561,17 @@ function drawFace(look: FigureLook, closed: boolean) {
   c.beginPath();
   c.ellipse(262, 334, 8, 4.5, 0.2, 0, 7);
   c.fill();
+  if (female) {
+    c.fillStyle = tone(0.86, 0.3, 0.33);
+    c.beginPath();
+    c.moveTo(233, 391);
+    c.quadraticCurveTo(250, 384, 258, 389);
+    c.quadraticCurveTo(267, 383, 285, 388);
+    c.quadraticCurveTo(259, 420, 233, 391);
+    c.fill();
+  }
   c.strokeStyle = tone(0.34, 0.12, 0.13);
-  c.lineWidth = 6.5;
+  c.lineWidth = female ? 4.5 : 6.5;
   c.beginPath();
   c.moveTo(231, 391);
   c.quadraticCurveTo(258, 405, 287, 387);
@@ -682,7 +608,13 @@ export async function buildFigure(
   look: FigureLook,
 ): Promise<Figure> {
   const slots = new Set(garments.map((g) => slotOf(g.item.category)));
-  const wearing = garments.map((g) => ({ ...g, shape: SHAPES[g.item.category] }));
+  const wearing = garments.map((g) => {
+    const shape = SHAPES[g.item.category];
+    const { sleeveless, front } = g.fabric.cut;
+    if (shape === "tee" && (sleeveless || front))
+      return { ...g, shape: sleeveless ? "tank" : "scoop" };
+    return { ...g, shape: shape === "dress" && sleeveless ? "slip" : shape };
+  });
   const full = slots.has("full");
   const ethnic = garments.some((g) => g.item.category === "Ethnic wear");
   const names = ["body"];
@@ -728,15 +660,22 @@ export async function buildFigure(
     );
     let print: Paint["print"];
     const area = PRINT[name];
-    if (garment?.fabric.front && area) {
-      const map = new THREE.CanvasTexture(garment.fabric.front);
+    const cut = garment?.fabric.cut;
+    if (garment?.fabric.cloth && area) {
+      const map = new THREE.CanvasTexture(garment.fabric.cloth);
       map.colorSpace = THREE.SRGBColorSpace;
       owned.push(map);
-      const repeats = REPEATS.includes(garment.item.pattern ?? "");
-      print = { map, area: new THREE.Vector4(...area, repeats ? 1 : 0) };
+      map.anisotropy = 4;
+      print = {
+        map,
+        area: new THREE.Vector4(...area, slot === "bottom" && name !== "skirt" ? 2 : 1),
+      };
     }
     for (const [index, { paint, geometry }] of pieces.entries()) {
       if (name === "body" && index === FOOT && closedShoes) continue;
+      // The photo already shows its buttons, cords and belt. Nothing is added to it.
+      if (print && (["light", "dark"].includes(paint) || (name === "dress" && paint === "trim")))
+        continue;
       const color =
         paint === "trim"
           ? shade(main, 0.8)
@@ -768,6 +707,16 @@ export async function buildFigure(
         uSeams: { value: paint === "main" && index === 0 ? (SEAMS[name] ?? 0) : 0 },
         uRib: { value: paint === "trim" && RIBBED.includes(name) ? 1 : 0 },
         uPrint: { value: paint === "main" && print ? print.area : new THREE.Vector4() },
+        uSleeve: { value: cut?.sleeve ?? 9 },
+        uCut: { value: cut?.front ? 1 : 0 },
+        uFront: { value: cut?.front ?? NO_LINE },
+        uRear: { value: cut?.back ?? NO_LINE },
+        uLong: { value: (cut?.long ?? 0) * (name === "skirt" ? 0.8 : 0.62) },
+        // A skirt hangs clear of the legs.
+        uLimbs: { value: SKIRTS.includes(name) ? 0 : 1 },
+        uBuild: {
+          value: new THREE.Vector2(look.body === "female" ? 1 : 0, look.body === "male" ? 1 : 0),
+        },
         uMap: { value: print?.map ?? blank },
         uFace,
       };
@@ -776,7 +725,11 @@ export async function buildFigure(
           vertexShader: VERTEX,
           fragmentShader: FRAGMENT,
           uniforms: { ...uniforms, uInk: { value: ink } },
-          side: ink ? THREE.BackSide : capped && isHair ? THREE.DoubleSide : THREE.FrontSide,
+          side: ink
+            ? THREE.BackSide
+            : (capped && isHair) || cut?.front || cut?.sleeve
+              ? THREE.DoubleSide
+              : THREE.FrontSide,
         });
         owned.push(material);
         const mesh = new THREE.Mesh(geometry, material);
@@ -795,6 +748,7 @@ export async function buildFigure(
   spot.scale.set(1, 0.8, 1);
   owned.push(spot.geometry, spot.material);
   root.add(spot);
+  root.scale.setScalar(look.body === "female" ? 0.965 : 1);
   return {
     root,
     blink: (closed) => {
@@ -803,8 +757,10 @@ export async function buildFigure(
     dispose: () => owned.forEach((o) => o.dispose()),
   };
 }
+const NO_LINE = new Array<number>(CUT_STEPS).fill(9);
 const UNDER = "#cfc8bd";
 const INK = 0.00125;
+const SKIRTS = ["skirt", "dress", "slip", "kurta", "coat"];
 const RIBBED = ["tee", "sweater", "hoodie", "jacket"];
 /** The head is the second piece of the body file. */
 const HEAD = 1;
@@ -895,7 +851,7 @@ export class FigureStage {
   private draw() {
     if (!this.figure) return;
     this.figure.root.rotation.y = this.angle;
-    this.figure.root.scale.y = 1 + Math.sin(this.clock / 850) * 0.0035;
+    this.figure.root.scale.y = this.figure.root.scale.x + Math.sin(this.clock / 850) * 0.0035;
     this.figure.blink(this.clock % 4300 > 4170);
     this.renderer.render(this.scene, this.camera);
   }

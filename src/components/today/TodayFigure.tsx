@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { GarmentSticker } from "@/components/LookBoard";
-import { FigureStage, plainFabric, readFabric, type Fabric } from "@/lib/figure";
+import { FigureStage } from "@/lib/figure";
+import { plainFabric, readFabric, type Fabric } from "@/lib/figure-fabric";
 import type { FigureLook } from "@/lib/figure-look";
 import { stickerPath } from "@/lib/stickers";
 import { supabase } from "@/lib/supabase";

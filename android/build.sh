@@ -25,7 +25,14 @@ fi
 if [ "${DEMO:-}" = 1 ]; then npm run build:demo && cp -r dist-demo "$out/assets/www"
 else npm run build:phone && cp -r dist-phone "$out/assets/www"; fi
 
-aapt package -f -m -J "$out/gen" -M android/AndroidManifest.xml -S android/res -A "$out/assets" \
+# SAMPLE=1 (with DEMO=1) gives that build its own name, so it installs beside the real app.
+cp -r android/res "$out/res"
+rename=()
+if [ "${SAMPLE:-}" = 1 ]; then
+  rename=(--rename-manifest-package app.dripdock.sample)
+  sed -i 's/">DripDock</">DripDock sample</; s/">DripDock: Today/">DripDock sample: Today/' "$out/res/values/values.xml"
+fi
+aapt package -f -m -J "$out/gen" "${rename[@]}" -M android/AndroidManifest.xml -S "$out/res" -A "$out/assets" \
   -I "$platform" -F "$out/app.zip"
 javac -nowarn -Xlint:-options --release 8 -classpath "$platform" -d "$out/classes" \
   $(find android/src "$out/gen" -name '*.java')

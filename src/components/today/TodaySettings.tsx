@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { useDeviceState, type useToday } from "@/hooks/useToday";
 import { findPlaces } from "@/lib/weather";
 import {
+  BODIES,
   DEFAULT_LOOK,
   HAIR_COLORS,
   HAIR_STYLES,
@@ -21,7 +22,12 @@ import {
   type FigureLook,
 } from "@/lib/figure-look";
 
-export const useFigureLook = () => useDeviceState("dripdock:figure", DEFAULT_LOOK);
+export function useFigureLook() {
+  const [saved, save] = useDeviceState<Partial<FigureLook>>("dripdock:figure", DEFAULT_LOOK);
+  // A look saved by an earlier version may lack newer options.
+  const look = useMemo<FigureLook>(() => ({ ...DEFAULT_LOOK, ...saved }), [saved]);
+  return [look, save] as const;
+}
 
 export function TodaySettings({
   today,
@@ -124,6 +130,18 @@ export function TodaySettings({
 
         <section className="space-y-4 border-t pt-4">
           <h3 className="text-sm font-medium">Character</h3>
+          <Choices
+            label="Model"
+            options={Object.entries(BODIES)}
+            value={look.body}
+            onChange={(value) => {
+              const body = value as FigureLook["body"];
+              // Each model starts with its own hair. A style the person picked stays.
+              const usual = { male: "short", female: "long" } as const;
+              const hair = look.hair === usual[look.body] ? usual[body] : look.hair;
+              onLook({ ...look, body, hair });
+            }}
+          />
           <Swatches
             label="Skin"
             colors={SKIN_TONES}
