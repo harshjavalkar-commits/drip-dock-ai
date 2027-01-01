@@ -4,6 +4,7 @@ Your wardrobe. Your stylist. Your fashion playground.
 
 - [Status, feature inventory, known issues and roadmap](docs/STATUS.md)
 - [Architecture, database and development](docs/ARCHITECTURE.md)
+- [Phone app and charging display](docs/PHONE_APP.md)
 - [Quick cards and Google Photos](docs/LOOK_STUDIO.md)
 - [Garment image pipeline](docs/ATELIER_AUTOMATION.md)
 

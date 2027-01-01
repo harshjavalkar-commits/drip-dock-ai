@@ -36,6 +36,8 @@ Plans saved east of UTC before the fix may sit one day early. They were not chan
 | Today's fit: daily pick, weather, swap, wear logging | Done on branch `claude/todays-fit`, tested with a simulated wardrobe and forecast |
 | 3D character dressed from the wardrobe | Done, tested. Front only, no fit or drape. See [limits](TODAYS_FIT.md) |
 | Phone display that stays on | Done, tested in an emulated phone. **Not tried on a real phone** |
+| Android app, with Today's fit as the charging or docked screen saver | Built on branch `claude/phone-app`. See [Phone app](PHONE_APP.md) for how it was tested. **Not tried on a real phone** |
+| Demo with sample clothes | Done, tested |
 | Upload: camera, gallery, drop, paste, up to 12 at a time | Working, tested |
 | Background removal | **Partial.** Lifts plain backdrops only, plus an erase brush. No garment detection |
 | Clothes finder: pieces, category and colour from everyday photos | Built, tested on desktop. Coarse categories, no layers. See [CLOTHES_FINDER.md](CLOTHES_FINDER.md) |
@@ -78,3 +80,4 @@ Plans saved east of UTC before the fix may sit one day early. They were not chan
 - **2026-12-31**: Today's fit: weather-aware daily pick, 3D character, phone display and Home card. 9 more unit tests and a browser test. Added `three` for the character; it loads only where the character is shown.
 - **2026-12-31**: Rebuilt the character after feedback that it looked basic and chopped: sculpted body and clothes, drawn face, outlines, hair in locks, weather scene.
 - **2027-01-01**: Recut the character's clothes after feedback that the outfit looked questionable: no more stain-like shading, clean hems and necklines, full-length sleeves, longer body, fabric texture and seams. Round prints stay round.
+- **2027-01-01**: Android app built from the same source, a screen saver for charging or docked phones, and a demo that needs no account. Fixed a 17-pixel sideways scroll in Wardrobe on phones, and being signed out when offline.
