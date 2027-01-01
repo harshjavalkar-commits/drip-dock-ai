@@ -14,8 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { findGarments, MAX_FINDER_PHOTOS } from "@/lib/garment-finder";
-import { loadModels } from "@/lib/garment-models";
+import { findGarments, MAX_FINDER_PHOTOS, prepareFinder } from "@/lib/garment-finder";
 import { looksAlike } from "@/lib/garment-pieces";
 import { saveSticker, validatePhoto } from "@/lib/stickers";
 import { supabase } from "@/lib/supabase";
@@ -65,7 +64,7 @@ export function GarmentFinder({
     const live = urls.current;
     mounted.current = true;
     // Start the download while the person is choosing. A failure is reported when a photo is read.
-    void loadModels().catch(() => {});
+    void prepareFinder().catch(() => {});
     return () => {
       mounted.current = false;
       live.forEach((url) => URL.revokeObjectURL(url));
@@ -90,8 +89,6 @@ export function GarmentFinder({
     setProgress({ done: 0, total: files.length });
     for (const file of files) {
       if (!mounted.current) return;
-      // Reading a photo blocks the page briefly, so let the progress bar draw first.
-      await new Promise((resolve) => setTimeout(resolve, 30));
       try {
         validatePhoto(file);
         const found = await findGarments(file);
@@ -226,7 +223,7 @@ export function GarmentFinder({
       <PageHeader
         eyebrow="From photos you already have"
         title="Find my clothes."
-        description="Pick photos of you standing and facing the camera, arms by your sides. You check every piece before it is added."
+        description="Pick photos of you standing and facing the camera, or of one piece laid on a plain background. You check every piece before it is added."
       />
       <input
         ref={input}

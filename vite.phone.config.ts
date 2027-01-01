@@ -53,6 +53,8 @@ export default defineConfig({
     "import.meta.env.VITE_DEMO": JSON.stringify(demo ? "1" : ""),
   },
   assetsInclude: ["**/*.bin"],
+  // The clothes finder's worker loads its parts on demand, which needs module format.
+  worker: { format: "es" },
   plugins: [react(), tailwindcss(), demo && oneFile],
   resolve: {
     alias: [

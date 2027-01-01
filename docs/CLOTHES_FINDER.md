@@ -8,9 +8,11 @@ Status: built and tested in desktop Chromium. **Not yet tried on a real phone or
 
 1. On `/upload`, the person picks up to 40 photos at a time.
 2. `garment-models.ts` runs two Google MediaPipe models in the browser: one labels clothes, skin and accessories; the other finds body points.
+   `garment-finder.ts` runs all of this in a background worker (`garment-worker.ts`), so the page doesn't freeze. It falls back to the page
+   where a worker can't start. On a OnePlus 5T a photo took about 10 seconds on the page, and the worker doesn't make the reading itself faster.
 3. `garment-vision.ts` does the rest in ordinary code: splits top from bottom where the cloth changes, finds shoes, hats and bags,
    and suggests a name, category, colour and pattern.
-4. `garment-finder.ts` cuts each piece from the real photo. Pixels are kept or removed, with one exception: on a plain top or dress, a gap of up
+4. `garment-cut.ts` cuts each piece from the real photo. Pixels are kept or removed, with one exception: on a plain top or dress, a gap of up
    to 30% of the chest (a hand, a strap) is filled with the cloth colour around it. Hair lying over a
    mostly one-colour top is filled the same way, so part of a print under it is lost. The card says so, and the original photo is kept.
 5. Pieces that would be hard to recognise are set aside as unclear: seated or bent poses, slivers, covered garments, partly seen shoes.
@@ -58,7 +60,9 @@ Known limits:
   and ethnic wear need the category changed by hand. Watches, belts, glasses and jewellery are not found.
 - A dress can be split in two, and matching separates can be read as a dress.
 - Pattern is only ever suggested as "Solid"; anything else is left blank.
-- Someone must be wearing the clothes. For flat photos of one garment, use the ordinary upload.
+- Without a person, only one piece on a plain backdrop can be read (`garment-backdrop.ts`). Uneven light and soft shadows are fine; a busy room is refused.
+  The type is guessed from the outline and the card says so. Checked on drawn and composed pictures, not yet on real flat photos.
+  Cloth close to the backdrop's own colour loses parts of its edge, and gaps enclosed by the piece keep the backdrop.
 
 About 1.1 seconds a photo on a desktop processor. Not measured on a phone.
 

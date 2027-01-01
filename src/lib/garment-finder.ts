@@ -1,76 +1,59 @@
-import { decodeUpright, toBlob } from "@/lib/atelier";
-import { readScene } from "@/lib/garment-models";
-import { isSmall, visibleRect } from "@/lib/garment-pieces";
-import { findPieces, type Scene, type SeenPiece } from "@/lib/garment-vision";
+import type { CutPiece } from "@/lib/garment-scan";
 
+export type { CutPiece };
 export const MAX_FINDER_PHOTOS = 40;
 
-export type CutPiece = Omit<SeenPiece, "alpha" | "slot" | "patch"> & {
-  cutout: Blob;
-  /** Size in pixels, used to prefer the clearest copy of a repeated piece. */
-  pixels: number;
-  /** True when a small covered area was filled with the surrounding plain cloth. */
-  patched: boolean;
-  small: boolean;
-};
+type Reply = { ready?: true; id?: number; found?: CutPiece[] | null; error?: string };
+type Ask = (file?: File) => Promise<CutPiece[] | null>;
+let helper: Promise<Ask> | undefined;
 
-/**
- * Cuts one piece out of the real photo. Pixels are kept or removed; the only thing ever painted is
- * plain cloth over a small gap left by a hand, and the card says so.
- */
-function cutOut(photo: HTMLCanvasElement, scene: Scene, { alpha, patch }: SeenPiece) {
-  const seen = visibleRect(alpha, scene.width, scene.height);
-  if (!seen) return null;
-  const mask = document.createElement("canvas");
-  mask.width = scene.width;
-  mask.height = scene.height;
-  const pixels = new ImageData(scene.width, scene.height);
-  for (let i = 0; i < alpha.length; i++) pixels.data[i * 4 + 3] = alpha[i]!;
-  mask.getContext("2d")!.putImageData(pixels, 0, 0);
-
-  const sx = scene.crop.width / scene.width;
-  const sy = scene.crop.height / scene.height;
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(seen.width * sx));
-  canvas.height = Math.max(1, Math.round(seen.height * sy));
-  const ctx = canvas.getContext("2d")!;
-  ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(mask, seen.x, seen.y, seen.width, seen.height, 0, 0, canvas.width, canvas.height);
-  ctx.globalCompositeOperation = "source-in";
-  ctx.drawImage(photo, -(scene.crop.x + seen.x * sx), -(scene.crop.y + seen.y * sy));
-  if (patch) {
-    mask
-      .getContext("2d")!
-      .putImageData(new ImageData(new Uint8ClampedArray(patch), scene.width), 0, 0);
-    ctx.globalCompositeOperation = "source-atop";
-    ctx.drawImage(mask, seen.x, seen.y, seen.width, seen.height, 0, 0, canvas.width, canvas.height);
-  }
-  return canvas;
+/** Starts the background worker. A browser that can't run it does the work on the page instead. */
+function start(): Promise<Ask> {
+  return new Promise((resolve) => {
+    const onPage = () =>
+      resolve(async (file) => {
+        if (file) return (await import("@/lib/garment-scan")).scanPhoto(file);
+        await (await import("@/lib/garment-models")).loadModels();
+        return null;
+      });
+    let worker: Worker;
+    try {
+      worker = new Worker(new URL("./garment-worker.ts", import.meta.url), { type: "module" });
+    } catch {
+      return onPage();
+    }
+    const open = new Map<number, [(found: CutPiece[] | null) => void, (error: Error) => void]>();
+    let next = 0;
+    worker.onmessage = ({ data }: MessageEvent<Reply>) => {
+      if (data.ready)
+        return resolve(
+          (file) =>
+            new Promise((done, fail) => {
+              open.set(++next, [done, fail]);
+              worker.postMessage({ id: next, file });
+            }),
+        );
+      const [done, fail] = open.get(data.id!) ?? [];
+      open.delete(data.id!);
+      if (data.error) fail?.(new Error(data.error));
+      else done?.(data.found ?? null);
+    };
+    worker.onerror = (event) => {
+      console.error("The finder's worker stopped.", event.message);
+      worker.terminate();
+      // Before it was ready this falls back to the page. Later, the next photo starts a new one.
+      onPage();
+      helper = undefined;
+      open.forEach(([, fail]) => fail(new Error("This photo could not be read. Try it again.")));
+      open.clear();
+    };
+  });
 }
 
-/** Everything here happens in this browser. The photo is not uploaded. */
-export async function findGarments(file: File): Promise<CutPiece[]> {
-  let photo: HTMLCanvasElement;
-  try {
-    photo = await decodeUpright(file);
-  } catch {
-    throw new Error("This photo could not be opened. Export it as JPG and try again.");
-  }
-  const scene = await readScene(photo);
-  if (!scene)
-    throw new Error("Nobody could be seen clearly. Use a photo of someone wearing the clothes.");
-  const cut: CutPiece[] = [];
-  for (const seen of findPieces(scene)) {
-    const { alpha: _alpha, slot: _slot, patch, ...piece } = seen;
-    const canvas = cutOut(photo, scene, seen);
-    if (!canvas) continue;
-    cut.push({
-      ...piece,
-      patched: !!patch,
-      cutout: await toBlob(canvas, "image/png"),
-      pixels: canvas.width * canvas.height,
-      small: isSmall(canvas),
-    });
-  }
-  return cut;
-}
+const ask: Ask = async (file) => (await (helper ??= start()))(file);
+
+/** Gets the models ready ahead of the first photo. */
+export const prepareFinder = async () => void (await ask());
+
+/** The pieces in one photo. It stays on this device, and the page stays responsive meanwhile. */
+export const findGarments = async (file: File) => (await ask(file)) ?? [];

@@ -106,7 +106,7 @@ assert.equal(modelDownloads, 2);
 
 // The same clothes again are offered but not ticked. A photo with nobody in it says so.
 await picker.setInputFiles([{ name: "again.jpg", mimeType: "image/jpeg", buffer: jpg }, { name: "empty.jpg", mimeType: "image/jpeg", buffer: empty }]);
-await page.getByText("Nobody could be seen clearly.").waitFor({ timeout: 60000 });
+await page.getByText("Nothing could be made out.").waitFor({ timeout: 60000 });
 await page.getByText("Looks like another piece found here").first().waitFor();
 assert.equal(await cards.count(), found * 2);
 // A lunging pose makes a cutout nobody would recognise, so it is set aside and never ticked.
@@ -153,7 +153,33 @@ await page.reload();
 await page.getByRole("button", { name: /Find clothes in my photos/ }).click();
 await page.waitForTimeout(1500);
 assert.equal(modelDownloads, 2, "models are downloaded once");
+
+// The page keeps drawing while a photo is read, because the work happens in a background worker.
+await page.evaluate(() => {
+  window.gap = 0; let last = performance.now();
+  const tick = (now) => { window.gap = Math.max(window.gap, now - last); last = now; requestAnimationFrame(tick); };
+  requestAnimationFrame((now) => { last = now; tick(now); });
+});
+await picker.setInputFiles([{ name: "standing.jpg", mimeType: "image/jpeg", buffer: jpg }]);
+await cards.first().waitFor({ timeout: 60000 });
+const gap = await page.evaluate(() => window.gap);
+assert.ok(gap < 400, `the page froze for ${Math.round(gap)} ms`);
+assert.equal(page.workers().length, 1);
+
+// One piece lying on an unevenly lit sheet is cut out too, without a person in the photo.
+const flat = Buffer.from(await page.evaluate(() => {
+  const c = document.createElement("canvas"); c.width = 800; c.height = 1000;
+  const x = c.getContext("2d"), light = x.createLinearGradient(0, 0, 800, 1000);
+  light.addColorStop(0, "#d8d2c4"); light.addColorStop(1, "#a39b8c");
+  x.fillStyle = light; x.fillRect(0, 0, 800, 1000);
+  x.shadowColor = "#0006"; x.shadowBlur = 20; x.shadowOffsetX = x.shadowOffsetY = 10; x.fillStyle = "#b2262e";
+  x.beginPath(); [[250, 200], [550, 200], [720, 320], [640, 440], [550, 380], [550, 820], [250, 820], [250, 380], [160, 440], [80, 320]].forEach((p) => x.lineTo(...p)); x.fill();
+  return c.toDataURL("image/jpeg", 0.9).split(",")[1];
+}), "base64");
+await picker.setInputFiles([{ name: "flat.jpg", mimeType: "image/jpeg", buffer: flat }]);
+await page.getByText("Red T-shirt", { exact: true }).waitFor({ timeout: 60000 });
+await page.screenshot({ path: `${out}/finder-flat.png` });
 assert.deepEqual(errors, []);
 console.log("other hosts contacted:", [...new Set(outside.map((r) => r.split(" ")[1].split("/")[0]))].join(", "));
-console.log("PASS: finding and cutting with the real models, repeats, empty photo, edge tidy, partial save failure, one download, nothing uploaded before saving.");
+console.log("PASS: finding and cutting with the real models, repeats, empty photo, edge tidy, partial save failure, one download, a responsive page, a piece laid flat, nothing uploaded before saving.");
 await browser.close();

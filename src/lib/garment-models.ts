@@ -1,6 +1,7 @@
 import type { ImageSegmenter, NormalizedLandmark, PoseLandmarker } from "@mediapipe/tasks-vision";
-import wasmLoader from "@mediapipe/tasks-vision/vision_wasm_internal.js?url";
-import wasmBinary from "@mediapipe/tasks-vision/vision_wasm_internal.wasm?url";
+import wasmLoader from "@mediapipe/tasks-vision/vision_wasm_module_internal.js?url";
+import wasmBinary from "@mediapipe/tasks-vision/vision_wasm_module_internal.wasm?url";
+import { context, makeCanvas, type Canvas } from "@/lib/canvas";
 import type { Scene } from "@/lib/garment-vision";
 
 /**
@@ -25,6 +26,8 @@ async function getModel(url: string): Promise<Uint8Array> {
 /** Longest edge of the scaled crop that the piece finder works on. */
 const WORK_EDGE = 640;
 
+const absolute = (path: string) => new URL(path, self.location.href).href;
+
 type Models = { segmenter: ImageSegmenter; pose: PoseLandmarker };
 let loading: Promise<Models> | undefined;
 
@@ -35,14 +38,20 @@ export function loadModels(): Promise<Models> {
       getModel(SEGMENTER),
       getModel(POSE),
     ]);
-    const files = { wasmLoaderPath: wasmLoader, wasmBinaryPath: wasmBinary };
-    const segmenter = await vision.ImageSegmenter.createFromOptions(files, {
+    // The library runs its loader as a classic script, which a module worker can't do. So the loader
+    // is imported here, and handed over again for each model because the library clears it.
+    const loader = (await import(/* @vite-ignore */ absolute(wasmLoader))) as { default: unknown };
+    const files = () => {
+      (globalThis as { ModuleFactory?: unknown }).ModuleFactory = loader.default;
+      return { wasmLoaderPath: "", wasmBinaryPath: absolute(wasmBinary) };
+    };
+    const segmenter = await vision.ImageSegmenter.createFromOptions(files(), {
       baseOptions: { modelAssetBuffer: segmenterModel, delegate: "CPU" },
       runningMode: "IMAGE",
       outputCategoryMask: false,
       outputConfidenceMasks: true,
     });
-    const pose = await vision.PoseLandmarker.createFromOptions(files, {
+    const pose = await vision.PoseLandmarker.createFromOptions(files(), {
       baseOptions: { modelAssetBuffer: poseModel, delegate: "CPU" },
       runningMode: "IMAGE",
       numPoses: 3,
@@ -62,13 +71,9 @@ const height = (pose: NormalizedLandmark[]) => {
   return ys.length ? Math.max(...ys) - Math.min(...ys) : 0;
 };
 
-function draw(source: HTMLCanvasElement, r: Scene["crop"], w: number, h: number) {
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  canvas
-    .getContext("2d", { willReadFrequently: true })!
-    .drawImage(source, r.x, r.y, r.width, r.height, 0, 0, w, h);
+function draw(source: Canvas, r: Scene["crop"], w: number, h: number) {
+  const canvas = makeCanvas(w, h);
+  context(canvas).drawImage(source, r.x, r.y, r.width, r.height, 0, 0, w, h);
   return canvas;
 }
 
@@ -104,7 +109,7 @@ function resample(
 }
 
 /** Finds the most prominent person and labels clothes, skin and accessories. Null when nobody is found. */
-export async function readScene(photo: HTMLCanvasElement): Promise<Scene | null> {
+export async function readScene(photo: Canvas): Promise<Scene | null> {
   const { segmenter, pose } = await loadModels();
   const poses = pose.detect(photo);
   try {
@@ -171,7 +176,7 @@ export async function readScene(photo: HTMLCanvasElement): Promise<Scene | null>
       width: w,
       height: h,
       crop,
-      rgba: canvas.getContext("2d")!.getImageData(0, 0, w, h).data,
+      rgba: context(canvas).getImageData(0, 0, w, h).data,
       clothes: layers[0]!,
       skin: layers[1]!,
       other: layers[2]!,

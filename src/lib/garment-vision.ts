@@ -426,7 +426,7 @@ function findSeam(
 /* Describing a piece                                                */
 /* ---------------------------------------------------------------- */
 
-function describeColor(lab: Float32Array, mask: Mask) {
+export function describeColor(lab: Float32Array, mask: Mask) {
   const tally = new Map<string, number>();
   let n = 0;
   for (let i = 0; i < mask.length; i += 2) {
@@ -451,7 +451,7 @@ function describeColor(lab: Float32Array, mask: Mask) {
 }
 
 /** Only answers when the evidence is clear; otherwise the pattern is left for the person. */
-function describePattern(lab: Float32Array, mask: Mask, w: number, h: number) {
+export function describePattern(lab: Float32Array, mask: Mask, w: number, h: number) {
   // Compare each pixel with its surroundings, which cancels folds and shading.
   const r = 6;
   let n = 0;
@@ -907,10 +907,6 @@ export function findPieces(scene: Scene): SeenPiece[] {
     return Math.max(wide, tall) * toPhoto > 110 && count(mask) / (wide * tall) > 0.42;
   };
 
-  const lowest = (mask: Mask) => {
-    for (let i = size - 1; i >= 0; i--) if (mask[i]) return Math.floor(i / w);
-    return 0;
-  };
   const arms = [skinAlong(le, lw, 0.1, 0.7), skinAlong(re, rw, 0.1, 0.7)];
   const bareArms = arms.reduce((s, a) => s + a.skin, 0) > arms.reduce((s, a) => s + a.dressed, 0);
   const cutOff = (mask: Mask) => {
@@ -927,7 +923,11 @@ export function findPieces(scene: Scene): SeenPiece[] {
       (mask) => facing && straightLegs && filled(mask, chest) > 0.8,
     );
   else {
-    const long = lowest(top) > hip.y + (knee.y - hip.y) * 0.55 && inside(knee, 0.3);
+    // A coat is still wide above the knee. A stray strip of shadow or a tied sleeve is not.
+    const low = Math.round(hip.y + (knee.y - hip.y) * 0.55);
+    let across = 0;
+    for (let x = 0; x < w; x++) across += low >= 0 && low < h ? top[low * w + x]! : 0;
+    const long = inside(knee, 0.3) && across > girth * 0.55;
     add(
       "top",
       top,
@@ -995,8 +995,16 @@ export function findPieces(scene: Scene): SeenPiece[] {
     if (!shoes[i] && scene.other[i]! > 0.5 && scene.other[i]! > scene.clothes[i]!) extras[i] = 1;
   const nose = marks[0]!;
   const ears = Math.max(torso * 0.16, Math.abs(marks[7]!.x - marks[8]!.x));
+  // A hat ends above the eyes. Hair and face below its brim would change its colour.
+  const brow = Math.min(nose.y, (marks[2]!.y + marks[5]!.y) / 2) - ears * 0.12;
   const hat = extras.map((v, i) =>
-    v && Math.floor(i / w) < nose.y && Math.abs((i % w) - nose.x) < ears * 1.6 ? 1 : 0,
+    v &&
+    Math.floor(i / w) < brow &&
+    scene.hair[i]! < 0.3 &&
+    scene.skin[i]! < 0.3 &&
+    Math.abs((i % w) - nose.x) < ears * 1.6
+      ? 1
+      : 0,
   );
   add("hat", hat, () => "Caps", false, compact);
   const bag = extras.map((v, i) => {
