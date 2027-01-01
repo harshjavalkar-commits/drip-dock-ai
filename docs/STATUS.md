@@ -38,7 +38,7 @@ Plans saved east of UTC before the fix may sit one day early. They were not chan
 | Phone display that stays on | Done, tested in an emulated phone. **Not tried on a real phone** |
 | Upload: camera, gallery, drop, paste, up to 12 at a time | Working, tested |
 | Background removal | **Partial.** Lifts plain backdrops only, plus an erase brush. No garment detection |
-| Automatic category, colour and other details | Missing. Entered by hand |
+| Clothes finder: pieces, category and colour from everyday photos | Built, tested on desktop. Coarse categories, no layers. See [CLOTHES_FINDER.md](CLOTHES_FINDER.md) |
 | Garment details, search, filters, favourites | Working. Secondary colours, size and subcategory missing |
 | Sorting, archive, bulk edit, several photos per item, duplicate detection | Missing |
 | Dock Studio: drag, resize, rotate, multi-select, group, layers, lock, guides, grid, zoom, undo, text, sizes, backgrounds | Done. Tested, except grid snapping and pinch zoom |

@@ -24,6 +24,10 @@ export async function saveSticker(input: {
   sticker: Blob;
   name: string;
   category: string;
+  color?: string | null;
+  pattern?: string | null;
+  /** Set when an earlier piece from the same photo already stored the original. */
+  originalPath?: string | null;
 }) {
   validatePhoto(input.original);
   const folder = `${input.userId}/${crypto.randomUUID()}`;
@@ -36,7 +40,7 @@ export async function saveSticker(input: {
         "image/heif": "heif",
       } as Record<string, string>
     )[input.original.type] ?? "jpg";
-  const originalPath = `${folder}/original.${ext}`;
+  const originalPath = input.originalPath ?? `${folder}/original.${ext}`;
   const stickerFilePath = `${folder}/sticker.png`;
   const uploaded: string[] = [];
   try {
@@ -44,6 +48,7 @@ export async function saveSticker(input: {
       [originalPath, input.original],
       [stickerFilePath, input.sticker],
     ] as const) {
+      if (path === input.originalPath) continue;
       const { error } = await supabase.storage
         .from("wardrobe")
         .upload(path, blob, { contentType: blob.type, upsert: false });
@@ -56,6 +61,8 @@ export async function saveSticker(input: {
         user_id: input.userId,
         name: input.name.trim(),
         category: input.category,
+        ...(input.color ? { color: input.color } : {}),
+        ...(input.pattern ? { pattern: input.pattern } : {}),
         image_url: stickerFilePath,
         original_image_url: originalPath,
         extracted_image_url: stickerFilePath,

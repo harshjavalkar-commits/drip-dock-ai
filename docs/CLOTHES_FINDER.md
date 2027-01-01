@@ -1,0 +1,68 @@
+# Clothes finder
+
+Adds a wardrobe from everyday outfit photos, so nobody has to photograph each garment. Free: no key, no server, no cost per photo.
+
+Status: built and tested in desktop Chromium. **Not yet tried on a real phone or with the owner's own photos.**
+
+## How it works
+
+1. On `/upload`, the person picks up to 40 photos at a time.
+2. `garment-models.ts` runs two Google MediaPipe models in the browser: one labels clothes, skin and accessories; the other finds body points.
+3. `garment-vision.ts` does the rest in ordinary code: splits top from bottom where the cloth changes, finds shoes, hats and bags,
+   and suggests a name, category, colour and pattern.
+4. `garment-finder.ts` cuts each piece from the real photo. Pixels are kept or removed, never redrawn.
+5. The person reviews every piece. Only ticked pieces are saved.
+
+- Likely repeats, within the batch or against the wardrobe, are shown but not ticked. This compares category, colour and pattern only.
+- **Tidy edges** opens the erase brush for any piece.
+- Pieces from one photo share one stored original. **Any future "delete photos with the garment" work must check that no other
+  piece still uses the file.**
+
+## How good it is
+
+Measured on 100 labelled photos from the Fashionpedia validation set. Rules were tuned on 40 others, though one rule (trousers that taper) came from looking at this set. A match means at least half
+overlap with the hand-drawn outline. These are mostly fashion and street photos of women, so expect different results on others.
+
+| Piece | Found |
+| --- | --- |
+| Dress or jumpsuit | 35 of 42 |
+| Trousers, jeans, shorts, skirt | 41 of 53 |
+| Top worn without a layer over it | 23 of 31 |
+| Jacket, coat or other outer layer | 20 of 27 |
+| Any top, including ones under a jacket | 28 of 60 |
+| Shoes | 23 of 61 |
+| Hat | 5 of 5 |
+| Bag | 3 of 13 |
+
+These count finding the piece, not naming its category correctly.
+
+Known limits:
+
+- **Layers are not separated.** A shirt under an open jacket comes out as one piece.
+- Categories are coarse: T-shirt, shirt, coat, dress, skirt, shorts, jeans, trousers, shoes, cap, bag. Hoodies, sweaters, jackets, polos
+  and ethnic wear need the category changed by hand. Watches, belts, glasses and jewellery are not found.
+- A dress can be split in two, and matching separates can be read as a dress.
+- Pattern is only ever suggested as "Solid"; anything else is left blank.
+- Someone must be wearing the clothes. For flat photos of one garment, use the ordinary upload.
+
+About 1.1 seconds a photo on a desktop processor. Not measured on a phone.
+
+## Privacy and licences
+
+- Photos are not uploaded to be read. The browser test checks that nothing is sent before the person saves.
+- MediaPipe reports usage and performance metrics to Google, not photos. Its README asks apps to obtain consent where the law requires it.
+  The screen tells people; review this before a public launch.
+- The models come from Google's model host on first use (about 26 MB, plus a 14 MB program file) and are then kept in the browser's cache.
+- MediaPipe and the clothes model are Apache 2.0. Google does not publish what the clothes model was trained on.
+- Rejected: `segformer_b2_clothes` (its licence bars commercial use), and `yolos-fashionpedia` (MIT, but its training images carry separate
+  terms from several photo sites).
+- Fashionpedia was used only to measure. None of its images or labels are in this repository.
+
+## Why not Google Photos Wardrobe or Gemini
+
+- Wardrobe: no API or bulk export was found (checked 2026-12-31), and its item pictures are AI redrawings.
+- Gemini: the paid version was built first and replaced because the owner wanted a free one. It is in Git at `7e677ff`.
+
+## Tests
+
+`npm test` covers splitting, colours and repeats on drawn figures. `node tests/finder-smoke.mjs` runs the real models against a local dev server.
