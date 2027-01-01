@@ -13,6 +13,12 @@ import { DEMO } from "@/lib/native";
 import { CATEGORIES } from "@/lib/wardrobe";
 import { MAX_IMPORT_FILES, saveSticker, validatePhoto } from "@/lib/stickers";
 
+/** iPhones and iPads. A newer iPad calls itself a Mac. */
+const APPLE_TOUCH =
+  typeof navigator !== "undefined" &&
+  /iPhone|iPad|Macintosh/.test(navigator.userAgent) &&
+  navigator.maxTouchPoints > 1;
+
 export const Route = createFileRoute("/_authenticated/upload")({
   head: () => ({ meta: [{ title: "Add a piece — DripDock" }] }),
   component: UploadPage,
@@ -191,21 +197,23 @@ function UploadPage() {
               </button>
               <GooglePhotosImport onFiles={addFiles} />
             </div>
-            <div className="mt-6 border-t pt-5 text-xs leading-relaxed text-muted-foreground">
-              <strong className="font-medium text-foreground">An iPhone shortcut</strong>
-              <p className="mt-1">
-                In Photos, hold a garment to lift it, tap Copy, then paste here. Best with a photo
-                of the garment on its own.
-              </p>
-              <textarea
-                aria-label="Paste a garment cutout"
-                placeholder="Tap here, then Paste"
-                className="mt-3 h-12 w-full resize-none rounded-xl border bg-background px-3 py-3"
-                onChange={(e) => {
-                  e.currentTarget.value = "";
-                }}
-              />
-            </div>
+            {APPLE_TOUCH && (
+              <div className="mt-6 border-t pt-5 text-xs leading-relaxed text-muted-foreground">
+                <strong className="font-medium text-foreground">An iPhone shortcut</strong>
+                <p className="mt-1">
+                  In Photos, hold a garment to lift it, tap Copy, then paste here. Best with a photo
+                  of the garment on its own.
+                </p>
+                <textarea
+                  aria-label="Paste a garment cutout"
+                  placeholder="Tap here, then Paste"
+                  className="mt-3 h-12 w-full resize-none rounded-xl border bg-background px-3 py-3"
+                  onChange={(e) => {
+                    e.currentTarget.value = "";
+                  }}
+                />
+              </div>
+            )}
           </div>
         </div>
       ) : (

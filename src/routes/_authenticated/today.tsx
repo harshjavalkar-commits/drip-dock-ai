@@ -194,12 +194,18 @@ function TodayDisplay() {
             </button>
           </nav>
           {native && (
-            <button
-              className="mx-auto mt-3 block min-h-11 rounded-full border border-white/25 px-5 text-sm"
-              onClick={() => native?.openScreenSaver()}
-            >
-              Show this whenever the phone is charging
-            </button>
+            <div className="mt-3 text-center">
+              <button
+                className="min-h-11 rounded-full border border-white/25 px-5 text-sm"
+                onClick={() => native?.openScreenSaver()}
+              >
+                Show this whenever the phone is charging
+              </button>
+              <p className="mx-auto mt-2 max-w-xs text-xs text-muted-foreground">
+                In the settings that open, choose DripDock. Then tap &ldquo;When to start&rdquo; and
+                pick &ldquo;While charging&rdquo;.
+              </p>
+            </div>
           )}
           <p className="mt-3 text-center text-xs text-muted-foreground" role="status">
             {wake.state === "on"

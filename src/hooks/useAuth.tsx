@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Session, User } from "@supabase/supabase-js";
+import { forgetFabrics } from "@/lib/fabric-store";
 import { supabase } from "@/lib/supabase";
 
 export function useAuth() {
@@ -13,7 +14,8 @@ export function useAuth() {
       setSession(data.session);
       setLoading(false);
     });
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, next) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, next) => {
+      if (event === "SIGNED_OUT") void forgetFabrics();
       setSession(next);
       setLoading(false);
     });

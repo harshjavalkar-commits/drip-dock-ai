@@ -18,9 +18,15 @@ export type Recipe = {
   print: number | null;
 };
 
-const apart = (a: Point, b: Point) =>
+const apart = (a: Point, b: Point) => away(a, 0, b);
+/** The same for entry `i` of a list of colours, without making an object for every pixel. */
+function away(list: ArrayLike<number>, i: number, b: Point) {
   // Lightness counts for less: folds and shade change it, and the cloth is still the same.
-  Math.hypot((a[0] - b[0]) * 0.3, a[1] - b[1], a[2] - b[2]);
+  const l = (list[i * 3]! - b[0]) * 0.3;
+  const p = list[i * 3 + 1]! - b[1];
+  const q = list[i * 3 + 2]! - b[2];
+  return Math.sqrt(l * l + p * p + q * q); // Math.hypot is many times slower.
+}
 
 function spread(values: Float32Array, w: number, h: number, r: number) {
   let from = values;
@@ -55,21 +61,25 @@ function colours(lab: Float32Array, rgb: Uint8ClampedArray, pixels: number[]): G
   while (centres.length < 7) {
     let far = 0;
     some.forEach((i, k) => {
-      gap[k] = Math.min(gap[k]!, apart(at(i), centres.at(-1)!));
+      gap[k] = Math.min(gap[k]!, away(lab, i, centres.at(-1)!));
       if (gap[k]! > gap[far]!) far = k;
     });
     if (gap[far]! < 9) break;
     centres.push(at(some[far]!));
   }
-  const nearest = (p: Point, list: Point[]) => {
+  const nearest = (i: number) => {
     let best = 0;
-    for (let c = 1; c < list.length; c++) if (apart(p, list[c]!) < apart(p, list[best]!)) best = c;
+    let least = Infinity;
+    centres.forEach((c, k) => {
+      const d = away(lab, i, c);
+      if (d < least) [least, best] = [d, k];
+    });
     return best;
   };
   let sets: number[][] = [];
   for (let round = 0; round < 8; round++) {
     sets = centres.map(() => []);
-    for (const i of some) sets[nearest(at(i), centres)]!.push(i);
+    for (const i of some) sets[nearest(i)]!.push(i);
     sets.forEach((set, c) => {
       if (!set.length) return;
       centres[c] = [0, 1, 2].map(
@@ -127,7 +137,8 @@ function shaded(cloth: Point, other: Point) {
 
 const plain = (width: number, height: number, c: Point): Pixels => {
   const data = new Uint8ClampedArray(width * height * 4);
-  for (let i = 0; i < width * height; i++) data.set([c[0], c[1], c[2], 255], i * 4);
+  data.set([c[0], c[1], c[2], 255]);
+  for (let done = 4; done < data.length; done *= 2) data.copyWithin(done, 0, done);
   return { data, width, height };
 };
 
@@ -162,7 +173,10 @@ export function readRecipe(
   const inner: number[] = [];
   for (let i = 0; i < size; i++) {
     if (!solid[i]) continue;
-    lab.set(toLab(data[i * 4]!, data[i * 4 + 1]!, data[i * 4 + 2]!), i * 3);
+    const p = toLab(data[i * 4]!, data[i * 4 + 1]!, data[i * 4 + 2]!);
+    lab[i * 3] = p[0];
+    lab[i * 3 + 1] = p[1];
+    lab[i * 3 + 2] = p[2];
     if (near[i]! > 0.98) inner.push(i);
   }
   if (inner.length < 150) return null;
@@ -196,12 +210,16 @@ export function readRecipe(
     print,
   });
   const cloth = () => plain(W, H, main.rgb);
+  const bare = () => {
+    const sheet = cloth();
+    return done("plain", sheet, sheet);
+  };
 
   // --- Where is the cloth not in its main colour? ---
   const differs = new Float32Array(size);
   let other = 0;
   for (const i of inner)
-    if (apart(at(i), main.at) > 11) {
+    if (away(lab, i, main.at) > 11) {
       differs[i] = 1;
       other++;
     }
@@ -223,7 +241,8 @@ export function readRecipe(
   const busy = cells.filter((c) => c.busy);
   const many = (list: unknown[]) => cells.length >= 4 && list.length > cells.length * 0.6;
   // Brocade, lace and knits: one colour, but light and dark close together everywhere.
-  const light = Float32Array.from(solid, (v, i) => (v ? lab[i * 3]! : 0));
+  const light = new Float32Array(size);
+  for (let i = 0; i < size; i++) light[i] = lab[i * 3]!;
   const r = Math.max(2, Math.round(tall / 110));
   const level = spread(light, w, h, r);
   const share = spread(solid, w, h, r);
@@ -253,7 +272,7 @@ export function readRecipe(
     );
     if (stripes && second && two > 0.85) {
       const { nx, ny, period, offset, share } = stripes(
-        (i) => apart(at(i), second.at) < apart(at(i), main.at),
+        (i) => away(lab, i, second.at) < away(lab, i, main.at),
       );
       if (period) {
         const out = cloth();
@@ -274,7 +293,7 @@ export function readRecipe(
   }
 
   // --- A print or logo: odd colours in one place, away from the edges. ---
-  if (part === "bottom" || other < inner.length * 0.002) return done("plain", cloth(), cloth());
+  if (part === "bottom" || other < inner.length * 0.002) return bare();
   const join = spread(differs, w, h, Math.max(1, Math.round(tall / 45)));
   const seen = new Uint8Array(size);
   const marks: number[][] = [];
@@ -300,7 +319,7 @@ export function readRecipe(
     // Necklines, belts and hands reach the outline. A print does not.
     if (own.length > inner.length * 0.0012 && rim < Math.sqrt(own.length)) marks.push(own);
   }
-  if (!marks.length) return done("plain", cloth(), cloth());
+  if (!marks.length) return bare();
   const ink = marks.flat();
   // Buttons, stray hair and shadows come in other colours than the print itself.
   const inks = colours(lab, data, ink).filter(
@@ -311,12 +330,12 @@ export function readRecipe(
       // Dark marks on a jacket are buttons, buckles and the shade under a lapel.
       (part === "top" || g.at[0] > main.at[0] + 12),
   );
-  if (!inks.length) return done("plain", cloth(), cloth());
+  if (!inks.length) return bare();
 
   const front = cloth();
   const printed = new Float32Array(size);
   const which = new Uint8Array(size);
-  const reach = spread(Float32Array.from(differs), w, h, 1);
+  const reach = spread(differs, w, h, 1);
   const own = new Set(ink);
   let x0 = w;
   let x1 = 0;
@@ -344,7 +363,7 @@ export function readRecipe(
       x1 = Math.max(x1, i % w);
     }
   }
-  if (x1 <= x0) return done("plain", cloth(), cloth());
+  if (x1 <= x0) return bare();
   // Middle of the body at the height of the print, from the rows below the arms.
   const centre = mid(rows(0.45, 0.9).map(([l, r]) => (l + r) / 2));
   // Keep the whole print on the front of the shape, clear of the armholes.
@@ -492,7 +511,7 @@ function tile(
   for (let i = 0; i < light.length; i++) light[i] = inside[i] ? lab[i * 3]! : 0;
   const soft = Math.max(3, Math.round(tall / 16));
   const level = spread(light, w, h, soft);
-  const weight = spread(Float32Array.from(inside), w, h, soft);
+  const weight = spread(new Float32Array(inside), w, h, soft);
   for (let side = Math.round(tall * 0.34); side >= Math.max(10, tall * 0.1); side -= 3) {
     let best: [number, number] | null = null;
     let least = Infinity;

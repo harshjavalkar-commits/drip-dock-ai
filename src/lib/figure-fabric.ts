@@ -104,6 +104,7 @@ export const PRINT: Record<string, [half: number, bottom: number, top: number]> 
 /** Steps of the neckline, and how far from the middle the last one is, in metres. */
 export const CUT_STEPS = 14;
 export const CUT_REACH = 0.168;
+const NO_SLEEVES = /sleeveless|tank|cami|strap|halter|vest/i;
 /** Necklines never go lower than this, whatever the photo suggests. */
 const LOWEST = 1.085;
 const WIDTH = 256;
@@ -124,7 +125,10 @@ const smooth = (values: number[], reach: number) =>
   });
 
 export function readFabric(image: ImageBitmap, item: Garment): Fabric {
-  const scale = Math.min(1, 512 / Math.max(image.width, image.height));
+  const base = SHAPES[item.category] ?? "";
+  const area = PRINT[base];
+  // Shoes and accessories only take a colour from the photo, so a small copy is enough.
+  const scale = Math.min(1, (area ? 512 : 128) / Math.max(image.width, image.height));
   const w = Math.max(1, Math.round(image.width * scale));
   const h = Math.max(1, Math.round(image.height * scale));
   const source = document.createElement("canvas");
@@ -164,8 +168,6 @@ export function readFabric(image: ImageBitmap, item: Garment): Fabric {
     );
 
   const slot = slotOf(item.category);
-  const base = SHAPES[item.category] ?? "";
-  const area = PRINT[base];
   const [half, low, high] = area ?? [0.19, 0.67, 1.25];
   // Near the middle, the shader spreads the picture a little narrower than the shape is.
   const recipe = readRecipe(
@@ -244,7 +246,7 @@ export function readFabric(image: ImageBitmap, item: Garment): Fabric {
   /** Sleeves stick out past the body. Their depth in the photo gives their length. */
   function readCut(): Cut {
     const sleeved = range(0.04, 0.5).filter((i) => wide(i) > waist * 1.13);
-    const named = /sleeveless|tank|cami|strap|halter|vest/i.test(item.name ?? "");
+    const named = NO_SLEEVES.test(item.name ?? "");
     if (named || sleeved.length < tall * 0.06) return { ...NO_CUT, sleeveless: true };
     const depth = sleeved[sleeved.length - 1]! / tall;
     const drop = depth * (high - low) - (high - 1.15);
@@ -349,12 +351,16 @@ export function readFabric(image: ImageBitmap, item: Garment): Fabric {
     const peak = tops.indexOf(Math.max(...tops));
     const flat = tops[0]! > high - 0.03;
     if (cut.sleeveless && flat && tops.slice(0, 9).every((t) => t > high - 0.05)) {
-      // A straight top edge as wide as the body: no straps at all.
-      const edge = middle(range(0, 0.06).map(wide)) > waist * 0.72;
-      if (edge || /strapless|bandeau/i.test(item.name ?? "")) {
+      if (/strapless|bandeau|tube top/i.test(item.name ?? "")) {
         cut.front = tops.map((_, i) => 1.125 - (i / CUT_STEPS) * 0.02);
         cut.back = tops.map(() => 1.115);
-      }
+      } else if (
+        !NO_SLEEVES.test(item.name ?? "") &&
+        middle(range(0, 0.06).map(wide)) > waist * 0.72
+      )
+        // A straight top edge as wide as the body is far more often background left around a
+        // sleeved top than a strapless one, so only the name makes a garment strapless.
+        cut.sleeveless = false;
       return;
     }
     if (!cut.sleeveless && tops[0]! > 1.185) return; // An ordinary round neck

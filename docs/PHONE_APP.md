@@ -18,7 +18,8 @@ when a new APK is installed.
 
 1. Install the APK, open DripDock and sign in.
 2. Open **Phone display** from Home and choose **Show this whenever the phone is charging**. Android's screen saver
-   settings open. Choose **DripDock**, and set it to start while charging, docked or both. The wording differs by phone.
+   settings open. Choose **DripDock**, then set **When to start** to **While charging**. "While docked and charging" ignores an ordinary charger. The wording
+   differs by phone.
 3. Plug the phone in and let the screen turn off by itself.
 
 Some makers hide the screen saver setting. **Phone display** in the app still works there: it keeps the screen on

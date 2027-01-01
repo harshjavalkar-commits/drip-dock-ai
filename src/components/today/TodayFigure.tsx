@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { GarmentSticker } from "@/components/LookBoard";
+import { savedFabric, saveFabric } from "@/lib/fabric-store";
 import { FigureStage } from "@/lib/figure";
 import { plainFabric, readFabric, type Fabric } from "@/lib/figure-fabric";
 import type { FigureLook } from "@/lib/figure-look";
@@ -11,6 +12,8 @@ import type { ClothingItem } from "@/lib/wardrobe";
 async function loadFabric(item: ClothingItem): Promise<Fabric> {
   const path = stickerPath(item);
   if (!path) return plainFabric(item);
+  const saved = await savedFabric(path, item);
+  if (saved) return saved;
   try {
     const blob = path.startsWith("http")
       ? await fetch(path).then((r) => (r.ok ? r.blob() : null))
@@ -18,7 +21,9 @@ async function loadFabric(item: ClothingItem): Promise<Fabric> {
     if (!blob) return plainFabric(item);
     const image = await createImageBitmap(blob);
     try {
-      return readFabric(image, item);
+      const fabric = readFabric(image, item);
+      void saveFabric(path, item, fabric);
+      return fabric;
     } finally {
       image.close();
     }
