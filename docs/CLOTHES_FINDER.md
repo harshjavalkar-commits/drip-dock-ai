@@ -10,8 +10,11 @@ Status: built and tested in desktop Chromium. **Not yet tried on a real phone or
 2. `garment-models.ts` runs two Google MediaPipe models in the browser: one labels clothes, skin and accessories; the other finds body points.
 3. `garment-vision.ts` does the rest in ordinary code: splits top from bottom where the cloth changes, finds shoes, hats and bags,
    and suggests a name, category, colour and pattern.
-4. `garment-finder.ts` cuts each piece from the real photo. Pixels are kept or removed, never redrawn.
-5. The person reviews every piece. Only ticked pieces are saved.
+4. `garment-finder.ts` cuts each piece from the real photo. Pixels are kept or removed, with one exception: on a plain top or dress, a gap of up
+   to 30% of the chest (a hand, a strap) is filled with the cloth colour around it. The card says so, and the original photo is kept.
+5. Pieces that would be hard to recognise are set aside as unclear: seated or bent poses, slivers, covered garments, partly seen shoes.
+   They sit behind a "Show unclear pieces" button and are never ticked for the person.
+6. The person reviews every piece. Only ticked pieces are saved.
 
 - Likely repeats, within the batch or against the wardrobe, are shown but not ticked. This compares category, colour and pattern only.
 - **Tidy edges** opens the erase brush for any piece.
@@ -20,17 +23,22 @@ Status: built and tested in desktop Chromium. **Not yet tried on a real phone or
 
 ## How good it is
 
+Of the pieces ticked for the person, 78 of 93 (84%) match a real garment; before the unclear check it was 137 of 198 (69%). The cost is that
+about half of the pieces found are set aside, including 63 that did match. Photos of someone standing, facing the camera, work best.
+
+The table counts every piece found, unclear ones included.
+
 Measured on 100 labelled photos from the Fashionpedia validation set. Rules were tuned on 40 others, though one rule (trousers that taper) came from looking at this set. A match means at least half
 overlap with the hand-drawn outline. These are mostly fashion and street photos of women, so expect different results on others.
 
 | Piece | Found |
 | --- | --- |
-| Dress or jumpsuit | 35 of 42 |
-| Trousers, jeans, shorts, skirt | 41 of 53 |
+| Dress or jumpsuit | 34 of 42 |
+| Trousers, jeans, shorts, skirt | 42 of 53 |
 | Top worn without a layer over it | 23 of 31 |
 | Jacket, coat or other outer layer | 20 of 27 |
-| Any top, including ones under a jacket | 28 of 60 |
-| Shoes | 23 of 61 |
+| Any top, including ones under a jacket | 29 of 60 |
+| Shoes | 25 of 61 |
 | Hat | 5 of 5 |
 | Bag | 3 of 13 |
 
@@ -38,6 +46,7 @@ These count finding the piece, not naming its category correctly.
 
 Known limits:
 
+- Cutouts show clothes as worn, with their folds and pose. They are not flat catalogue pictures. Very dark clothes lose detail.
 - **Layers are not separated.** A shirt under an open jacket comes out as one piece.
 - Categories are coarse: T-shirt, shirt, coat, dress, skirt, shorts, jeans, trousers, shoes, cap, bag. Hoodies, sweaters, jackets, polos
   and ethnic wear need the category changed by hand. Watches, belts, glasses and jewellery are not found.

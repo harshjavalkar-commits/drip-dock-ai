@@ -30,8 +30,15 @@ export type SeenPiece = {
   partial: boolean;
   /** True when no visible line separates top and bottom, so the cut is a guess at the hips. */
   guessed: boolean;
+  /** False when the piece is too hidden, bent or small here to be recognised from its cutout. */
+  clear: boolean;
   /** 0 to 255 for every scene pixel. */
   alpha: Uint8ClampedArray;
+  /**
+   * Plain cloth filled in where a hand or strap covered it, as RGBA for every scene pixel, or null.
+   * It continues the colour around the gap and is always disclosed to the person.
+   */
+  patch: Uint8ClampedArray | null;
 };
 
 /* ---------------------------------------------------------------- */
@@ -148,6 +155,95 @@ export function mainAreas(
   }
   const least = Math.max(1, sizes.reduce((a, b) => Math.max(a, b), 0) * share);
   return mask.map((v, i) => (v && sizes[label[i]!]! >= least ? 1 : 0));
+}
+
+/** Averages each value with its neighbours, three times over, which is close to a Gaussian blur. */
+export function blur(values: Float32Array, w: number, h: number, radius: number): Float32Array {
+  let from = values;
+  const span = radius * 2 + 1;
+  for (let pass = 0; pass < 3; pass++) {
+    const across = new Float32Array(values.length);
+    for (let y = 0; y < h; y++) {
+      let sum = 0;
+      for (let x = -radius; x < w; x++) {
+        sum += x + radius < w ? from[y * w + x + radius]! : 0;
+        if (x - radius - 1 >= 0) sum -= from[y * w + x - radius - 1]!;
+        if (x >= 0) across[y * w + x] = sum / span;
+      }
+    }
+    const down = new Float32Array(values.length);
+    for (let x = 0; x < w; x++) {
+      let sum = 0;
+      for (let y = -radius; y < h; y++) {
+        sum += y + radius < h ? across[(y + radius) * w + x]! : 0;
+        if (y - radius - 1 >= 0) sum -= across[(y - radius - 1) * w + x]!;
+        if (y >= 0) down[y * w + x] = sum / span;
+      }
+    }
+    from = down;
+  }
+  return from;
+}
+
+/** Continues plain cloth across a gap by averaging the cloth around it, nearest first. */
+function fillCloth(rgba: Uint8ClampedArray, cloth: Mask, gap: Mask, w: number, h: number) {
+  const size = w * h;
+  // Widen the gap a little: pixels right beside a hand carry its shadow and colour.
+  const wide = blur(Float32Array.from(gap), w, h, 2);
+  const patch = new Uint8ClampedArray(size * 4);
+  const todo: number[] = [];
+  for (let i = 0; i < size; i++) if (wide[i]! > 0.02) todo.push(i);
+  const source = new Float32Array(size);
+  for (let i = 0; i < size; i++) source[i] = cloth[i] && wide[i]! < 0.01 ? 1 : 0;
+  const sums = new Float32Array(size * 4);
+  for (const radius of [3, 7, 15, 31]) {
+    const weight = blur(source, w, h, radius);
+    const colours = [0, 1, 2].map((k) =>
+      blur(
+        source.map((v, i) => v * rgba[i * 4 + k]!),
+        w,
+        h,
+        radius,
+      ),
+    );
+    // Close samples count for more, so shading carries on from the edge of the gap.
+    const say = 1 / (radius * radius);
+    for (const i of todo) {
+      for (let k = 0; k < 3; k++) sums[i * 4 + k]! += colours[k]![i]! * say;
+      sums[i * 4 + 3]! += weight[i]! * say;
+    }
+  }
+  for (const i of todo) {
+    const total = sums[i * 4 + 3]!;
+    if (total < 1e-7) continue;
+    for (let k = 0; k < 3; k++) patch[i * 4 + k] = sums[i * 4 + k]! / total;
+    patch[i * 4 + 3] = Math.min(1, wide[i]! * 3) * 255;
+  }
+  return patch;
+}
+
+/** How typical each colour is of an area, so printed and multicoloured cloth is handled too. */
+function palette(lab: Float32Array, pixels: number[]) {
+  const LEVELS = 9;
+  const SHADES = 15;
+  const bins = new Float32Array(LEVELS * SHADES * SHADES);
+  const cell = (i: number) => [
+    Math.min(LEVELS - 1, Math.max(0, Math.floor(lab[i * 3]! / 12))),
+    Math.min(SHADES - 1, Math.max(0, Math.floor((lab[i * 3 + 1]! + 60) / 8))),
+    Math.min(SHADES - 1, Math.max(0, Math.floor((lab[i * 3 + 2]! + 60) / 8))),
+  ];
+  for (const i of pixels) {
+    const [l, a, b] = cell(i) as [number, number, number];
+    for (let x = Math.max(0, l - 1); x <= Math.min(LEVELS - 1, l + 1); x++)
+      for (let y = Math.max(0, a - 1); y <= Math.min(SHADES - 1, a + 1); y++)
+        for (let z = Math.max(0, b - 1); z <= Math.min(SHADES - 1, b + 1); z++)
+          bins[(x * SHADES + y) * SHADES + z]! +=
+            1 / (1 + Math.abs(x - l) + Math.abs(y - a) + Math.abs(z - b)) / pixels.length;
+  }
+  return (i: number) => {
+    const [l, a, b] = cell(i) as [number, number, number];
+    return Math.log(bins[(l * SHADES + a) * SHADES + b]! + 0.004);
+  };
 }
 
 const distanceToLine = (x: number, y: number, a: Mark, b: Mark) => {
@@ -411,7 +507,9 @@ export function findPieces(scene: Scene): SeenPiece[] {
         const far = distanceToLine(x, y, heel, toe);
         // The model files most shoes under accessories, so those pixels are trusted further out.
         const accessory = scene.other[i]! > 0.35 && scene.other[i]! > scene.clothes[i]!;
-        if (accessory ? far < reach * 1.8 : cloth0[i] && y > ank.y && far < reach) shoes[i] = 1;
+        if (y < ank.y - reach * 0.6) continue;
+        if (accessory ? far < reach * 1.8 : cloth0[i] && y > heel.y - reach * 0.7 && far < reach)
+          shoes[i] = 1;
       }
   }
 
@@ -512,39 +610,80 @@ export function findPieces(scene: Scene): SeenPiece[] {
       ];
       const sleeve = Math.max(4, girth * 0.17);
       const rowAt = (x: number) => seam.path[Math.max(0, Math.min(right - left, x - left))]!;
-      // Colour either side of the line decides whether cloth by the arm is a sleeve or a hip.
-      const mean = (above: boolean) => {
-        const m = [0, 0, 0];
-        let n = 0;
-        for (let x = left; x <= right; x++)
-          for (let k = 2; k < reach * 3; k++) {
-            const y = rowAt(x) + (above ? -k : k);
-            const i = y * w + x;
-            if (y < 0 || y >= h || !body[i]) continue;
-            n++;
-            for (let c = 0; c < 3; c++) m[c]! += lab[i * 3 + c]!;
-          }
-        return m.map((v) => v / (n || 1));
+      // Learn what each garment looks like away from the line, then let colour settle the cloth
+      // near it: belts, untucked hems, and sleeves hanging beside the hips.
+      const sample = (a: number, b: number) => {
+        const pixels: number[] = [];
+        for (let y = Math.max(0, Math.round(a)); y < Math.min(h, b); y++)
+          for (let x = left; x <= right; x++) if (body[y * w + x]) pixels.push(y * w + x);
+        return pixels;
       };
-      const upper = mean(true);
-      const lower = mean(false);
-      const gap = (i: number, m: number[]) =>
-        Math.hypot((lab[i * 3]! - m[0]!) * 0.7, lab[i * 3 + 1]! - m[1]!, lab[i * 3 + 2]! - m[2]!);
+      const line = median([...seam.path]);
+      const above = sample(shoulder.y + torso * 0.15, line - reach);
+      const below = sample(line + reach, line + reach + thigh * 0.8);
+      const byColour = clear && above.length > 60 && below.length > 60;
+      let lean = new Float32Array(size);
+      if (byColour) {
+        const upper = palette(lab, above);
+        const lower = palette(lab, below);
+        for (let i = 0; i < size; i++) if (body[i]) lean[i] = upper(i) - lower(i);
+        lean = blur(lean, w, h, Math.max(1, Math.round(torso / 36))) as Float32Array<ArrayBuffer>;
+      }
+      const band = torso * 0.3;
       for (let y = 0; y < h; y++)
         for (let x = 0; x < w; x++) {
           const i = y * w + x;
           if (!body[i]) continue;
-          let isTop = y < rowAt(x);
-          if (!isTop && y < hip.y + thigh)
-            for (const [a, b] of forearms)
-              if (
-                b.seen > 0.4 &&
-                distanceToLine(x, y, a, b) < sleeve &&
-                (clear ? gap(i, upper) < gap(i, lower) : x < left || x > right)
-              )
-                isTop = true;
+          const over = rowAt(x) - y;
+          let isTop = over > 0;
+          const byArm =
+            y < hip.y + thigh &&
+            forearms.some(([a, b]) => b.seen > 0.4 && distanceToLine(x, y, a, b) < sleeve);
+          if (byColour && (byArm || Math.abs(over) < band))
+            // The further from the line, the more colour evidence it takes to change sides.
+            isTop = lean[i]! + (byArm ? 0 : (over / band) * 4) > 0;
+          else if (!isTop && byArm) isTop = x < left || x > right;
           (isTop ? top : bottom)[i] = 1;
         }
+      // A stray patch of one garment inside the other belongs to the other.
+      const solidTop = mainAreas(top, w, h, 0.12);
+      for (let i = 0; i < size; i++)
+        if (top[i] && !solidTop[i]) {
+          top[i] = 0;
+          bottom[i] = 1;
+        }
+      // Hems are not made of thin points: give any spike beside the line to the other garment.
+      if (byColour) {
+        const wide = Math.max(2, Math.round(torso / 14));
+        const core = blur(Float32Array.from(top), w, h, wide).map((v) => (v > 0.8 ? 1 : 0));
+        const grown = blur(core, w, h, wide);
+        for (let y = Math.max(0, Math.round(line - band * 0.2)); y < Math.min(h, line + band); y++)
+          for (let x = left; x <= right; x++) {
+            const i = y * w + x;
+            if (top[i] && grown[i]! < 0.12) {
+              top[i] = 0;
+              bottom[i] = 1;
+            }
+          }
+      }
+      // Trousers stay close to the legs; anything further out is background or a bag.
+      if (twoLegs) {
+        const legBones: [Mark, Mark][] = [
+          [lh, lk],
+          [lk, la],
+          [rh, rk],
+          [rk, ra],
+          [lh, rh],
+        ];
+        for (let i = 0; i < size; i++)
+          if (
+            bottom[i] &&
+            !legBones.some(([a, b]) => distanceToLine(i % w, Math.floor(i / w), a, b) < torso * 0.3)
+          )
+            bottom[i] = 0;
+      }
+      const solidBottom = mainAreas(bottom, w, h, 0.12);
+      for (let i = 0; i < size; i++) if (!solidBottom[i]) bottom[i] = 0;
     }
   }
 
@@ -568,30 +707,116 @@ export function findPieces(scene: Scene): SeenPiece[] {
     raw: Mask,
     category: (color: string | null) => string,
     partial: boolean,
+    isClear: (mask: Mask) => boolean,
   ) => {
     const extra = slot === "shoes" || slot === "hat" || slot === "bag";
-    const mask = mainAreas(raw, w, h, slot === "shoes" ? 0.25 : extra ? 0.9 : 0.06);
+    const mask = mainAreas(raw, w, h, slot === "shoes" ? 0.25 : extra ? 0.9 : 0.12);
     const n = count(mask);
     const least = slot === "shoes" ? 0.012 : slot === "hat" ? 0.05 : slot === "bag" ? 0.08 : 0.06;
     if (n < torso * torso * least) return;
     const color = describeColor(lab, mask);
     const kind = category(color);
+    const pattern = extra ? null : describePattern(lab, mask, w, h);
+    const covered =
+      (slot === "top" || slot === "full") && pattern === "Solid" && coveredChest(mask);
+    const patch = covered ? fillCloth(rgba, mask, covered, w, h) : null;
+    if (covered) for (let i = 0; i < size; i++) if (covered[i]) mask[i] = 1;
+    // Smooth the outline: the model works on small images, which leaves steps along every edge.
+    const soft = blur(
+      Float32Array.from(mask),
+      w,
+      h,
+      extra ? 1 : Math.max(1, Math.round(Math.max(w, h) / 320)),
+    );
     const alpha = new Uint8ClampedArray(size);
     for (let i = 0; i < size; i++) {
-      if (!mask[i]) continue;
-      const sure = extra ? scene.clothes[i]! + scene.other[i]! : scene.clothes[i]!;
-      alpha[i] = Math.min(1, (sure - 0.5) / 0.35 + 0.35) * 255;
+      const t = Math.max(0, Math.min(1, (soft[i]! - 0.42) / 0.3));
+      alpha[i] = t * t * (3 - 2 * t) * 255;
     }
     pieces.push({
       slot,
       name: nameOf(color, kind),
       category: kind,
       color,
-      pattern: extra ? null : describePattern(lab, mask, w, h),
+      pattern,
       partial,
       guessed: guessed && (slot === "top" || slot === "bottom"),
+      clear: isClear(mask),
       alpha,
+      patch,
     });
+  };
+
+  // --- Would someone recognise this cutout? ---
+  const filled = (mask: Mask, points: [number, number][]) => {
+    let on = 0;
+    for (const [x, y] of points) {
+      const px = Math.round(x);
+      const py = Math.round(y);
+      if (px >= 0 && py >= 0 && px < w && py < h) on += mask[py * w + px]!;
+    }
+    return on / (points.length || 1);
+  };
+  /** Points spread over the chest and belly, a little inside the body's edge. */
+  const chest: [number, number][] = [];
+  for (let t = 0.15; t <= 0.8; t += 0.05)
+    for (let u = 0.12; u <= 0.88; u += 0.08)
+      chest.push([
+        (ls.x + (lh.x - ls.x) * t) * u + (rs.x + (rh.x - rs.x) * t) * (1 - u),
+        (ls.y + (lh.y - ls.y) * t) * u + (rs.y + (rh.y - rs.y) * t) * (1 - u),
+      ]);
+  /** Gaps over the chest made by a hand, arm or strap. An open neckline is not a gap. */
+  function coveredChest(mask: Mask): Mask | null {
+    const gap: Mask = new Uint8Array(size);
+    const neck: number[] = [];
+    let room = 0;
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const t = (y - shoulder.y) / torso;
+        if (t < 0.12 || t > 0.95) continue;
+        const a = ls.x + (lh.x - ls.x) * t;
+        const b = rs.x + (rh.x - rs.x) * t;
+        const u = (x - a) / (b - a || 1);
+        if (u < 0.04 || u > 0.96) continue;
+        room++;
+        const i = y * w + x;
+        if (mask[i]) continue;
+        gap[i] = 1;
+        if (t < 0.18) neck.push(i);
+      }
+    const open = mainAreas(gap, w, h, 0, neck);
+    let n = 0;
+    for (let i = 0; i < size; i++) {
+      if (gap[i] && neck.length && open[i]) gap[i] = 0;
+      n += gap[i]!;
+    }
+    // Too much covered means too much invented.
+    return n > room * 0.01 && n < room * 0.3 ? gap : null;
+  }
+  const facing = Math.abs(ls.x - rs.x) > torso * 0.3;
+  const along = (a: Mark, b: Mark, end = 1) => {
+    const points: [number, number][] = [];
+    for (let t = 0.1; t <= end; t += 0.05)
+      points.push([a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t]);
+    return points;
+  };
+  const straightLegs =
+    upright && [lk, rk].every((k) => inside(k, 0.4) && k.y - hip.y > torso * 0.5);
+  /** Sitting or squatting hides the hem, and the top runs into whatever is below it. */
+  const seated = [lk, rk].every((k) => inside(k, 0.5) && k.y - hip.y < torso * 0.4);
+  const toPhoto = scene.crop.width / w;
+  /** A compact shape of reasonable size: rules out slivers, straps and blurred specks. */
+  const compact = (mask: Mask) => {
+    const columns = new Uint8Array(w);
+    const rows = new Uint8Array(h);
+    for (let i = 0; i < size; i++)
+      if (mask[i]) {
+        columns[i % w] = 1;
+        rows[Math.floor(i / w)] = 1;
+      }
+    const wide = count(columns);
+    const tall = count(rows);
+    return Math.max(wide, tall) * toPhoto > 110 && count(mask) / (wide * tall) > 0.42;
   };
 
   const lowest = (mask: Mask) => {
@@ -605,7 +830,14 @@ export function findPieces(scene: Scene): SeenPiece[] {
     for (let x = 0; x < w; x++) edge += mask[(h - 1) * w + x]!;
     return edge > girth * 0.2;
   };
-  if (full) add("full", top, () => "Dresses", cutOff(top));
+  if (full)
+    add(
+      "full",
+      top,
+      () => "Dresses",
+      cutOff(top),
+      (mask) => facing && straightLegs && filled(mask, chest) > 0.8,
+    );
   else {
     const long = lowest(top) > hip.y + (knee.y - hip.y) * 0.55 && inside(knee, 0.3);
     add(
@@ -613,6 +845,7 @@ export function findPieces(scene: Scene): SeenPiece[] {
       top,
       () => (bareArms ? "T-Shirts" : long ? "Coats" : "Shirts"),
       !legsShown || cutOff(top),
+      (mask) => upright && !seated && facing && filled(mask, chest) > 0.8,
     );
     const legs = [skinAlong(lk, la, 0.15, 0.7), skinAlong(rk, ra, 0.15, 0.7)];
     const bareLegs = legs.reduce((s, a) => s + a.skin, 0) > legs.reduce((s, a) => s + a.dressed, 0);
@@ -642,9 +875,31 @@ export function findPieces(scene: Scene): SeenPiece[] {
               ? "Jeans"
               : "Trousers",
       !inside(ankle, 0.3) || cutOff(bottom),
+      (mask) => {
+        const reachTo = bareLegs ? 0.4 : 1;
+        const thighs = [...along(lh, lk, reachTo), ...along(rh, rk, reachTo)];
+        const shins = bareLegs ? [] : [...along(lk, la, 0.7), ...along(rk, ra, 0.7)];
+        return (
+          straightLegs &&
+          filled(mask, thighs) > 0.8 &&
+          filled(mask, shins) > (shins.length ? 0.65 : -1)
+        );
+      },
     );
   }
-  add("shoes", shoes, () => "Shoes", feet.length < 2);
+  add(
+    "shoes",
+    shoes,
+    () => "Shoes",
+    feet.length < 2,
+    (mask) => {
+      // Mostly accessory pixels: otherwise it is likely a trouser hem.
+      let accessory = 0;
+      for (let i = 0; i < size; i++)
+        if (mask[i] && scene.other[i]! > scene.clothes[i]!) accessory++;
+      return feet.length === 2 && accessory > count(mask) * 0.75 && compact(mask);
+    },
+  );
 
   // --- Hats and bags: what is left of the accessory pixels. ---
   const extras: Mask = new Uint8Array(size);
@@ -655,11 +910,11 @@ export function findPieces(scene: Scene): SeenPiece[] {
   const hat = extras.map((v, i) =>
     v && Math.floor(i / w) < nose.y && Math.abs((i % w) - nose.x) < ears * 1.6 ? 1 : 0,
   );
-  add("hat", hat, () => "Caps", false);
+  add("hat", hat, () => "Caps", false, compact);
   const bag = extras.map((v, i) => {
     const y = Math.floor(i / w);
     return v && y > shoulder.y && Math.abs((i % w) - hip.x) < near * 1.6 ? 1 : 0;
   });
-  add("bag", bag, () => "Bags", true);
+  add("bag", bag, () => "Bags", true, compact);
   return pieces;
 }

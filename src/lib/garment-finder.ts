@@ -5,15 +5,20 @@ import { findPieces, type Scene, type SeenPiece } from "@/lib/garment-vision";
 
 export const MAX_FINDER_PHOTOS = 40;
 
-export type CutPiece = Omit<SeenPiece, "alpha" | "slot"> & {
+export type CutPiece = Omit<SeenPiece, "alpha" | "slot" | "patch"> & {
   cutout: Blob;
   /** Size in pixels, used to prefer the clearest copy of a repeated piece. */
   pixels: number;
+  /** True when a small covered area was filled with the surrounding plain cloth. */
+  patched: boolean;
   small: boolean;
 };
 
-/** Cuts one piece out of the real photo. Pixels are only kept or removed, never redrawn. */
-function cutOut(photo: HTMLCanvasElement, scene: Scene, alpha: Uint8ClampedArray) {
+/**
+ * Cuts one piece out of the real photo. Pixels are kept or removed; the only thing ever painted is
+ * plain cloth over a small gap left by a hand, and the card says so.
+ */
+function cutOut(photo: HTMLCanvasElement, scene: Scene, { alpha, patch }: SeenPiece) {
   const seen = visibleRect(alpha, scene.width, scene.height);
   if (!seen) return null;
   const mask = document.createElement("canvas");
@@ -33,6 +38,13 @@ function cutOut(photo: HTMLCanvasElement, scene: Scene, alpha: Uint8ClampedArray
   ctx.drawImage(mask, seen.x, seen.y, seen.width, seen.height, 0, 0, canvas.width, canvas.height);
   ctx.globalCompositeOperation = "source-in";
   ctx.drawImage(photo, -(scene.crop.x + seen.x * sx), -(scene.crop.y + seen.y * sy));
+  if (patch) {
+    mask
+      .getContext("2d")!
+      .putImageData(new ImageData(new Uint8ClampedArray(patch), scene.width), 0, 0);
+    ctx.globalCompositeOperation = "source-atop";
+    ctx.drawImage(mask, seen.x, seen.y, seen.width, seen.height, 0, 0, canvas.width, canvas.height);
+  }
   return canvas;
 }
 
@@ -48,11 +60,13 @@ export async function findGarments(file: File): Promise<CutPiece[]> {
   if (!scene)
     throw new Error("Nobody could be seen clearly. Use a photo of someone wearing the clothes.");
   const cut: CutPiece[] = [];
-  for (const { alpha, slot: _slot, ...piece } of findPieces(scene)) {
-    const canvas = cutOut(photo, scene, alpha);
+  for (const seen of findPieces(scene)) {
+    const { alpha: _alpha, slot: _slot, patch, ...piece } = seen;
+    const canvas = cutOut(photo, scene, seen);
     if (!canvas) continue;
     cut.push({
       ...piece,
+      patched: !!patch,
       cutout: await toBlob(canvas, "image/png"),
       pixels: canvas.width * canvas.height,
       small: isSmall(canvas),

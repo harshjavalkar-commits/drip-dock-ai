@@ -38,6 +38,7 @@ export function GarmentFinder({
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [scanned, setScanned] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [showUnclear, setShowUnclear] = useState(false);
   const [editing, setEditing] = useState<ReviewPiece | null>(null);
   const editedBlob = useRef<(() => Promise<Blob>) | null>(null);
   const [editReady, setEditReady] = useState(false);
@@ -102,7 +103,7 @@ export function GarmentFinder({
             id: crypto.randomUUID(),
             file,
             url: preview(piece.cutout),
-            keep: !match,
+            keep: piece.clear && !match,
             alike: match ? `You may already have this: ${match.name}` : null,
           };
         });
@@ -110,7 +111,9 @@ export function GarmentFinder({
           const next = [...all];
           for (const found of fresh) {
             let piece = found;
-            const twin = next.findIndex((p) => p.file !== file && looksAlike(p, piece));
+            const twin = next.findIndex(
+              (p) => p.clear && piece.clear && p.file !== file && looksAlike(p, piece),
+            );
             if (twin >= 0 && !piece.alike) {
               // Keep the clearer copy ticked. Never overrule a copy the person already unticked.
               const other = next[twin]!;
@@ -150,6 +153,9 @@ export function GarmentFinder({
   }
 
   const kept = pieces.filter((p) => p.keep);
+  const unclear = pieces.filter((p) => !p.clear);
+  // A ticked piece always stays in view, so nothing is added unseen.
+  const shown = [...pieces.filter((p) => p.clear), ...unclear.filter((p) => showUnclear || p.keep)];
 
   async function save() {
     if (!user || saving || !kept.length) return;
@@ -220,7 +226,7 @@ export function GarmentFinder({
       <PageHeader
         eyebrow="From photos you already have"
         title="Find my clothes."
-        description="Pick photos of you, standing, with your outfit easy to see. You check every piece before it is added."
+        description="Pick photos of you standing and facing the camera, arms by your sides. You check every piece before it is added."
       />
       <input
         ref={input}
@@ -285,7 +291,7 @@ export function GarmentFinder({
       {pieces.length > 0 && (
         <>
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            {pieces.map((piece) => (
+            {shown.map((piece) => (
               <FoundPieceCard
                 key={piece.id}
                 piece={piece}
@@ -299,6 +305,24 @@ export function GarmentFinder({
               />
             ))}
           </ul>
+          {unclear.length > 0 && (
+            <div className="mt-4 text-sm text-muted-foreground">
+              {!shown.length && (
+                <p className="mb-1">
+                  Nothing was clear enough to use. Try a photo where you stand facing the camera.
+                </p>
+              )}
+              <button
+                type="button"
+                aria-expanded={showUnclear}
+                onClick={() => setShowUnclear(!showUnclear)}
+                className="min-h-11 underline underline-offset-4"
+              >
+                {showUnclear ? "Hide" : "Show"} {unclear.length} unclear{" "}
+                {unclear.length === 1 ? "piece" : "pieces"}
+              </button>
+            </div>
+          )}
           <div className="sticky bottom-24 z-10 mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-3 shadow-sm lg:bottom-4">
             <button
               type="button"
