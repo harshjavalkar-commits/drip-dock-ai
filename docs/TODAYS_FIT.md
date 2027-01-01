@@ -26,8 +26,11 @@ stays on the device where it was made until then. Character settings are also pe
 - A photo that still has its background is not painted on. The garment's labelled colour is used.
 - Earrings, rings and other small accessories are listed by name but not drawn.
 - MiniYou pictures are flat images, so they can't turn. The figure is separate for now.
-- Where a worn garment's cutout is narrower than the shape, the cloth beside the gap is mirrored into it. Sleeveless
-  pieces still get short sleeves, and floor-length dresses are drawn knee-length.
+- Clothes take their cut from the photo (`src/lib/figure-fabric.ts`): sleeveless, strapless or short sleeved, the
+  neckline, and dress length. This covers T-shirts, tops and dresses; other types keep their own cut. The back is never
+  photographed, so it is the same pattern, or plain cloth when the front has a print.
+- The male and female models share one set of shapes. The vertex shader changes the build of body and clothes together.
+- Not read from photos: long sleeves on T-shirts and tops, cropped tops, asymmetric necklines.
 
 ## Changing the shapes
 

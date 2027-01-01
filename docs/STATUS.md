@@ -81,3 +81,4 @@ Plans saved east of UTC before the fix may sit one day early. They were not chan
 - **2026-12-31**: Rebuilt the character after feedback that it looked basic and chopped: sculpted body and clothes, drawn face, outlines, hair in locks, weather scene.
 - **2027-01-01**: Recut the character's clothes after feedback that the outfit looked questionable: no more stain-like shading, clean hems and necklines, full-length sleeves, longer body, fabric texture and seams. Round prints stay round.
 - **2027-01-01**: Android app built from the same source, a screen saver for charging or docked phones, and a demo that needs no account. Fixed a 17-pixel sideways scroll in Wardrobe on phones, and being signed out when offline.
+- **2027-01-01**: After feedback that clothes looked unfinished: cloth now covers the whole piece, front, back and sleeves, and follows the photo's neckline, sleeves and length. Added male and female models (Settings on Home or Phone display).
