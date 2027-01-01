@@ -11,7 +11,8 @@ Status: built and tested in desktop Chromium. **Not yet tried on a real phone or
 3. `garment-vision.ts` does the rest in ordinary code: splits top from bottom where the cloth changes, finds shoes, hats and bags,
    and suggests a name, category, colour and pattern.
 4. `garment-finder.ts` cuts each piece from the real photo. Pixels are kept or removed, with one exception: on a plain top or dress, a gap of up
-   to 30% of the chest (a hand, a strap) is filled with the cloth colour around it. The card says so, and the original photo is kept.
+   to 30% of the chest (a hand, a strap) is filled with the cloth colour around it. Hair lying over a
+   mostly one-colour top is filled the same way, so part of a print under it is lost. The card says so, and the original photo is kept.
 5. Pieces that would be hard to recognise are set aside as unclear: seated or bent poses, slivers, covered garments, partly seen shoes.
    They sit behind a "Show unclear pieces" button and are never ticked for the person.
 6. The person reviews every piece. Only ticked pieces are saved.
@@ -25,8 +26,8 @@ Status: built and tested in desktop Chromium. **Not yet tried on a real phone or
 
 ## How good it is
 
-Of the pieces ticked for the person, 78 of 93 (84%) match a real garment; before the unclear check it was 137 of 198 (69%). The cost is that
-about half of the pieces found are set aside, including 63 that did match. Photos of someone standing, facing the camera, work best.
+Of the pieces ticked for the person, 77 of 93 (83%) match a real garment; before the unclear check it was 137 of 198 (69%). The cost is that
+about half of the pieces found are set aside, including 64 that did match. Photos of someone standing, facing the camera, work best.
 
 The table counts every piece found, unclear ones included.
 
@@ -49,6 +50,8 @@ These count finding the piece, not naming its category correctly.
 Known limits:
 
 - Cutouts show clothes as worn, with their folds and pose. They are not flat catalogue pictures. Very dark clothes lose detail.
+- Edge bits of trousers, skirts and dresses that match the surroundings and not the garment are taken off. Cloth hidden by a hand or a tie
+  at the edge leaves a notch.
 - **Layers are not separated.** A shirt under an open jacket comes out as one piece.
 - Categories are coarse: T-shirt, shirt, coat, dress, skirt, shorts, jeans, trousers, shoes, cap, bag. Hoodies, sweaters, jackets, polos
   and ethnic wear need the category changed by hand. Watches, belts, glasses and jewellery are not found.

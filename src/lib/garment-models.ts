@@ -149,7 +149,7 @@ export async function readScene(photo: HTMLCanvasElement): Promise<Scene | null>
       );
       const masks = result.confidenceMasks!;
       const near = view === crop ? 0.5 : 1;
-      const parts = [masks[4]!, masks[2]!, masks[5]!, masks[3]!].map((m) =>
+      const parts = [masks[4]!, masks[2]!, masks[5]!, masks[1]!].map((m) =>
         resample(m.getAsFloat32Array(), m.width, m.height, view, crop, w, h),
       );
       result.close();
@@ -175,7 +175,7 @@ export async function readScene(photo: HTMLCanvasElement): Promise<Scene | null>
       clothes: layers[0]!,
       skin: layers[1]!,
       other: layers[2]!,
-      face: layers[3]!,
+      hair: layers[3]!,
       marks: marks.map((p) => ({
         x: ((p.x * photo.width - crop.x) / crop.width) * w,
         y: ((p.y * photo.height - crop.y) / crop.height) * h,

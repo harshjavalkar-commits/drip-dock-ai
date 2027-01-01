@@ -18,7 +18,7 @@ export type Scene = {
   clothes: Float32Array;
   skin: Float32Array;
   other: Float32Array;
-  face: Float32Array;
+  hair: Float32Array;
   /** The 33 MediaPipe body points, in scene pixels. */
   marks: Mark[];
 };
@@ -185,6 +185,76 @@ export function blur(values: Float32Array, w: number, h: number, radius: number)
     from = down;
   }
   return from;
+}
+
+/**
+ * Takes off edge bits that look like what is right outside the piece and unlike its middle: wall
+ * seen past a loose hem, or a tie that belongs to the garment above. A contrasting cuff stays,
+ * because nothing outside matches it. Changes nothing when the middle and the surroundings look
+ * alike, or when so much would go that the guess is probably wrong.
+ */
+function dropStrangers(lab: Float32Array, mask: Mask, w: number, h: number) {
+  const n = count(mask);
+  const size = Math.sqrt(n);
+  const near = blur(Float32Array.from(mask), w, h, Math.max(2, Math.round(size / 14)));
+  const middle: number[] = [];
+  const around: number[] = [];
+  for (let i = 0; i < mask.length; i++) {
+    if (mask[i] && near[i]! > 0.97) middle.push(i);
+    else if (!mask[i] && near[i]! > 0.03) around.push(i);
+  }
+  if (middle.length < n * 0.15 || around.length < 50) return;
+  const own = palette(lab, middle);
+  const other = palette(lab, around);
+  const lean = new Float32Array(mask.length);
+  for (let i = 0; i < mask.length; i++) if (mask[i]) lean[i] = other(i) - own(i);
+  const r = Math.max(1, Math.round(size / 70));
+  const smooth = blur(lean, w, h, r);
+  const share = blur(Float32Array.from(mask), w, h, r);
+  // Light falling on the edge also shifts its colour, so the difference has to be a large one.
+  const tone = [0, 1, 2].map((k) => {
+    const usual = middle.reduce((sum, i) => sum + lab[i * 3 + k]!, 0) / middle.length;
+    return blur(
+      Float32Array.from(mask, (v, i) => (v ? lab[i * 3 + k]! - usual : 0)),
+      w,
+      h,
+      r,
+    );
+  });
+  const strange: Mask = new Uint8Array(mask.length);
+  const edge: number[] = [];
+  for (let i = 0; i < mask.length; i++) {
+    if (!mask[i] || smooth[i]! / share[i]! < 1.3) continue;
+    if (Math.hypot(tone[0]![i]!, tone[1]![i]!, tone[2]![i]!) / share[i]! < 26) continue;
+    strange[i] = 1;
+    if (near[i]! < 0.75) edge.push(i);
+  }
+  if (!edge.length) return;
+  const bits = mainAreas(strange, w, h, 0, edge);
+  if (count(bits) > n * 0.15) return;
+  // A little wider, or a thin fringe of the other colour stays behind.
+  const wide = blur(Float32Array.from(bits), w, h, Math.max(1, Math.round(size / 60)));
+  for (let i = 0; i < mask.length; i++) if (wide[i]! > 0.06) mask[i] = 0;
+}
+
+/** Keeps only the pixels in the main colour, or null when no single colour covers most of it. */
+function mainCloth(lab: Float32Array, mask: Mask): Mask | null {
+  const typical = [0, 1, 2].map((k) => {
+    const values: number[] = [];
+    for (let i = 0; i < mask.length; i += 3) if (mask[i]) values.push(lab[i * 3 + k]!);
+    return median(values);
+  });
+  const same = mask.map((v, i) =>
+    v &&
+    Math.hypot(
+      (lab[i * 3]! - typical[0]!) * 0.6,
+      lab[i * 3 + 1]! - typical[1]!,
+      lab[i * 3 + 2]! - typical[2]!,
+    ) < 11
+      ? 1
+      : 0,
+  );
+  return count(same) > count(mask) * 0.7 ? same : null;
 }
 
 /** Continues plain cloth across a gap by averaging the cloth around it, nearest first. */
@@ -697,12 +767,24 @@ export function findPieces(scene: Scene): SeenPiece[] {
     const n = count(mask);
     const least = slot === "shoes" ? 0.012 : slot === "hat" ? 0.05 : slot === "bag" ? 0.08 : 0.06;
     if (n < torso * torso * least) return;
+    // Not for tops: a lamp behind the person tints the shoulders in the colour of the backdrop.
+    if (slot === "bottom" || slot === "full") dropStrangers(lab, mask, w, h);
     const color = describeColor(lab, mask);
     const kind = category(color);
     const pattern = extra ? null : describePattern(lab, mask, w, h);
-    const covered =
-      (slot === "top" || slot === "full") && pattern === "Solid" && coveredChest(mask);
-    const patch = covered ? fillCloth(rgba, mask, covered, w, h) : null;
+    let covered: Mask | null = null;
+    let cloth = mask;
+    if (slot === "top" || slot === "full") {
+      if (pattern === "Solid") covered = coveredChest(mask);
+      // Plain cloth with a print on it can still be continued under hair, in its main colour.
+      const hidden = hairOver(mask);
+      const plain = hidden && mainCloth(lab, mask);
+      if (hidden && plain) {
+        covered = covered ? covered.map((v, i) => v | hidden[i]!) : hidden;
+        cloth = plain;
+      }
+    }
+    const patch = covered ? fillCloth(rgba, cloth, covered, w, h) : null;
     if (covered) for (let i = 0; i < size; i++) if (covered[i]) mask[i] = 1;
     // Smooth the outline: the model works on small images, which leaves steps along every edge.
     const soft = blur(
@@ -775,6 +857,29 @@ export function findPieces(scene: Scene): SeenPiece[] {
     }
     // Too much covered means too much invented.
     return n > room * 0.01 && n < room * 0.3 ? gap : null;
+  }
+  /** Hair lying on the cloth: cloth directly on both sides of it. Hair beside the neck is not. */
+  function hairOver(mask: Mask): Mask | null {
+    const gap: Mask = new Uint8Array(size);
+    const wide = girth * 0.6;
+    const from = Math.max(0, Math.round(shoulder.y - torso * 0.05));
+    const to = Math.min(h, Math.round(hip.y));
+    let n = 0;
+    for (let y = from; y < to; y++) {
+      let start = -1; // Where the run of hair after the last cloth pixel began.
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        if (mask[i]) {
+          if (start >= 0 && x - start < wide)
+            for (let k = start; k < x; k++) {
+              gap[y * w + k] = 1;
+              n++;
+            }
+          start = x + 1;
+        } else if (start >= 0 && scene.hair[i]! < 0.3) start = -1;
+      }
+    }
+    return n > 8 && n < count(mask) * 0.15 ? gap : null;
   }
   const facing = Math.abs(ls.x - rs.x) > torso * 0.3;
   const along = (a: Mark, b: Mark, end = 1) => {
