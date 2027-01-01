@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { SlidersHorizontal } from "lucide-react";
+import { Loader2, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -10,8 +10,10 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { Segments } from "@/components/ui/segments";
 import { Input } from "@/components/ui/input";
 import { useDeviceState, type useToday } from "@/hooks/useToday";
+import { tick } from "@/lib/feel";
 import { findPlaces } from "@/lib/weather";
 import {
   BODIES,
@@ -47,24 +49,24 @@ export function TodaySettings({
     <Dialog>
       <DialogTrigger asChild>
         {children ?? (
-          <Button variant="outline" className="h-11 rounded-full bg-card">
+          <Button variant="outline">
             <SlidersHorizontal size={16} /> Settings
           </Button>
         )}
       </DialogTrigger>
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="display text-3xl">Today's fit</DialogTitle>
+          <DialogTitle>Today's fit</DialogTitle>
           <DialogDescription>
             Your city is saved to your profile. The character is set on each device.
           </DialogDescription>
         </DialogHeader>
 
         <section className="space-y-3">
-          <h3 className="text-sm font-medium">City for the weather</h3>
+          <h3 className="eyebrow">City for the weather</h3>
           {today.city && (
-            <p className="flex items-center justify-between gap-3 text-sm">
-              {today.city}
+            <p className="fade flex min-h-13 items-center justify-between gap-3 rounded-2xl bg-accent pl-4 pr-1.5 font-medium">
+              <span className="min-w-0 truncate">{today.city}</span>
               <Button variant="ghost" size="sm" onClick={() => today.saveCity.mutate(null)}>
                 Remove
               </Button>
@@ -83,10 +85,14 @@ export function TodaySettings({
               maxLength={80}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search for a city"
-              className="h-11"
+              enterKeyHint="search"
             />
-            <Button type="submit" className="h-11" disabled={search.isPending}>
-              Search
+            <Button type="submit" className="h-12" disabled={search.isPending}>
+              {search.isPending ? (
+                <Loader2 className="animate-spin" aria-label="Searching" />
+              ) : (
+                "Search"
+              )}
             </Button>
           </form>
           {search.isError && (
@@ -95,11 +101,11 @@ export function TodaySettings({
             </p>
           )}
           {search.data?.length === 0 && <p className="text-sm">No city found with that name.</p>}
-          <ul className="space-y-1">
+          <ul className="overflow-hidden rounded-2xl bg-muted empty:hidden [&>li+li]:border-t">
             {search.data?.map((place) => (
               <li key={`${place.label}${place.latitude}`}>
                 <button
-                  className="w-full rounded-lg px-3 py-2.5 text-left text-sm hover:bg-accent"
+                  className="row text-[0.9375rem]"
                   onClick={() =>
                     today.saveCity.mutate(place.label, {
                       onSuccess: () => {
@@ -128,8 +134,8 @@ export function TodaySettings({
           </p>
         </section>
 
-        <section className="space-y-4 border-t pt-4">
-          <h3 className="text-sm font-medium">Character</h3>
+        <section className="space-y-4 border-t pt-5">
+          <h3 className="eyebrow">Character</h3>
           <Choices
             label="Model"
             options={Object.entries(BODIES)}
@@ -182,22 +188,28 @@ function Swatches(props: {
   onChange: (value: string) => void;
 }) {
   return (
-    <div role="group" aria-label={props.label} className="flex flex-wrap items-center gap-2">
-      <span className="w-20 text-sm text-muted-foreground">{props.label}</span>
-      {props.colors.map((color, i) => (
-        <button
-          key={color}
-          aria-label={`${props.label} ${i + 1}`}
-          aria-pressed={props.value === color}
-          onClick={() => props.onChange(color)}
-          style={{ background: color }}
-          className="h-9 w-9 rounded-full border aria-pressed:ring-2 aria-pressed:ring-foreground aria-pressed:ring-offset-2"
-        />
-      ))}
+    <div role="group" aria-label={props.label} className="space-y-2.5">
+      <span className="block text-[0.9375rem] font-medium">{props.label}</span>
+      <div className="flex flex-wrap gap-3">
+        {props.colors.map((color, i) => (
+          <button
+            key={color}
+            aria-label={`${props.label} ${i + 1}`}
+            aria-pressed={props.value === color}
+            onClick={() => {
+              tick();
+              props.onChange(color);
+            }}
+            style={{ background: color }}
+            className="press grid size-11 place-items-center rounded-full ring-1 ring-inset ring-black/10 outline-2 outline-offset-3 outline-transparent aria-pressed:outline-primary"
+          />
+        ))}
+      </div>
     </div>
   );
 }
 
+/** One of a few, side by side, with a plate that slides to the chosen one. */
 function Choices(props: {
   label: string;
   options: [string, string][];
@@ -205,18 +217,9 @@ function Choices(props: {
   onChange: (value: string) => void;
 }) {
   return (
-    <div role="group" aria-label={props.label} className="flex flex-wrap items-center gap-2">
-      <span className="w-20 text-sm text-muted-foreground">{props.label}</span>
-      {props.options.map(([value, label]) => (
-        <button
-          key={value}
-          aria-pressed={props.value === value}
-          onClick={() => props.onChange(value)}
-          className="rounded-full border px-3.5 py-2 text-sm aria-pressed:bg-primary aria-pressed:text-primary-foreground"
-        >
-          {label}
-        </button>
-      ))}
+    <div role="group" aria-label={props.label} className="space-y-2.5">
+      <span className="block text-[0.9375rem] font-medium">{props.label}</span>
+      <Segments {...props} />
     </div>
   );
 }

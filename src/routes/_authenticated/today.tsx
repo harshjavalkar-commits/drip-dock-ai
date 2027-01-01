@@ -1,6 +1,9 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, Check, Maximize, RefreshCw, SlidersHorizontal } from "lucide-react";
+import { ArrowLeft, Check, Maximize, RefreshCw, Shirt, SlidersHorizontal } from "lucide-react";
+import { GarmentSticker } from "@/components/LookBoard";
+import { tick } from "@/lib/feel";
+import { cn } from "@/lib/utils";
 import { degrees, LazyFigure } from "@/components/today/TodayCard";
 import { Scene } from "@/components/today/Scene";
 import { TodaySettings, useFigureLook } from "@/components/today/TodaySettings";
@@ -75,10 +78,24 @@ function TodayDisplay() {
     return () => clearTimeout(timer);
   }, [controls, now]);
 
+  // The controls stay for the time it takes them to leave.
+  const [shown, setShown] = useState(controls);
+  useEffect(() => {
+    if (controls) return setShown(true);
+    const timer = setTimeout(() => setShown(false), 220);
+    return () => clearTimeout(timer);
+  }, [controls]);
+
   const minute = now.getHours() * 60 + now.getMinutes();
   const night = minute >= 23 * 60 || minute < 6 * 60;
   // OLED screens keep a ghost of anything that never moves, so everything drifts a few pixels.
   const drift = `translate(${((minute % 7) - 3) * 2}px, ${((minute % 5) - 2) * 2}px)`;
+
+  // The clock without "am" or "pm", which is smaller beside it.
+  const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" })
+    .formatToParts(now)
+    .filter((part) => part.type !== "dayPeriod");
+  const lift = native ? "-10.5rem" : "-6.75rem";
 
   return (
     <main
@@ -86,109 +103,164 @@ function TodayDisplay() {
       onClick={() => setControls(true)}
     >
       <div
-        className="grid h-full grid-rows-[auto_minmax(0,1fr)_auto] gap-x-8 px-7 py-8 transition-opacity duration-1000 landscape:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] landscape:grid-rows-[auto_minmax(0,1fr)]"
+        className="absolute inset-0 transition-[opacity,transform] duration-1000"
         style={{ transform: drift, opacity: night && !controls ? 0.35 : 1 }}
       >
-        <header className="flex items-start justify-between gap-4 landscape:col-start-2">
-          <div>
-            <h1 className="text-3xl landscape:text-2xl">Today's fit</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {now.toLocaleDateString(undefined, {
-                weekday: "long",
-                day: "numeric",
-                month: "long",
-              })}
-            </p>
+        {/* A little larger than the screen, so the drift never shows an edge. */}
+        <div className="absolute -inset-2 bottom-[14%] overflow-hidden landscape:-bottom-2 landscape:right-1/2">
+          <div key={weather?.sky ?? ""} className="fade absolute inset-0">
+            <Scene weather={weather} hour={now.getHours()} />
           </div>
-          <time className="text-3xl font-light tabular-nums">
-            {now.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
-          </time>
-        </header>
-
-        {fit ? (
-          <>
-            <div className="relative my-5 min-h-0 overflow-hidden rounded-3xl landscape:col-start-1 landscape:row-span-2 landscape:row-start-1 landscape:my-0">
-              <Scene weather={weather} hour={now.getHours()} />
-              <Suspense>
+          <div
+            aria-hidden
+            className="absolute inset-0 bg-[linear-gradient(to_bottom,rgb(0_0_0/.5),transparent_34%,transparent_58%,black_97%)] landscape:bg-[linear-gradient(to_right,transparent_70%,black)]"
+          />
+          {fit && (
+            <Suspense>
+              <div className="absolute inset-0 portrait:bottom-[15%] portrait:top-[calc(var(--inset-top)+9.5rem)]">
                 <LazyFigure items={today.wearing} look={look} className="h-full" />
-              </Suspense>
-            </div>
-            <div className="landscape:col-start-2 landscape:self-end">
-              <ul className="space-y-1.5">
+              </div>
+            </Suspense>
+          )}
+        </div>
+
+        {/* Only the pieces and links take touches here, so the character can still be turned. */}
+        <div className="pointer-events-none absolute inset-0 flex flex-col justify-between gap-5 px-6 pb-7 pt-[calc(var(--inset-top)+2.25rem)] landscape:left-1/2 landscape:px-8">
+          <header
+            className={cn(
+              "transition-opacity duration-300",
+              controls && "landscape:opacity-0", // The pieces move up into its place.
+            )}
+          >
+            <time className="block text-[clamp(4.5rem,24vw,7.5rem)] font-semibold leading-[0.9] tracking-[-0.055em] tabular-nums landscape:text-[clamp(4rem,11vw,9rem)]">
+              {clock
+                .map((part) => part.value)
+                .join("")
+                .trim()}
+            </time>
+            <p className="mt-3 flex flex-wrap items-baseline gap-x-3 text-lg font-medium">
+              <span>
+                {now.toLocaleDateString(undefined, {
+                  weekday: "long",
+                  day: "numeric",
+                  month: "long",
+                })}
+              </span>
+              {weather && (
+                <span className="text-foreground/80 tabular-nums">
+                  {degrees(weather.low)} to {degrees(weather.high)}
+                </span>
+              )}
+            </p>
+          </header>
+
+          {fit ? (
+            <section
+              className="transition-transform duration-400 ease-drawer"
+              style={{ transform: controls ? `translateY(${lift})` : undefined }}
+            >
+              <h1 className="text-[1.75rem] landscape:text-2xl">Today's fit</h1>
+              <p className="mt-1 text-[0.9375rem] text-foreground/80">
+                {weather
+                  ? `Feels like ${degrees(weather.now)}. ${umbrella(weather)}.`
+                  : today.weatherFailed
+                    ? "The weather isn't available right now."
+                    : fit.reasons[0]}
+              </p>
+              <ul
+                key={today.wearing.map((i) => i.id).join()}
+                className="stagger mt-3.5 flex gap-2.5"
+              >
                 {pieces.slice(0, 5).map((item) => (
-                  <li key={item.id} className="flex items-baseline justify-between gap-4">
-                    <span className="min-w-0 truncate text-lg leading-snug">{item.name}</span>
-                    <span className="max-w-[40%] shrink-0 truncate text-sm text-muted-foreground">
-                      {item.brand || item.color || item.category}
+                  <li key={item.id} className="min-w-0 max-w-24 flex-1">
+                    <span className="block aspect-square rounded-2xl bg-white/12 p-1.5">
+                      <GarmentSticker item={item} />
+                    </span>
+                    <span className="mt-1.5 block truncate text-center text-xs font-medium">
+                      {item.name}
                     </span>
                   </li>
                 ))}
                 {today.standIns.map((item) => (
-                  <li
-                    key={item.id}
-                    className="flex items-baseline justify-between gap-4 text-muted-foreground"
-                  >
-                    <span className="min-w-0 truncate text-lg leading-snug">{item.name}</span>
-                    <span className="shrink-0 text-sm">Stand-in, not yours</span>
+                  <li key={item.id} className="min-w-0 max-w-24 flex-1 text-muted-foreground">
+                    <span className="grid aspect-square place-items-center rounded-2xl border-2 border-dashed border-white/25">
+                      <Shirt className="size-6 opacity-70" strokeWidth={1.4} aria-hidden />
+                    </span>
+                    <span className="mt-1.5 block truncate text-center text-xs font-medium">
+                      {item.name}
+                    </span>
+                    <span className="block text-center text-[11px] leading-tight">
+                      Stand-in, not yours
+                    </span>
                   </li>
                 ))}
               </ul>
-              {today.next && <p className="mt-3 text-sm">{today.next}</p>}
-              {weather && (
-                <div className="mt-4 flex items-end justify-between gap-4 border-t border-white/15 pt-4">
-                  <p>
-                    <span className="text-4xl font-light tabular-nums">{degrees(weather.now)}</span>
-                    <span className="ml-2 text-sm text-muted-foreground">feels like</span>
-                  </p>
-                  <p className="text-right text-sm leading-relaxed text-muted-foreground">
-                    High {degrees(weather.high)}, low {degrees(weather.low)}
-                    <br />
-                    <span className="text-foreground">{umbrella(weather)}</span>
-                  </p>
-                </div>
-              )}
-              {!weather && today.weatherFailed && (
-                <p className="mt-4 border-t border-white/15 pt-4 text-sm text-muted-foreground">
-                  The weather isn't available right now.
-                </p>
-              )}
-            </div>
-          </>
-        ) : (
-          <p className="self-center text-center text-xl text-muted-foreground" role="status">
-            {today.failed
-              ? "Your wardrobe couldn't load. Check the connection."
-              : "Getting today's fit"}
-          </p>
-        )}
+              {today.next && <p className="mt-3 text-sm font-medium text-sun">{today.next}</p>}
+            </section>
+          ) : (
+            <p className="text-lg text-muted-foreground" role="status">
+              {today.failed
+                ? "Your wardrobe couldn't load. Check the connection."
+                : "Getting today's fit"}
+            </p>
+          )}
+        </div>
       </div>
 
-      {controls && (
+      {shown && (
         <footer
-          className="absolute inset-x-0 bottom-0 bg-black/85 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 backdrop-blur"
+          className={cn(
+            "absolute inset-x-0 bottom-0 px-4 pb-[calc(var(--inset-bottom)+1rem)] transition-[opacity,transform] duration-300 ease-drawer landscape:left-1/2",
+            "starting:translate-y-6 starting:opacity-0 motion-reduce:starting:translate-y-0",
+            !controls && "pointer-events-none translate-y-6 opacity-0 duration-200",
+          )}
           onClick={(e) => e.stopPropagation()}
         >
-          <nav aria-label="Display controls" className="mx-auto flex max-w-md justify-between">
+          {native && (
+            <button
+              className="press mx-auto mb-2.5 block w-full max-w-md rounded-3xl bg-sun px-5 py-3 text-left text-sun-foreground"
+              onClick={() => native?.openScreenSaver()}
+            >
+              <span className="block text-[0.9375rem] font-semibold">
+                Show this whenever the phone is charging
+              </span>
+              <span className="block text-xs leading-snug opacity-80">
+                Choose DripDock there. Then set &ldquo;When to start&rdquo; to &ldquo;While
+                charging&rdquo;.
+              </span>
+            </button>
+          )}
+          <nav
+            aria-label="Display controls"
+            className="glass mx-auto flex max-w-md justify-between rounded-[1.75rem] p-1"
+          >
             <Link to="/home" className={CONTROL}>
-              <ArrowLeft size={20} /> Home
+              <ArrowLeft className={ICON} /> Home
             </Link>
             <button
               className={CONTROL}
               disabled={!pieces.length || today.worn || today.wear.isPending}
-              onClick={() => today.wear.mutate()}
+              onClick={() => {
+                tick();
+                today.wear.mutate();
+              }}
             >
-              <Check size={20} /> {today.worn ? "Worn" : "Wear this"}
+              <Check className={cn(ICON, today.worn && "pop")} key={String(today.worn)} />{" "}
+              {today.worn ? "Worn" : "Wear this"}
             </button>
             <button
               className={CONTROL}
               disabled={fit?.source !== "pick" || pieces.length < 2}
-              onClick={today.swap}
+              onClick={() => {
+                tick();
+                today.swap();
+              }}
             >
-              <RefreshCw size={20} /> Swap
+              <RefreshCw className={ICON} /> Swap
             </button>
             <TodaySettings today={today} look={look} onLook={setLook}>
               <button className={CONTROL}>
-                <SlidersHorizontal size={20} /> Settings
+                <SlidersHorizontal className={ICON} /> Settings
               </button>
             </TodaySettings>
             <button
@@ -202,24 +274,10 @@ function TodayDisplay() {
                 setControls(false);
               }}
             >
-              <Maximize size={20} /> Start
+              <Maximize className={ICON} /> Start
             </button>
           </nav>
-          {native && (
-            <div className="mt-3 text-center">
-              <button
-                className="min-h-11 rounded-full border border-white/25 px-5 text-sm"
-                onClick={() => native?.openScreenSaver()}
-              >
-                Show this whenever the phone is charging
-              </button>
-              <p className="mx-auto mt-2 max-w-xs text-xs text-muted-foreground">
-                In the settings that open, choose DripDock. Then tap &ldquo;When to start&rdquo; and
-                pick &ldquo;While charging&rdquo;.
-              </p>
-            </div>
-          )}
-          <p className="mt-3 text-center text-xs text-muted-foreground" role="status">
+          <p className="mt-2 text-center text-xs text-muted-foreground" role="status">
             {wake.state === "on"
               ? "The screen will stay on while this page is open."
               : wake.state === "off"
@@ -232,5 +290,6 @@ function TodayDisplay() {
   );
 }
 
+const ICON = "size-5";
 const CONTROL =
-  "flex min-w-16 flex-col items-center gap-1.5 rounded-xl px-2 py-2 text-xs disabled:opacity-40";
+  "press flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-3xl text-xs font-medium active:bg-white/10 disabled:opacity-40";

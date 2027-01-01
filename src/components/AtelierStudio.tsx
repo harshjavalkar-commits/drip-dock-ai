@@ -54,7 +54,7 @@ function Frame({
         className={cn(
           "relative aspect-[3/4] overflow-hidden rounded-2xl border bg-muted transition-all duration-500",
           active
-            ? "border-walnut shadow-[var(--shadow-lift)] ring-1 ring-walnut/40"
+            ? "border-primary shadow-[var(--shadow-lift)] ring-1 ring-primary/40"
             : "border-border shadow-[var(--shadow-soft)]",
         )}
         style={
@@ -76,7 +76,7 @@ function Frame({
           </div>
         )}
         {active ? (
-          <span className="absolute right-2 top-2 grid h-7 w-7 place-items-center rounded-full bg-walnut text-walnut-foreground">
+          <span className="absolute right-2 top-2 grid h-7 w-7 place-items-center rounded-full bg-primary text-primary-foreground">
             <Check className="h-3.5 w-3.5" strokeWidth={2} />
           </span>
         ) : null}
@@ -133,9 +133,9 @@ function Compare({ before, after }: { before: string | null; after: string | nul
             style={{ width: ref.current?.clientWidth ?? "100%", maxWidth: "none" }}
           />
         </div>
-        <div className="absolute inset-y-0 w-px bg-walnut/70" style={{ left: `${pos}%` }}>
-          <span className="absolute left-1/2 top-1/2 grid h-9 w-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-walnut/40 bg-background shadow-[var(--shadow-lift)]">
-            <RotateCw className="h-4 w-4 text-walnut" strokeWidth={1.5} />
+        <div className="absolute inset-y-0 w-px bg-primary/70" style={{ left: `${pos}%` }}>
+          <span className="absolute left-1/2 top-1/2 grid h-9 w-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-primary/40 bg-background shadow-[var(--shadow-lift)]">
+            <RotateCw className="h-4 w-4 text-primary" strokeWidth={1.5} />
           </span>
         </div>
         <span className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-background/85 px-2.5 py-1 text-[11px] tracking-wide">
@@ -162,9 +162,9 @@ function StageRail({ stage }: { stage: ProcessingStage | null }) {
               className={cn(
                 "grid h-5 w-5 place-items-center rounded-full border transition-colors duration-500",
                 done
-                  ? "border-walnut bg-walnut text-walnut-foreground"
+                  ? "border-primary bg-primary text-primary-foreground"
                   : current
-                    ? "border-walnut text-walnut"
+                    ? "border-primary text-primary"
                     : "border-border text-muted-foreground",
               )}
             >
@@ -198,9 +198,9 @@ function StatusCard({
   return (
     <div
       className={cn(
-        "rounded-2xl border p-4 transition-all duration-500",
+        "rounded-2xl border p-4 transition-colors duration-300",
         done
-          ? "border-walnut/40 bg-walnut/5 shadow-[var(--shadow-soft)]"
+          ? "border-primary/40 bg-primary/5 shadow-[var(--shadow-soft)]"
           : "border-dashed border-border bg-muted/40",
       )}
     >
@@ -209,7 +209,7 @@ function StatusCard({
         <span
           className={cn(
             "grid h-5 w-5 place-items-center rounded-full border",
-            done ? "border-walnut bg-walnut text-walnut-foreground" : "border-border",
+            done ? "border-primary bg-primary text-primary-foreground" : "border-border",
           )}
         >
           {done ? <Check className="h-3 w-3" strokeWidth={2.5} /> : null}
@@ -324,9 +324,9 @@ export function AtelierStudio({
   const usingRefined = images.image_url === images.refined_image_url && !!images.refined_image_url;
 
   return (
-    <div className="surface spotlight overflow-hidden p-5 sm:p-6">
+    <div className="surface overflow-hidden p-5 sm:p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <span className="eyebrow">Atelier</span>
+        <h2 className="text-xl">Picture</h2>
         {hasPhoto ? (
           <span className="text-xs text-muted-foreground">
             {images.image_processing_status === "ready"
@@ -353,7 +353,7 @@ export function AtelierStudio({
               Shoot the garment against any plain-ish surface. The Atelier straightens iPhone
               photos, lifts the piece off its background and sets it on a studio backdrop.
             </p>
-            <label className="inline-flex w-fit cursor-pointer items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm transition-colors hover:bg-accent">
+            <label className="chip h-11 w-fit cursor-pointer px-5 text-[0.9375rem]">
               <Camera className="h-4 w-4" strokeWidth={1.5} />
               Choose photo
               <input
@@ -382,7 +382,7 @@ export function AtelierStudio({
           <StatusCards images={images} />
 
           <p className="mt-6 text-xs text-muted-foreground">
-            Pick the primary wardrobe image — the Dock always prefers the refined frame.
+            Tap the picture your wardrobe should show.
           </p>
           <div className="mt-3 grid grid-cols-3 gap-3 sm:gap-4">
             <Frame
@@ -424,17 +424,15 @@ export function AtelierStudio({
           <div className="mt-6 flex flex-wrap gap-2">
             <Button
               type="button"
-              className="rounded-full"
               onClick={() => void handleRefineAgain()}
               disabled={!images.extracted_image_url}
             >
-              <Sparkles className="mr-1.5 h-4 w-4" strokeWidth={1.5} />
+              <Sparkles />
               {images.refined_image_url ? "Refine again" : "Refine garment"}
             </Button>
             <Button
               type="button"
               variant="outline"
-              className="rounded-full bg-card"
               onClick={() =>
                 onChange({
                   ...images,
@@ -444,13 +442,12 @@ export function AtelierStudio({
                 })
               }
             >
-              <Undo2 className="mr-1.5 h-4 w-4" strokeWidth={1.5} />
+              <Undo2 />
               Use original
             </Button>
             <Button
               type="button"
               variant="outline"
-              className="rounded-full bg-card"
               disabled={!images.refined_image_url || images.refinement_status === "approved"}
               onClick={() =>
                 onChange({
@@ -460,12 +457,12 @@ export function AtelierStudio({
                 })
               }
             >
-              <Check className="mr-1.5 h-4 w-4" strokeWidth={1.5} />
+              <Check />
               {images.refined_image_url && images.refinement_status === "approved"
                 ? "Approved"
                 : "Approve for archive"}
             </Button>
-            <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm transition-colors hover:bg-accent">
+            <label className="chip h-11 cursor-pointer px-5 text-[0.9375rem]">
               <Camera className="h-4 w-4" strokeWidth={1.5} />
               Retake
               <input
@@ -479,11 +476,6 @@ export function AtelierStudio({
               />
             </label>
           </div>
-
-          <p className="mt-3 text-xs text-muted-foreground">
-            Refinement is fully automatic — every pass runs on-device today, and the AI relight
-            stage drops into the same slot without changing this flow.
-          </p>
         </>
       ) : null}
     </div>

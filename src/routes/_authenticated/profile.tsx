@@ -94,7 +94,7 @@ function Profile() {
 
   return (
     <>
-      <PageHeader title={displayName || "Your account"} description={user?.email ?? ""} />
+      <PageHeader title="Profile" description={user?.email ?? ""} />
 
       <nav aria-label="More wardrobe tools" className="rows mb-6 lg:hidden">
         {MORE_NAV.map((item) => (

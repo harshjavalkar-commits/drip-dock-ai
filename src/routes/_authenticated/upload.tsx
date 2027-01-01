@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, Camera, Check, ImagePlus } from "lucide-react";
+import { ArrowRight, ChevronRight, Camera, Check, ImagePlus } from "lucide-react";
 import { PageHeader } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { GooglePhotosImport } from "@/components/GooglePhotosImport";
@@ -22,18 +22,15 @@ export const Route = createFileRoute("/_authenticated/upload")({
 function SampleNotice({ onTry }: { onTry: () => void }) {
   const [missing, setMissing] = useState(false);
   return (
-    <section className="surface mx-auto mt-8 max-w-lg p-6 sm:p-8">
+    <section className="surface mx-auto max-w-lg p-6 sm:p-8 lg:mt-8">
       <span className="eyebrow">Sample app</span>
-      <h1 className="mt-3 text-4xl">Add your own clothes in the real DripDock.</h1>
-      <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
+      <h1 className="mt-2 text-[1.75rem]">Add your own clothes in the real DripDock.</h1>
+      <p className="mt-3 text-[0.9375rem] leading-relaxed text-muted-foreground">
         This sample only shows how DripDock works. Clothes added here stay here: they don&apos;t
         reach your account, and they don&apos;t get clean shop pictures.
       </p>
       {native?.openDripDock && (
-        <Button
-          className="mt-6 h-12 w-full rounded-full"
-          onClick={() => setMissing(!native?.openDripDock?.())}
-        >
+        <Button className="mt-6 h-12 w-full" onClick={() => setMissing(!native?.openDripDock?.())}>
           Open the real DripDock
         </Button>
       )}
@@ -42,7 +39,7 @@ function SampleNotice({ onTry }: { onTry: () => void }) {
           DripDock isn&apos;t installed on this phone yet.
         </p>
       )}
-      <Button variant="ghost" className="mt-3 w-full rounded-full" onClick={onTry}>
+      <Button variant="ghost" className="mt-2 w-full" onClick={onTry}>
         Just try it here
       </Button>
     </section>
@@ -92,13 +89,9 @@ function UploadPage() {
       }}
       onDragLeave={() => setDragging(false)}
       onDrop={drop}
-      className={dragging ? "rounded-3xl outline outline-2 outline-clay" : ""}
+      className={dragging ? "rounded-3xl outline-2 outline-offset-8 outline-primary" : ""}
     >
-      <PageHeader
-        eyebrow="Your wardrobe, remixed"
-        title="Good pieces. New possibilities."
-        description="Bring a photo. Keep the piece. Make it part of your next look."
-      />
+      <PageHeader title="Add clothes" description="Bring a photo. Each piece is cut out for you." />
       <input
         ref={library}
         aria-label="Choose garment photos"
@@ -123,46 +116,31 @@ function UploadPage() {
           e.target.value = "";
         }}
       />
-      <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
-        <div className="capture-hero hidden rounded-[2rem] p-8 sm:p-12 lg:block">
-          <div className="mb-10 inline-flex rounded-full border border-current/20 px-3 py-1 text-[10px] uppercase tracking-[.2em]">
-            Your real clothes. Your signature.
-          </div>
-          <div className="capture-mark">
-            <ImagePlus strokeWidth={1} size={64} />
-            <span>01</span>
-          </div>
-          <h2 className="mt-8 text-4xl sm:text-5xl">
-            Your next favourite look
-            <br />
-            <em>is already yours.</em>
-          </h2>
-          <p className="mt-5 max-w-sm text-sm leading-relaxed opacity-75">
-            Start with a top, a bottom and your favourite shoes. No need to catalogue everything.
-          </p>
-        </div>
-        <div className="surface flex flex-col justify-center p-6 sm:p-8">
-          <span className="eyebrow">Add your first few pieces</span>
-          <div className="mt-6 space-y-3">
-            <button className="import-source w-full" onClick={() => camera.current?.click()}>
+      <div className="max-w-xl">
+        <div>
+          <div className="stagger space-y-2.5">
+            <button
+              className="import-source capture-hero w-full"
+              onClick={() => camera.current?.click()}
+            >
               <Camera size={22} />
               <span>
                 Take a photo<small>Of you in the clothes, or one piece on a plain surface</small>
               </span>
-              <ArrowRight size={18} />
+              <ChevronRight size={20} />
             </button>
             <button className="import-source w-full" onClick={() => library.current?.click()}>
               <ImagePlus size={22} />
               <span>
                 Choose photos<small>Everyday outfit photos work. Pick as many as you like</small>
               </span>
-              <ArrowRight size={18} />
+              <ChevronRight size={20} />
             </button>
             <GooglePhotosImport onFiles={addFiles} />
           </div>
           {!DEMO && (
-            <div className="mt-6 space-y-3 text-xs leading-relaxed text-muted-foreground">
-              <label className="flex items-start gap-3">
+            <div className="mt-6 space-y-3 text-[0.8125rem] leading-relaxed text-muted-foreground">
+              <label className="surface flex items-start gap-3.5 p-4">
                 <input
                   type="checkbox"
                   checked={cleaning}
@@ -170,15 +148,17 @@ function UploadPage() {
                     setCleaning(e.target.checked);
                     setCleaningOn(e.target.checked);
                   }}
-                  className="mt-0.5 size-5 shrink-0 accent-primary"
+                  className="mt-0.5 size-6 shrink-0 accent-primary"
                 />
                 <span>
-                  <span className="block text-sm text-foreground">Make clean shop pictures</span>
+                  <span className="mb-0.5 block text-base font-semibold text-foreground">
+                    Make clean shop pictures
+                  </span>
                   AI smooths out the creases and fills in hidden parts. Only the cutout of each
                   piece is sent to Cloudflare for this, not the whole photo.
                 </span>
               </label>
-              <p>
+              <p className="px-1">
                 Photos are read on this device. The first time downloads about 40 MB, so use Wi-Fi
                 if you can. Google's MediaPipe, which does the reading, sends Google usage
                 statistics but never your photos. Your photo is saved to your private wardrobe with
@@ -187,7 +167,7 @@ function UploadPage() {
             </div>
           )}
           {APPLE_TOUCH && (
-            <div className="mt-6 border-t pt-5 text-xs leading-relaxed text-muted-foreground">
+            <div className="mt-6 border-t pt-5 text-[0.8125rem] leading-relaxed text-muted-foreground">
               <strong className="font-medium text-foreground">An iPhone shortcut</strong>
               <p className="mt-1">
                 In Photos, hold a garment to lift it, tap Copy, then paste here. Best with a photo
@@ -196,7 +176,7 @@ function UploadPage() {
               <textarea
                 aria-label="Paste a garment cutout"
                 placeholder="Tap here, then Paste"
-                className="mt-3 h-12 w-full resize-none rounded-xl border bg-background px-3 py-3"
+                className="mt-3 h-12 w-full resize-none rounded-xl border border-input bg-card px-3 py-3 text-base"
                 onChange={(e) => {
                   e.currentTarget.value = "";
                 }}
@@ -207,14 +187,14 @@ function UploadPage() {
       </div>
       {saved > 0 && (
         <div
-          className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-card p-5"
+          className="surface rise mt-6 flex flex-wrap items-center justify-between gap-4 p-5"
           role="status"
         >
-          <p className="flex items-center gap-2 text-sm">
-            <Check size={18} />
+          <p className="flex items-center gap-2 font-medium">
+            <Check size={20} className="pop text-primary" />
             {saved} {saved === 1 ? "piece" : "pieces"} added. Your next look is waiting.
           </p>
-          <Button asChild className="rounded-full">
+          <Button asChild>
             <Link to="/studio">
               Style a look
               <ArrowRight size={16} />

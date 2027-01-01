@@ -28,21 +28,29 @@ function ResetPassword() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (password.length < 8) { toast.error("Use at least 8 characters"); return; }
-    if (password !== confirm) { toast.error("Passwords don't match"); return; }
+    if (password.length < 8) {
+      toast.error("Use at least 8 characters");
+      return;
+    }
+    if (password !== confirm) {
+      toast.error("Passwords don't match");
+      return;
+    }
     setBusy(true);
     const { error } = await supabase.auth.updateUser({ password });
     setBusy(false);
-    if (error) { toast.error(error.message); return; }
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
     toast.success("Password updated");
     navigate({ to: "/dock", replace: true });
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-6">
+    <div className="flex min-h-dvh items-center justify-center bg-background px-6">
       <div className="rise w-full max-w-sm">
-        <span className="eyebrow">Recovery</span>
-        <h1 className="mt-3 text-4xl">New password</h1>
+        <h1 className="text-[2.125rem] font-bold tracking-[-0.032em]">New password</h1>
         <form onSubmit={submit} className="mt-8 space-y-4">
           <div className="space-y-2">
             <Label htmlFor="pw">New password</Label>
@@ -52,7 +60,6 @@ function ResetPassword() {
               value={password}
               maxLength={72}
               onChange={(e) => setPassword(e.target.value)}
-              className="rounded-lg bg-card"
             />
           </div>
           <div className="space-y-2">
@@ -63,10 +70,9 @@ function ResetPassword() {
               value={confirm}
               maxLength={72}
               onChange={(e) => setConfirm(e.target.value)}
-              className="rounded-lg bg-card"
             />
           </div>
-          <Button type="submit" size="lg" disabled={busy} className="w-full rounded-full">
+          <Button type="submit" size="lg" disabled={busy} className="w-full">
             {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
             Update password
           </Button>

@@ -121,12 +121,12 @@ function Analytics() {
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat
               label="Wardrobe value"
-              value={currency(stats.value)}
+              value={stats.value > 0 ? currency(stats.value) : "—"}
               sub={`${items.length} pieces`}
             />
             <Stat
               label="Average cost / wear"
-              value={stats.avgCpw != null ? currency(stats.avgCpw) : "—"}
+              value={stats.value > 0 && stats.avgCpw != null ? currency(stats.avgCpw) : "—"}
               sub={`${stats.totalWears} logged wears`}
             />
             <Stat label="Favourite colour" value={stats.favoriteColor} />

@@ -26,7 +26,7 @@ import {
   UserRound,
   LogOut,
 } from "lucide-react";
-import { PLACES, tick } from "@/lib/feel";
+import { leaveStep, PLACES, tick } from "@/lib/feel";
 import { DEMO, SERVERLESS } from "@/lib/native";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
@@ -72,6 +72,7 @@ function useSystemBack() {
         );
         return true;
       }
+      if (leaveStep()) return true;
       const path = router.state.location.pathname;
       if (path === "/home") return false;
       if (canGoBack && !PLACES.includes(path)) router.history.back();
@@ -203,9 +204,11 @@ function TopBar({ path, title }: { path: string; title: string | null }) {
               type="button"
               aria-label="Back"
               className={cn(round, plate)}
-              onClick={() =>
-                canGoBack ? router.history.back() : void router.navigate({ to: "/home" })
-              }
+              onClick={() => {
+                if (leaveStep()) return;
+                if (canGoBack) router.history.back();
+                else void router.navigate({ to: "/home" });
+              }}
             >
               <ChevronLeft className="-ml-0.5 size-6" strokeWidth={2} />
             </button>

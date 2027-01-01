@@ -50,19 +50,14 @@ export function MiniYouCard({
   return (
     <div
       ref={frame}
-      className={cn("spotlight relative select-none", className)}
+      className={cn("relative select-none", className)}
       style={{ perspective: "1200px" }}
     >
-      <div className="mx-auto max-w-xs">
-        <div className="rail" />
-        <div className="mx-auto -mt-1 h-5 w-px bg-walnut/40" />
-      </div>
-
       <div
         className="float-slow mx-auto mt-1 max-w-xs"
         style={{
           transform: `rotateY(${tilt.x * 7}deg) rotateX(${tilt.y * -6}deg) translate3d(${tilt.x * 10}px, ${tilt.y * 8}px, 0)`,
-          transition: "transform 600ms cubic-bezier(0.16,1,0.3,1)",
+          transition: "transform 600ms var(--ease-out)",
         }}
       >
         <div className="surface overflow-hidden rounded-3xl">
@@ -71,7 +66,7 @@ export function MiniYouCard({
             alt={showingFallback ? "Default DripDock look" : "Your MiniYou"}
             width={768}
             height={1024}
-            className="aspect-[3/4] w-full bg-ivory object-cover"
+            className="aspect-[3/4] w-full bg-muted object-cover"
           />
           <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-3">
             <span className="eyebrow">{showingFallback ? "House look" : "MiniYou"}</span>

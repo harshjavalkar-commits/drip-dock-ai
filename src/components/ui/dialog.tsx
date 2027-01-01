@@ -81,7 +81,7 @@ const DialogContent = React.forwardRef<
           <CloseButton />
           <div
             className={cn(
-              "grid min-h-0 flex-1 gap-5 overflow-y-auto overscroll-contain px-5 pt-3",
+              "grid min-h-0 flex-1 auto-rows-max gap-5 overflow-y-auto overscroll-contain px-5 pt-3",
               className,
               // The sheet sets the height itself; a second limit inside it would cut the end off.
               "max-h-none max-w-none pb-[calc(var(--inset-bottom)+1.5rem)]",
@@ -98,7 +98,7 @@ const DialogContent = React.forwardRef<
       <DialogPrimitive.Content
         ref={ref}
         className={cn(
-          "fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-5 rounded-3xl bg-card p-7 shadow-[var(--shadow-lift)] outline-none duration-250 ease-out data-[state=closed]:duration-150 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-[0.96] data-[state=open]:zoom-in-[0.96]",
+          "fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg auto-rows-max translate-x-[-50%] translate-y-[-50%] gap-5 rounded-3xl bg-card p-7 shadow-[var(--shadow-lift)] outline-none duration-250 ease-out data-[state=closed]:duration-150 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-[0.96] data-[state=open]:zoom-in-[0.96]",
           className,
         )}
         {...props}

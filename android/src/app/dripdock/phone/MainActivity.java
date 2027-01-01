@@ -12,7 +12,9 @@ import android.os.Environment;
 import android.provider.MediaStore;
 import android.provider.Settings;
 import android.util.Base64;
+import android.view.HapticFeedbackConstants;
 import android.view.View;
+import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.webkit.DownloadListener;
 import android.webkit.JavascriptInterface;
@@ -21,6 +23,7 @@ import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
+import android.widget.FrameLayout;
 import android.widget.Toast;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -30,13 +33,24 @@ import org.json.JSONObject;
 public final class MainActivity extends Activity {
     private static final int PICK_PHOTOS = 1;
     private static final String ADD = "app.dripdock.ADD_CLOTHES";
+    /** The page reaches up behind the status bar, which has dark icons. */
+    private static final int EDGE = View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+            | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+            | (Build.VERSION.SDK_INT >= 27 ? View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0);
     private WebView page;
     private ValueCallback<Uri[]> waiting;
     private Uri camera;
+    /** Height of the status bar in the page's own pixels. The page draws underneath it. */
+    private volatile float top;
 
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        // A first guess, so that the page is right from its first frame. The real one follows.
+        int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
+        if (id != 0) top = getResources().getDimension(id) / getResources().getDisplayMetrics().density;
+        getWindow().getDecorView().setSystemUiVisibility(EDGE);
         open(saved);
     }
 
@@ -92,7 +106,26 @@ public final class MainActivity extends Activity {
                             null);
             }
         });
-        setContentView(page);
+        FrameLayout frame = new FrameLayout(this);
+        frame.addView(page);
+        frame.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsets onApplyWindowInsets(View view, WindowInsets insets) {
+                // The bottom also holds the keyboard, which has to push the page up.
+                view.setPadding(
+                        insets.getSystemWindowInsetLeft(),
+                        0,
+                        insets.getSystemWindowInsetRight(),
+                        insets.getSystemWindowInsetBottom());
+                top = insets.getSystemWindowInsetTop()
+                        / getResources().getDisplayMetrics().density;
+                page.evaluateJavascript(
+                        "document.documentElement.style.setProperty('--inset-top', '" + top + "px')",
+                        null);
+                return insets.consumeSystemWindowInsets();
+            }
+        });
+        setContentView(frame);
         if (saved == null || page.restoreState(saved) == null) page.loadUrl(start(getIntent()));
     }
 
@@ -163,8 +196,21 @@ public final class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (page.canGoBack()) page.goBack();
-        else super.onBackPressed();
+        // The page closes what is open, or goes back. It answers false where the app should end.
+        page.evaluateJavascript(
+                "window.dripdockBack ? window.dripdockBack() : null",
+                new ValueCallback<String>() {
+                    @Override
+                    public void onReceiveValue(String used) {
+                        if ("true".equals(used)) return;
+                        if (!"false".equals(used) && page.canGoBack()) page.goBack();
+                        else leave();
+                    }
+                });
+    }
+
+    private void leave() {
+        super.onBackPressed();
     }
 
     @Override
@@ -205,7 +251,25 @@ public final class MainActivity extends Activity {
                             ? View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
                                     | View.SYSTEM_UI_FLAG_FULLSCREEN
                                     | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                            : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+                                    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                            : EDGE);
+                }
+            });
+        }
+
+        /** Room that the status bar takes at the top, in the page's own pixels. */
+        @JavascriptInterface
+        public float top() {
+            return top;
+        }
+
+        /** A light tap under the finger, unless the person turned touch feedback off. */
+        @JavascriptInterface
+        public void tick() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    page.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                 }
             });
         }

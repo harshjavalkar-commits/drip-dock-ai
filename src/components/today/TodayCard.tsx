@@ -47,11 +47,9 @@ export function TodayCard({ hello }: { hello: string }) {
           </div>
           {fit && (
             <Suspense>
-              <LazyFigure
-                items={today.wearing}
-                look={look}
-                className="h-full max-md:pb-8 max-md:pt-(--bar)"
-              />
+              <div className="absolute inset-0 max-md:bottom-6 max-md:top-[calc(var(--top)+1rem)]">
+                <LazyFigure items={today.wearing} look={look} className="h-full" />
+              </div>
             </Suspense>
           )}
         </div>
@@ -153,7 +151,7 @@ export function TodayCard({ hello }: { hello: string }) {
               {fit.reasons.join(" ")}
             </p>
             {pieces.length > 0 && (
-              <div className="mt-5 flex gap-2.5">
+              <div className="mt-5 flex gap-2.5 md:mb-6">
                 <Button
                   className={cn(
                     "h-13 min-w-0 flex-1 text-base",

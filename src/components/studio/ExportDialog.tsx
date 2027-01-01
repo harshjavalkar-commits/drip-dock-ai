@@ -4,18 +4,26 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { exportStudio } from "@/lib/export-studio";
+import { Switch } from "@/components/ui/switch";
 import type { StudioDoc } from "@/lib/studio";
 import type { ClothingItem } from "@/lib/wardrobe";
 
-export function ExportDialog({
-  doc,
-  items,
-  onClose,
-}: {
+export function ExportDialog(props: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   doc: StudioDoc;
   items: Map<string, ClothingItem>;
-  onClose: () => void;
 }) {
+  return (
+    <Dialog open={props.open} onOpenChange={props.onOpenChange}>
+      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-md">
+        <Export doc={props.doc} items={props.items} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Export({ doc, items }: { doc: StudioDoc; items: Map<string, ClothingItem> }) {
   const [options, setOptions] = useState({ title: false, labels: false, transparent: false });
   const [result, setResult] = useState<{ file: File; url: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -45,67 +53,71 @@ export function ExportDialog({
     typeof navigator !== "undefined" &&
     !!navigator.canShare?.({ files: [result.file] });
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-md">
-        <DialogTitle className="text-3xl">Export</DialogTitle>
-        <DialogDescription>
-          PNG, {doc.width * 2} × {doc.height * 2}. Made on your device; your wardrobe stays private.
-        </DialogDescription>
-        <div className="sticker-preview grid min-h-64 place-items-center rounded-2xl p-3">
-          {result ? (
-            <img src={result.url} alt="Your exported look" className="max-h-[46dvh] rounded-lg" />
-          ) : error ? (
-            <p role="alert" className="text-sm">
-              {error}
-            </p>
-          ) : (
-            <Loader2 className="animate-spin" aria-label="Preparing" />
-          )}
-        </div>
-        <div className="flex flex-wrap gap-x-5 gap-y-1">
-          {(
-            [
-              ["title", "Look title"],
-              ["labels", "Piece names"],
-              ["transparent", "Transparent"],
-            ] as const
-          ).map(([key, label]) => (
-            <label key={key} className="flex min-h-10 items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={options[key]}
-                onChange={(e) => setOptions((o) => ({ ...o, [key]: e.target.checked }))}
-              />
-              {label}
-            </label>
-          ))}
-        </div>
-        {result && (
-          <div className="flex gap-2">
-            {canShare && (
-              <Button
-                variant="outline"
-                className="h-11 flex-1 rounded-full"
-                onClick={() =>
-                  navigator
-                    .share({ files: [result.file], title: doc.title })
-                    .catch((e: unknown) => {
-                      if (!(e instanceof DOMException && e.name === "AbortError"))
-                        toast.error("Sharing is unavailable. Use Download instead.");
-                    })
-                }
-              >
-                <Share2 size={16} /> Share
-              </Button>
-            )}
-            <Button asChild className="h-11 flex-1 rounded-full">
-              <a href={result.url} download={result.file.name}>
-                <Download size={16} /> Download
-              </a>
-            </Button>
-          </div>
+    <>
+      <DialogTitle>Export</DialogTitle>
+      <DialogDescription>
+        PNG, {doc.width * 2} × {doc.height * 2}. Made on your device; your wardrobe stays private.
+      </DialogDescription>
+      <div className="sticker-preview grid h-[min(46dvh,24rem)] place-items-center rounded-2xl p-3">
+        {result ? (
+          <img
+            src={result.url}
+            alt="Your exported look"
+            className="fade max-h-[calc(min(46dvh,24rem)-1.5rem)] rounded-lg"
+          />
+        ) : error ? (
+          <p role="alert" className="text-sm">
+            {error}
+          </p>
+        ) : (
+          <Loader2 className="animate-spin" aria-label="Preparing" />
         )}
-      </DialogContent>
-    </Dialog>
+      </div>
+      <div className="rows bg-muted shadow-none">
+        {(
+          [
+            ["title", "Look title"],
+            ["labels", "Piece names"],
+            ["transparent", "Transparent"],
+          ] as const
+        ).map(([key, label]) => (
+          <label key={key} className="row min-h-13 justify-between">
+            {label}
+            <Switch
+              checked={options[key]}
+              onCheckedChange={(on) => setOptions((o) => ({ ...o, [key]: on }))}
+            />
+          </label>
+        ))}
+      </div>
+      {!error && (
+        <div className="flex gap-2.5">
+          {result && canShare && (
+            <Button
+              variant="outline"
+              className="h-12 flex-1"
+              onClick={() =>
+                navigator.share({ files: [result.file], title: doc.title }).catch((e: unknown) => {
+                  if (!(e instanceof DOMException && e.name === "AbortError"))
+                    toast.error("Sharing is unavailable. Use Download instead.");
+                })
+              }
+            >
+              <Share2 /> Share
+            </Button>
+          )}
+          <Button asChild className="h-12 flex-1">
+            <a
+              href={result?.url}
+              download={result?.file.name}
+              aria-disabled={!result}
+              className="aria-disabled:pointer-events-none aria-disabled:opacity-45"
+            >
+              <Download /> Download
+            </a>
+          </Button>
+        </div>
+      )}
+    </>
   );
 }

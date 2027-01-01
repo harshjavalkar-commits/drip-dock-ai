@@ -354,6 +354,37 @@
   }
 }
 
+/* A picture that replaces another one: it sharpens as it arrives. */
+@utility develop {
+  animation: develop 420ms var(--ease-out) both;
+}
+@keyframes develop {
+  from {
+    opacity: 0;
+    filter: blur(8px);
+    transform: scale(0.97);
+  }
+}
+
+/* Light that passes over a picture while it is being cleaned. */
+@utility sheen {
+  background: linear-gradient(
+    105deg,
+    transparent 38%,
+    rgb(255 255 255 / 0.65) 50%,
+    transparent 62%
+  );
+  animation: sheen 1.8s linear infinite;
+}
+@keyframes sheen {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
 /* Children follow each other in, and stop waiting after the sixth. */
 @utility stagger {
   & > * {
@@ -404,7 +435,8 @@
   min-height: 4.75rem;
   padding: 0.875rem 1rem;
   border-radius: 1.25rem;
-  background: var(--muted);
+  background: var(--card);
+  box-shadow: var(--shadow-soft);
   text-align: left;
   transition:
     background-color 160ms ease,
@@ -426,11 +458,12 @@
   box-sizing: content-box;
   padding: 0.625rem;
   border-radius: 999px;
-  background: var(--card);
+  background: var(--accent);
   color: var(--primary);
 }
 .import-source > svg:last-child:not(:first-child) {
-  color: var(--muted-foreground);
+  color: inherit;
+  opacity: 0.5;
 }
 .import-source span {
   flex: 1;
@@ -445,14 +478,16 @@
   line-height: 1.35;
   color: var(--muted-foreground);
 }
-.capture-hero {
+.import-source.capture-hero {
   background: var(--primary);
   color: var(--primary-foreground);
 }
-.capture-mark {
-  display: flex;
-  align-items: center;
-  gap: 2rem;
+.capture-hero small {
+  color: inherit;
+  opacity: 0.8;
+}
+.capture-hero > svg:first-child {
+  background: var(--sun);
 }
 .sticker-preview {
   background-color: var(--card);
@@ -501,7 +536,10 @@
 /* While the keyboard is up there is no room for it. */
 @media (pointer: coarse) {
   :root:has(
-      :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea):focus
+      :is(
+        input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]),
+        textarea
+      ):focus
     )
     .dock {
     transform: translateY(160%);
@@ -534,7 +572,8 @@
  * Forward comes in from the right and back leaves to the right, as on a phone. A piece grows out of
  * its tile and returns to it. Switching places in the dock is too frequent to move: it only fades.
  */
-.vt-bar {
+/* Named only while a page changes: a name stops the glass from blurring what is behind it. */
+:root:active-view-transition .vt-bar {
   view-transition-name: bar;
 }
 .vt-dock {
@@ -628,12 +667,14 @@
   }
   .rise,
   .pop,
+  .develop,
   .stagger > * {
     animation: fade 200ms ease both !important;
   }
   .scene-rain,
   .scene-snow,
-  .float-slow {
+  .float-slow,
+  .sheen {
     animation: none !important;
   }
   .animate-in,

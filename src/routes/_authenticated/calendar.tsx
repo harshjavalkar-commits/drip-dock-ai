@@ -132,7 +132,7 @@ function CalendarPage() {
       <PageHeader title="Planner" />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-        <section className="surface p-4 sm:p-6">
+        <section className="surface min-w-0 p-4 sm:p-6">
           <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4">
             <h2 key={month} className="fade truncate text-xl">
               {anchor.toLocaleDateString(undefined, { month: "long", year: "numeric" })}
@@ -217,7 +217,7 @@ function CalendarPage() {
           </div>
         </section>
 
-        <section key={selected} className="fade">
+        <section key={selected} className="fade min-w-0">
           <h2 className="text-xl">
             {new Date(`${selected}T00:00:00`).toLocaleDateString(undefined, {
               weekday: "long",

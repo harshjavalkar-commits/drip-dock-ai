@@ -39,3 +39,19 @@ export const pageTransition: Exclude<
     return [(to.state.__TSR_index ?? 0) < (from.state.__TSR_index ?? 0) ? "pop" : "push"];
   },
 };
+
+/** Steps inside a page that "back" should leave first, newest last. */
+const steps: (() => void)[] = [];
+
+/** While a step is open, the Back button and Android's back gesture call `leave` instead. */
+export function onBack(leave: () => void) {
+  steps.push(leave);
+  return () => void steps.splice(steps.indexOf(leave), 1);
+}
+
+/** Leaves the newest open step. False when there is none, so the page itself can go back. */
+export function leaveStep() {
+  const leave = steps.at(-1);
+  leave?.();
+  return !!leave;
+}

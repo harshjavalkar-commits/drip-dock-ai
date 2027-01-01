@@ -4,7 +4,7 @@ import { ArrowRight, Bookmark, ImagePlus, Share2, Sparkles } from "lucide-react"
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "DripDock — Your wardrobe. Your world." },
+      { title: "DripDock. Your wardrobe. Your world." },
       {
         name: "description",
         content:
@@ -46,21 +46,17 @@ const FEATURES = [
 
 function Landing() {
   return (
-    <div className="room min-h-screen">
+    <div className="min-h-dvh pt-(--top)">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
-        <span className="display text-xl">DripDock</span>
-        <Link
-          to="/auth"
-          className="rounded-full border border-border px-4 py-2 text-sm transition-colors hover:bg-accent"
-        >
+        <span className="text-xl font-bold tracking-[-0.03em]">DripDock</span>
+        <Link to="/auth" className="chip h-11 px-5">
           Sign in
         </Link>
       </header>
 
-      <section className="spotlight mx-auto max-w-6xl px-6 pb-20 pt-10 sm:pt-20">
+      <section className="mx-auto max-w-6xl px-6 pb-20 pt-10 sm:pt-20">
         <div className="rise max-w-3xl">
-          <span className="eyebrow">Your personal fashion world</span>
-          <h1 className="mt-5 text-5xl leading-[1.02] sm:text-7xl">
+          <h1 className="text-5xl font-bold leading-none tracking-[-0.045em] sm:text-7xl">
             Your wardrobe.
             <br />
             Your world.
@@ -75,39 +71,30 @@ function Landing() {
           <div className="mt-9 flex flex-wrap items-center gap-3">
             <Link
               to="/auth"
-              className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm text-primary-foreground transition-opacity hover:opacity-90"
+              className="press inline-flex h-13 items-center gap-2 rounded-full bg-primary px-6 font-semibold text-primary-foreground"
             >
               Create your first look
               <ArrowRight className="h-4 w-4" strokeWidth={1.5} />
             </Link>
             <Link
               to="/auth"
-              className="rounded-full border border-border px-6 py-3 text-sm transition-colors hover:bg-accent"
+              className="press inline-flex h-13 items-center rounded-full bg-card px-6 font-semibold shadow-[var(--shadow-soft)]"
             >
               Create an account
             </Link>
           </div>
         </div>
 
-        <div className="rail-slide mt-20" style={{ animationDelay: "180ms" }}>
-          <div className="flex items-center gap-1.5">
-            <span className="rail-cap" />
-            <span className="rail flex-1" />
-            <span className="rail-cap" />
-          </div>
-          <div className="grid gap-4 pt-6 sm:grid-cols-2">
-            {FEATURES.map((feature, i) => (
-              <article
-                key={feature.title}
-                className="hang surface p-7 transition-all duration-500 hover:-translate-y-0.5 hover:shadow-[var(--shadow-lift)]"
-                style={{ transform: `rotate(${(i % 2 ? 1 : -1) * 0.25}deg)` }}
-              >
-                <feature.icon className="h-5 w-5 text-walnut" strokeWidth={1.5} />
-                <h2 className="mt-5 text-2xl">{feature.title}</h2>
-                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{feature.body}</p>
-              </article>
-            ))}
-          </div>
+        <div className="stagger mt-16 grid gap-3 sm:grid-cols-2">
+          {FEATURES.map((feature) => (
+            <article key={feature.title} className="surface p-7">
+              <feature.icon className="size-6 text-primary" strokeWidth={1.7} />
+              <h2 className="mt-5 text-xl">{feature.title}</h2>
+              <p className="mt-2 text-[0.9375rem] leading-relaxed text-muted-foreground">
+                {feature.body}
+              </p>
+            </article>
+          ))}
         </div>
       </section>
 
