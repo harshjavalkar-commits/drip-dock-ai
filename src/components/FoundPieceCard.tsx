@@ -1,5 +1,7 @@
 import { Check, Eraser } from "lucide-react";
-import { CATEGORIES, COLORS } from "@/lib/wardrobe";
+import { TypePicker } from "@/components/TypePicker";
+import { correct } from "@/lib/garment-types";
+import { COLORS } from "@/lib/wardrobe";
 import type { CutPiece } from "@/lib/garment-finder";
 
 export type ReviewPiece = CutPiece & {
@@ -68,22 +70,17 @@ export function FoundPieceCard({
         onChange={(e) => onChange({ name: e.target.value })}
         className={field}
       />
-      <select
-        aria-label="Piece category"
-        disabled={disabled}
+      <TypePicker
         value={piece.category}
-        onChange={(e) => onChange({ category: e.target.value })}
-        className={field}
-      >
-        {CATEGORIES.map((c) => (
-          <option key={c}>{c}</option>
-        ))}
-      </select>
+        piece={piece.name}
+        disabled={disabled}
+        onChange={(category) => onChange(correct(piece, { category }))}
+      />
       <select
         aria-label="Piece colour"
         disabled={disabled}
         value={piece.color ?? ""}
-        onChange={(e) => onChange({ color: e.target.value || null })}
+        onChange={(e) => onChange(correct(piece, { color: e.target.value || null }))}
         className={field}
       >
         <option value="">Colour not set</option>

@@ -81,6 +81,12 @@ assert.ok(names.includes("Black shirt") && names.some((n) => /jeans/.test(n)), `
 const out = process.env.DRIPDOCK_TEST_ARTIFACTS || "/tmp/dripdock-test-artifacts";
 await mkdir(out, { recursive: true });
 await page.screenshot({ path: `${out}/finder-found.png`, fullPage: false });
+// One tap corrects the type, and the automatic name follows.
+const shirtCard = page.getByRole("listitem").nth(names.indexOf("Black shirt"));
+await shirtCard.getByRole("button", { name: "Hoodies" }).click();
+assert.equal(await shirtCard.getByLabel("Piece name").inputValue(), "Black hoodie");
+await shirtCard.getByLabel("Piece category").selectOption("Shirts");
+assert.equal(await shirtCard.getByLabel("Piece name").inputValue(), "Black shirt");
 const look = await cards.nth(names.indexOf("Black shirt")).locator("img").evaluate(async (img) => {
   await img.decode();
   const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;

@@ -11,20 +11,23 @@ Status: built and tested in desktop Chromium. **Not yet tried on a real phone or
 3. `garment-vision.ts` does the rest in ordinary code: splits top from bottom where the cloth changes, finds shoes, hats and bags,
    and suggests a name, category, colour and pattern.
 4. `garment-finder.ts` cuts each piece from the real photo. Pixels are kept or removed, with one exception: on a plain top or dress, a gap of up
-   to 30% of the chest (a hand, a strap) is filled with the cloth colour around it. The card says so, and the original photo is kept.
+   to 30% of the chest (a hand, a strap) is filled with the cloth colour around it. Hair lying over a
+   mostly one-colour top is filled the same way, so part of a print under it is lost. The card says so, and the original photo is kept.
 5. Pieces that would be hard to recognise are set aside as unclear: seated or bent poses, slivers, covered garments, partly seen shoes.
    They sit behind a "Show unclear pieces" button and are never ticked for the person.
 6. The person reviews every piece. Only ticked pieces are saved.
 
 - Likely repeats, within the batch or against the wardrobe, are shown but not ticked. This compares category, colour and pattern only.
+- The likely types are small pictures on each card, so a wrong type takes one tap. **More** lists every type. The automatic name follows
+  the correction; a name the person typed is never changed. The type matters most: it picks the character's 3D shape in Today's fit.
 - **Tidy edges** opens the erase brush for any piece.
 - Pieces from one photo share one stored original. **Any future "delete photos with the garment" work must check that no other
   piece still uses the file.**
 
 ## How good it is
 
-Of the pieces ticked for the person, 78 of 93 (84%) match a real garment; before the unclear check it was 137 of 198 (69%). The cost is that
-about half of the pieces found are set aside, including 63 that did match. Photos of someone standing, facing the camera, work best.
+Of the pieces ticked for the person, 77 of 93 (83%) match a real garment; before the unclear check it was 137 of 198 (69%). The cost is that
+about half of the pieces found are set aside, including 64 that did match. Photos of someone standing, facing the camera, work best.
 
 The table counts every piece found, unclear ones included.
 
@@ -47,6 +50,8 @@ These count finding the piece, not naming its category correctly.
 Known limits:
 
 - Cutouts show clothes as worn, with their folds and pose. They are not flat catalogue pictures. Very dark clothes lose detail.
+- Edge bits of trousers, skirts and dresses that match the surroundings and not the garment are taken off. Cloth hidden by a hand or a tie
+  at the edge leaves a notch.
 - **Layers are not separated.** A shirt under an open jacket comes out as one piece.
 - Categories are coarse: T-shirt, shirt, coat, dress, skirt, shorts, jeans, trousers, shoes, cap, bag. Hoodies, sweaters, jackets, polos
   and ethnic wear need the category changed by hand. Watches, belts, glasses and jewellery are not found.
@@ -55,6 +60,20 @@ Known limits:
 - Someone must be wearing the clothes. For flat photos of one garment, use the ordinary upload.
 
 About 1.1 seconds a photo on a desktop processor. Not measured on a phone.
+
+## A model that recognises finer types (tested, not added)
+
+[TinyCLIP ViT-39M/16](https://github.com/wkcn/TinyCLIP) (MIT, Microsoft) compares a picture with written descriptions, so no clothing photos
+are needed to teach it. Shrunk to 40 MB and tried on 427 garments cut out by hand in Fashionpedia photos, 2027-01-01:
+
+| Choosing between | First guess right | In the first three |
+| --- | --- | --- |
+| 8 kinds of top, jacket or coat (202) | 62% | 89% |
+| Jeans, trousers, shorts, skirt (180) | 74% | 95% |
+
+Shirts, T-shirts, sweaters and jackets are still confused, both polos were missed, and no ethnic wear was in the test. The descriptions were
+adjusted while looking at these photos, so expect a little less on others. The 9 MB version was much weaker (41% for tops). Adding it needs a
+place to host the file and about 40 MB more on first use, plus the program that runs it.
 
 ## Privacy and licences
 

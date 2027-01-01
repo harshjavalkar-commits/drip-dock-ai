@@ -8,6 +8,7 @@ import {
   type Scene,
 } from "../../src/lib/garment-vision.ts";
 import { looksAlike, visibleRect } from "../../src/lib/garment-pieces.ts";
+import { correct, nameOf, typeChoices } from "../../src/lib/garment-types.ts";
 import { CATEGORIES, COLORS } from "../../src/lib/wardrobe.ts";
 
 type RGB = [number, number, number];
@@ -26,7 +27,7 @@ function person(paint: (x: number, y: number) => "skin" | RGB | null): Scene {
     clothes: new Float32Array(n),
     skin: new Float32Array(n),
     other: new Float32Array(n),
-    face: new Float32Array(n),
+    hair: new Float32Array(n),
   };
   for (let y = 0; y < height; y++)
     for (let x = 0; x < width; x++) {
@@ -226,4 +227,76 @@ test("the visible rectangle ignores empty space", () => {
   alpha[7] = 255;
   alpha[13] = 255;
   assert.deepEqual(visibleRect(alpha, 5, 4), { x: 2, y: 1, width: 2, height: 2 });
+});
+
+test("the type pictures always include the current type", () => {
+  for (const suggested of CATEGORIES)
+    for (const current of CATEGORIES) {
+      const choices = typeChoices(suggested, current);
+      assert.ok(choices.includes(current) && choices.length <= 5, `${suggested} ${current}`);
+      assert.equal(new Set(choices).size, choices.length);
+      assert.ok(choices.every((c) => (CATEGORIES as readonly string[]).includes(c)));
+    }
+});
+
+test("correcting the type renames a piece only while the name is automatic", () => {
+  const piece = { name: "Brown shirt", category: "Shirts", color: "Brown" };
+  assert.equal(nameOf(piece.color, piece.category), piece.name);
+  assert.deepEqual(correct(piece, { category: "Jackets" }), {
+    category: "Jackets",
+    name: "Brown jacket",
+  });
+  assert.deepEqual(correct({ ...piece, name: "Dad's blazer" }, { category: "Jackets" }), {
+    category: "Jackets",
+  });
+  assert.equal(nameOf("Multi", "Dresses"), "Dress");
+});
+
+test("hair over a printed top is filled with its cloth, hair beside the neck is not", () => {
+  const print = (x: number, y: number) => y > 125 && y < 150 && x > 80 && x < 120 && x % 8 < 3;
+  const scene = person((x, y) =>
+    torso(x, y)
+      ? print(x, y)
+        ? WHITE
+        : NAVY
+      : arm(x, y)
+        ? "skin"
+        : legs(x, y) || hips(x, y)
+          ? [200, 180, 140]
+          : null,
+  );
+  const comb = (x0: number, x1: number, y0: number, y1: number) => {
+    for (let y = y0; y < y1; y++)
+      for (let x = x0; x < x1; x++) {
+        const i = y * 200 + x;
+        scene.hair[i] = 1;
+        scene.clothes[i] = 0;
+        scene.rgba.set([120, 60, 30], i * 4);
+      }
+  };
+  comb(108, 118, 74, 120);
+  comb(140, 150, 60, 78);
+  const top = findPieces(scene).find((p) => p.slot === "top")!;
+  const inside = 100 * 200 + 113;
+  assert.ok(top.alpha[inside]! > 200 && top.patch![inside * 4 + 3]! > 200);
+  const [r, g, b] = top.patch!.subarray(inside * 4, inside * 4 + 3) as unknown as RGB;
+  assert.ok(Math.hypot(r - NAVY[0], g - NAVY[1], b - NAVY[2]) < 12, `${r} ${g} ${b}`);
+  assert.equal(top.alpha[70 * 200 + 145], 0);
+});
+
+test("a white tie from the top is taken off dark trousers, a contrasting cuff is not", () => {
+  const scene = person((x, y) =>
+    torso(x, y) || (y >= 185 && y < 205 && x >= 134 && x < 142)
+      ? WHITE
+      : arm(x, y)
+        ? "skin"
+        : legs(x, y) && y > 335
+          ? [150, 40, 40]
+          : legs(x, y) || hips(x, y)
+            ? [20, 20, 20]
+            : null,
+  );
+  const trousers = findPieces(scene).find((p) => p.slot === "bottom")!;
+  assert.ok(trousers.alpha[198 * 200 + 139]! < 60, "tie");
+  assert.ok(trousers.alpha[342 * 200 + 80]! > 200, "red cuff");
 });
