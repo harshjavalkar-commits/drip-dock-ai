@@ -52,7 +52,7 @@ adb shell settings put secure screensaver_components $app/.DisplayDream
 adb shell am start -W -n $app/.MainActivity
 expect "Today's fit\|Today&apos;s fit" "home shows today's fit"
 sleep 4; shot 3-home
-dream 45 4-screen-saver
+for turn in 1 2 3; do dream 30 4-screen-saver; done
 adb shell am start -W -n $app/.MainActivity
 sleep 8; adb shell input swipe 540 1700 540 400 600; sleep 2; adb shell input swipe 540 1700 540 400 600; sleep 3
 tap "Phone display"
@@ -69,7 +69,10 @@ sleep 4; shot 6-screen-saver-settings
 adb shell dumpsys activity activities | grep -m1 -i "ResumedActivity"
 if adb shell dumpsys activity activities | grep -i "ResumedActivity" | grep -q -i settings; then echo "PASS: the button opens the phone's screen saver settings"; else echo "FAIL: settings"; fail=1; fi
 
-adb logcat -d | grep -E "E AndroidRuntime|FATAL|chromium.*(ERROR|Uncaught)" | tail -30
+adb logcat -d > out/logcat.txt
+# What happened to the app's own processes.
+grep -E "app\.dripdock|lowmemorykiller|F DEBUG|F libc|Fatal signal|DreamManager|DreamController|DisplayDream|chromium.*(ERROR|FATAL|Uncaught)" out/logcat.txt |
+  grep -v "uiautomator" | cut -c1-260 | tail -150 | sed 's/^/LOG /'
 for picture in out/*.png; do
   convert "$picture" -resize 400x -quality 70 /tmp/p.jpg && { echo "PICTURE $(basename "$picture")"; base64 -w0 /tmp/p.jpg; echo; }
 done
