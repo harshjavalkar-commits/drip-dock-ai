@@ -35,5 +35,7 @@ while it is open.
 ## Tested
 
 On an emulated Android 14 phone: the app opens on the sign-in page, and with sample clothes Home and the screen saver
-show Today's fit. Signed out, the screen saver asks the person to sign in. Not tested: a real phone, signing in,
+show Today's fit. Signed out, the screen saver asks the person to sign in. The in-app
+button opens the phone's screen saver settings. In one of about ten starts the screen saver was not running after 45
+seconds; the cause was not found. Since then it restarts its page if Android ends it. Not tested: a real phone, signing in,
 camera and gallery upload inside the app, downloads, Android 8 to 13.

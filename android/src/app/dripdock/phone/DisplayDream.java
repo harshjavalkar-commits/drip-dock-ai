@@ -15,6 +15,7 @@ import android.widget.TextView;
  */
 public final class DisplayDream extends DreamService {
     private WebView page;
+    private int restarts;
 
     @Override
     public void onAttachedToWindow() {
@@ -22,6 +23,10 @@ public final class DisplayDream extends DreamService {
         setInteractive(false);
         setFullscreen(true);
         setScreenBright(true);
+        show();
+    }
+
+    private void show() {
         page = Page.create(this, Color.BLACK, new Page.Client(this) {
             @Override
             public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
@@ -31,7 +36,10 @@ public final class DisplayDream extends DreamService {
 
             @Override
             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
-                finish();
+                // Android may end the page to free memory. Start it again, but not for ever.
+                close();
+                if (restarts++ < 5) show();
+                else finish();
                 return true;
             }
         });
