@@ -90,9 +90,26 @@ export async function mesh(
 
   await MeshoptSimplifier.ready;
   const all = new Float32Array(points);
-  const [slim] = MeshoptSimplifier.simplify(new Uint32Array(index), all, 3, 3, tolerance, [
-    "ErrorAbsolute",
-  ]);
+  // Directions count as much as positions: thinning by position alone leaves large flat
+  // triangles whose shading breaks into angular patches.
+  const facing = new Float32Array(points.length);
+  for (let i = 0; i < points.length; i += 3) {
+    const g = grad(all[i]!, all[i + 1]!, all[i + 2]!);
+    const m = Math.hypot(...g) || 1;
+    for (let a = 0; a < 3; a++) facing[i + a] = g[a]! / m;
+  }
+  const [slim] = MeshoptSimplifier.simplifyWithAttributes(
+    new Uint32Array(index),
+    all,
+    3,
+    facing,
+    3,
+    [0.012, 0.012, 0.012],
+    null,
+    3,
+    tolerance,
+    ["ErrorAbsolute"],
+  );
   const remap = new Map<number, number>();
   const out = new Uint32Array(slim.length);
   slim.forEach((v, i) => {

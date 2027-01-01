@@ -22,8 +22,8 @@ import {
 
 // Skeleton, right-hand side (+x). The left mirrors it.
 const SHOULDER: V3 = [0.178, 1.15, -0.005];
-const ELBOW: V3 = [0.252, 0.94, -0.02];
-const WRIST: V3 = [0.298, 0.752, 0.03];
+const ELBOW: V3 = [0.246, 0.94, -0.02];
+const WRIST: V3 = [0.286, 0.752, 0.03];
 const HIP: V3 = [0.082, 0.7, 0];
 const KNEE: V3 = [0.096, 0.4, 0.012];
 const ANKLE: V3 = [0.102, 0.09, -0.012];
@@ -127,30 +127,68 @@ export const fullBody: Sdf = soft(0.02, body, extremities);
 
 /* --------------------------------- Clothes -------------------------------- */
 
-/** Creases gather where a limb bends. */
-function sleeve(ra: number, re: number, rw: number, folds: number, bend = 1): Sdf {
-  return (x, y, z) => {
+/*
+ * Folds are placed by hand as smooth waves where cloth really gathers: inside the elbow, above
+ * the cuff, behind the knee, over the shoe. Random noise was tried first. The flat-tone shading
+ * turned it into blotches that looked like stains.
+ */
+const bell = (v: number, width: number) => Math.exp(-((v / width) ** 2));
+/** A soft ridge-and-valley wave around zero, a little sharper in the valley. */
+const wave = (phase: number) => (Math.exp(0.8 * Math.sin(phase)) - 1.166) * 0.62;
+
+const UPPER = Math.hypot(...ELBOW.map((v, i) => v - SHOULDER[i]!));
+const LOWER = Math.hypot(...WRIST.map((v, i) => v - ELBOW[i]!));
+const axis = (a: V3, b: V3) => {
+  const d = b.map((v, i) => v - a[i]!);
+  const l = Math.hypot(...d);
+  return d.map((v) => v / l) as V3;
+};
+const UP_ARM = axis(SHOULDER, ELBOW);
+const FOREARM = axis(ELBOW, WRIST);
+const dot = (x: number, y: number, z: number, o: V3, d: V3) =>
+  (x - o[0]) * d[0] + (y - o[1]) * d[1] + (z - o[2]) * d[2];
+/** Runs through the elbow smoothly, so folds don't tear where the two halves meet. */
+const BEND = axis([0, 0, 0], UP_ARM.map((v, i) => v + FOREARM[i]!) as V3);
+
+/** Cuts sleeves square. `at` is metres from the elbow: negative is on the upper arm. */
+const armCut = (at: number): Sdf => {
+  const [o, d] = at < 0 ? [SHOULDER, UP_ARM] : [ELBOW, FOREARM];
+  const length = at < 0 ? UPPER + at : at;
+  return (x, y, z) => dot(Math.abs(x), y, z, o, d) - length;
+};
+const CUFF = LOWER + 0.03;
+/** Cuts a shape with a plane or another shape and rolls a neat hem along the edge. */
+const hem =
+  (f: Sdf, cut: Sdf, roll = 0.006): Sdf =>
+  (x, y, z) => {
+    const d = f(x, y, z);
+    const c = cut(x, y, z);
+    return smin(smax(d, c, 0.006), Math.hypot(d + roll * 0.7, c + roll) - roll, 0.004);
+  };
+/**
+ * A sleeve with its own hem, cut `to` metres from the elbow (negative: on the upper arm). It is
+ * cut before it joins the trunk, so the cut can't nick the side of the body.
+ */
+function sleeve(ra: number, re: number, rw: number, folds: number, to: number, roll = 0.006): Sdf {
+  const end = WRIST.map((v, i) => v + FOREARM[i]! * 0.07) as V3;
+  const tube: Sdf = (x, y, z) => {
     const ax = Math.abs(x);
     const [t1, d1] = along(ax, y, z, SHOULDER, ELBOW);
-    const [t2, d2] = along(ax, y, z, ELBOW, WRIST);
-    const d = smin(d1 - mix(ra, re, t1), d2 - mix(re, rw, t2), 0.03);
-    const at = (t1 < 1 ? t1 : 1 + t2) - 1;
-    const elbow = Math.exp(-((at / 0.45) ** 2)) * bend + Math.exp(-(((at - 0.85) / 0.3) ** 2));
-    const swirl = crease(x * 13 + z * 9, y * 26 + ax * 14, z * 11 - x * 4);
-    return d - folds * (elbow * swirl - 0.35 * elbow);
+    const [t2, d2] = along(ax, y, z, ELBOW, end);
+    const d = smin(d1 - mix(ra, re, t1), d2 - mix(re, rw, t2), 0.035);
+    if (!folds) return d;
+    const at = dot(ax, y, z, ELBOW, BEND); // Metres past the elbow
+    const tilt = (z - ELBOW[2]) * 34 + (ax - 0.25) * 20 * Math.sign(x || 1);
+    const elbow = bell(at - 0.005, 0.062) * (0.55 + 0.45 * step(-0.06, 0.04, z));
+    const cuff = bell(at - LOWER + 0.045, 0.045) * 0.75;
+    return d - folds * (elbow * wave(at * 128 + tilt) + cuff * wave(at * 165 - tilt * 0.8 + 1));
   };
+  return hem(tube, armCut(to), roll);
 }
-/** Cuts a limb shape square across, at a distance along shoulder, elbow, wrist (0 to 2). */
-const cutArm =
-  (f: Sdf, to: number, round = 0.008): Sdf =>
-  (x, y, z) => {
-    const [a, b, t]: [V3, V3, number] = to <= 1 ? [SHOULDER, ELBOW, to] : [ELBOW, WRIST, to - 1];
-    const dir = a.map((v, i) => b[i]! - v);
-    const len = Math.hypot(...dir);
-    const p = [Math.abs(x), y, z];
-    const h = p.reduce((s, v, i) => s + ((v - a[i]!) * dir[i]!) / len, 0) - t * len;
-    return smax(f(x, y, z), h, round);
-  };
+const floorAt =
+  (y0: number, dip = 0): Sdf =>
+  (_x, y, z) =>
+    y0 - dip * Math.abs(z) - y;
 const above =
   (f: Sdf, y0: number, round = 0.01): Sdf =>
   (x, y, z) =>
@@ -159,41 +197,64 @@ const below =
   (f: Sdf, y1: number, round = 0.01): Sdf =>
   (x, y, z) =>
     smax(f(x, y, z), y - y1, round);
-/** Opens the neckline so the throat shows. Lower at the front. */
+
+/** The opening for the neck. Deeper at the front. */
+const opening = (r: number, drop: number): Sdf => {
+  const hole = ell([0, 1.262, 0.012], [r, 0.056 + drop, r]);
+  return (x, y, z) => -hole(x, y, z);
+};
 const neckline =
   (f: Sdf, r: number, drop: number): Sdf =>
   (x, y, z) =>
-    smax(f(x, y, z), -ell([0, 1.262, 0.012], [r, 0.06 + drop, r])(x, y, z), 0.008);
+    smax(f(x, y, z), opening(r, drop)(x, y, z), 0.008);
+/** A band sewn exactly along the edge where the opening meets the cloth. */
+const neckband =
+  (f: Sdf, r: number, drop: number, width: number): Sdf =>
+  (x, y, z) =>
+    smax(
+      Math.hypot(f(x, y, z) + 0.002, opening(r, drop)(x, y, z) * 0.62) - width,
+      Math.max(1.1 - y, y - 1.262),
+      0.004,
+    );
 
-type Fit = { chest: number; waist: number; hem: number; depth: number; y: number; folds: number };
-function trunk({ chest, waist, hem, depth, y: hemY, folds }: Fit): Sdf {
-  const w = curve([
-    [1.27, 0.062],
-    [1.225, 0.084],
-    [1.18, 0.142],
-    [1.12, chest * 0.985],
-    [1.03, chest],
-    [0.9, waist],
-    [0.72, hem],
-    [Math.min(hemY, 0.7), hem],
-  ]);
-  const d = curve([
-    [1.27, 0.062],
-    [1.225, 0.08],
-    [1.17, 0.102],
-    [1.08, depth],
-    [0.92, depth * 0.985],
-    [0.72, depth * 1.03],
-    [Math.min(hemY, 0.7), depth * 1.03],
-  ]);
-  const shape = loft(w, d, 2.35);
+type Fit = { chest: number; waist: number; hem: number; depth: number; folds: number };
+function trunk({ chest, waist, hem: hemW, depth, folds }: Fit): Sdf {
+  const shape = loft(
+    curve([
+      [1.27, 0.062],
+      [1.225, 0.084],
+      [1.18, 0.142],
+      [1.12, chest * 0.97],
+      [1.04, chest],
+      [0.9, waist],
+      [0.74, hemW],
+      [0.55, hemW],
+    ]),
+    curve([
+      [1.27, 0.062],
+      [1.225, 0.08],
+      [1.17, 0.102],
+      [1.08, depth],
+      [0.92, depth * 0.96],
+      [0.74, depth * 1.02],
+      [0.55, depth * 1.02],
+    ]),
+    2.35,
+  );
   return (x, y, z) => {
-    // Pulls from the armpits towards the waist, and slack above the hem.
-    const pull = step(0.05, 0.16, Math.abs(x)) * step(1.16, 1.0, y) * step(0.8, 0.98, y);
-    const slack = step(0.98, 0.84, y) * step(hemY - 0.02, hemY + 0.1, y);
-    const c1 = crease(x * 9 + y * 13 * Math.sign(x || 1), y * 9, z * 5);
-    const c2 = crease(x * 6 + 3, y * 21 + Math.abs(x) * 9, z * 6 + 7);
-    return shape(x, y, z) - folds * (pull * (c1 - 0.45) + slack * (c2 - 0.4));
+    const d = shape(x, y, z);
+    if (!folds) return d;
+    const ax = Math.abs(x);
+    // Two pulls fall from each armpit, and the hem swings in a few wide drapes.
+    const pull = bell(ax - 0.148, 0.05) * step(1.1, 1.02, y) * step(0.84, 0.96, y);
+    const a = Math.atan2(x, z);
+    const drape = step(0.93, 0.7, y);
+    return (
+      d -
+      folds *
+        (pull * wave(y * 74 + ax * 62 * (z > 0 ? 1 : 0.8)) * 0.8 +
+          drape * (Math.sin(a * 5 + 0.7 + Math.sin(a * 2) * 0.9) + 0.4) * 0.75)
+    );
   };
 }
 
@@ -209,7 +270,12 @@ const TOP: [V3, V3] = [
   [-0.42, 0.6, -0.24],
   [0.42, 1.34, 0.26],
 ];
-const part = (paint: Part["paint"], sdf: Sdf, box: [V3, V3] = TOP, cell = 0.0105): Part => ({
+/** Small things on the middle of the front get their own fine grid. */
+const FRONT: [V3, V3] = [
+  [-0.03, 0.64, 0.04],
+  [0.03, 1.24, 0.19],
+];
+const part = (paint: Part["paint"], sdf: Sdf, box: [V3, V3] = TOP, cell = 0.0078): Part => ({
   paint,
   sdf,
   lo: box[0],
@@ -223,8 +289,8 @@ function frontOf(f: Sdf, x: number, y: number) {
   for (let i = 0; i < 200 && f(x, y, z) > 0.0003; i++) z -= f(x, y, z) * 0.4;
   return z;
 }
-const buttons = (on: Sdf, ys: number[], x = 0, r = 0.0085): Sdf =>
-  union(...ys.map((y) => ell([x, y, frontOf(on, x, y) + 0.003], [r, r, 0.005] as V3)));
+const buttons = (on: Sdf, ys: number[], x = 0, r = 0.0078): Sdf =>
+  union(...ys.map((y) => ell([x, y, frontOf(on, x, y) + 0.002], [r, r, 0.0055] as V3)));
 /** A raised strip or panel lying on a surface. */
 const panel =
   (on: Sdf, by: number, mask: (x: number, y: number) => number, front = 1): Sdf =>
@@ -237,82 +303,51 @@ function collar(size: number, open: number, lift = 0): Sdf {
     const zz = z + 0.006;
     const angle = Math.abs(Math.atan2(x, zz));
     // Points drop at the front.
-    const dip = step(1.3, 0.35, angle) * size * 0.75;
+    const dip = step(0.95, 0.3, angle) * size * 0.8;
     const top = 1.27 + lift - step(0.9, 0.1, angle) * 0.022;
     const bottom = 1.222 + lift - size * 0.35 - dip;
     const lean = clamp((top - y) / (top - bottom), -0.3, 1.2);
     const r = 0.073 + lean * (0.04 + size * 0.42) + step(1.2, 0.2, angle) * lean * 0.016;
-    const wall = Math.abs(Math.hypot(x, zz * 1.04) - r) - 0.0115;
+    const wall = Math.abs(Math.hypot(x, zz * 1.04) - r) - 0.0105;
     const cut = open + lean * 0.42 - angle;
     return smax(smax(wall, Math.max(y - top, bottom - y), 0.008), cut * 0.075, 0.006);
   };
 }
-const ring = (y: number, r: number, tube: number, tilt = 0.18): Sdf => {
-  return (x, py, z) => {
-    const q = Math.hypot(x, (z - 0.004) * 1.02) - r;
-    return Math.hypot(q, py - (y - z * tilt)) - tube;
-  };
-};
 
 /** Trunk, sleeves and the slope of the shoulders, which hangs a little clear of the body. */
-const tShape = (fit: Fit, arms: Sdf, k = 0.035, clear = 0.013) =>
+const tShape = (fit: Fit, arms: Sdf, k = 0.03, clear = 0.012) =>
   soft(k, trunk(fit), arms, grow(torso, clear));
-const REGULAR: Fit = {
-  chest: 0.186,
-  waist: 0.178,
-  hem: 0.183,
-  depth: 0.128,
-  y: 0.67,
-  folds: 0.013,
+const cuffBand = (r: number, length: number, to = CUFF + 0.004): Sdf => {
+  const end = WRIST.map((v, i) => v + FOREARM[i]! * 0.07) as V3;
+  return (x, y, z) => {
+    const ax = Math.abs(x);
+    const h = dot(ax, y, z, ELBOW, FOREARM);
+    const [, d] = along(ax, y, z, ELBOW, end);
+    return smax(d - r, Math.max(to - length - h, h - to), 0.007);
+  };
 };
-
-const teeShape = tShape(REGULAR, cutArm(sleeve(0.073, 0.077, 0.077, 0.006, 0), 0.72));
-const tee = above(neckline(teeShape, 0.083, 0.016), REGULAR.y);
-const shirtFit: Fit = { ...REGULAR, chest: 0.188, y: 0.655 };
-const shirtShape = above(
-  neckline(tShape(shirtFit, cutArm(sleeve(0.072, 0.063, 0.05, 0.012), 1.9)), 0.07, 0.012),
-  0.655,
+const REGULAR: Fit = { chest: 0.179, waist: 0.174, hem: 0.185, depth: 0.128, folds: 0.004 };
+const teeShape = tShape(REGULAR, sleeve(0.068, 0.067, 0.06, 0, -0.062));
+const tee = neckline(hem(teeShape, floorAt(0.672, 0.07)), 0.08, 0.012);
+const shirtShape = tShape(REGULAR, sleeve(0.068, 0.057, 0.046, 0.005, CUFF));
+const shirtCut: Sdf = (x, y) => 0.7 - y - 0.045 * bell(x, 0.1); // Shirt tails
+const shirt = neckline(hem(shirtShape, shirtCut, 0.005), 0.07, 0.01);
+const knitFit: Fit = { chest: 0.19, waist: 0.19, hem: 0.184, depth: 0.136, folds: 0.006 };
+const knitShape = tShape(
+  knitFit,
+  sleeve(0.077, 0.071, 0.058, 0.0075, CUFF - 0.022, 0.008),
+  0.04,
+  0.022,
 );
-const cuffs = (r: number, from: number, to: number): Sdf =>
-  cutArm(
-    (x, y, z) => {
-      const [t, d] = along(Math.abs(x), y, z, ELBOW, WRIST);
-      return smax(d - r, (from - 1 - t) * 0.2, 0.006);
-    },
-    to,
-    0.006,
+const knit = neckline(above(knitShape, 0.712, 0.03), 0.082, 0.004);
+const waistband = (w: number, d: number, y0: number, y1: number): Sdf => {
+  const f = loft(
+    () => w,
+    () => d,
+    2.35,
   );
-const knitFit: Fit = {
-  chest: 0.2,
-  waist: 0.2,
-  hem: 0.19,
-  depth: 0.146,
-  y: 0.69,
-  folds: 0.017,
+  return (x, y, z) => smax(f(x, y, z), Math.max(y0 - y, y - y1), 0.012);
 };
-const knitShape = above(
-  neckline(
-    tShape(knitFit, cutArm(sleeve(0.082, 0.08, 0.066, 0.017), 1.86), 0.045, 0.024),
-    0.082,
-    0.004,
-  ),
-  0.705,
-  0.03,
-);
-const waistband = (w: number, d: number, y0: number, y1: number): Sdf =>
-  below(
-    above(
-      loft(
-        () => w,
-        () => d,
-        2.35,
-      ),
-      y0,
-      0.012,
-    ),
-    y1,
-    0.012,
-  );
 
 const hood = soft(
   0.03,
@@ -323,252 +358,233 @@ const hood = soft(
     const q = Math.hypot(x, z + 0.005) - r;
     const h = y - (1.222 + z * -0.12 - back * 0.012);
     const tube = 0.027 + back * 0.02;
-    return Math.hypot(q, h * (1 - back * 0.25)) - tube + 0.006 * crease(x * 18, y * 12, z * 14);
+    return Math.hypot(q, h * (1 - back * 0.25)) - tube - 0.003 * wave(a * 4 + y * 30);
   },
-  ell([0, 1.165, -0.142], [0.088, 0.075, 0.045]),
+  ell([0, 1.165, -0.138], [0.088, 0.075, 0.045]),
 );
 
 function open(f: Sdf, gap: (y: number) => number, wall = 0.018): Sdf {
   return (x, y, z) => {
     const d = f(x, y, z);
     const shell = smax(d, -(d + wall), 0.006);
-    return smax(shell, Math.min(gap(y) - Math.abs(x), z + 0.02), 0.012);
+    const edge = Math.min(gap(y) - Math.abs(x), z + 0.02);
+    return smax(shell, edge, 0.01);
   };
 }
-/** Hollow at the hem but solid in the arms, so the layer underneath can be seen. */
-const jacketFit: Fit = {
-  chest: 0.216,
-  waist: 0.216,
-  hem: 0.204,
-  depth: 0.165,
-  y: 0.7,
-  folds: 0.017,
-};
-const jacketSleeves = cutArm(sleeve(0.094, 0.087, 0.07, 0.018), 1.88);
-const jacketTrunk = soft(0.045, trunk(jacketFit), grow(torso, 0.036));
-const jacketOuter = soft(0.03, jacketTrunk, jacketSleeves);
+const jacketFit: Fit = { chest: 0.206, waist: 0.206, hem: 0.2, depth: 0.155, folds: 0.006 };
+const jacketSleeves = sleeve(0.088, 0.079, 0.063, 0.008, CUFF - 0.016, 0.008);
+const jacketTrunk = soft(0.04, trunk(jacketFit), grow(torso, 0.034));
+const jacketOuter = soft(0.026, jacketTrunk, jacketSleeves);
 const jacketGap = curve([
-  [0.6, 0.075],
-  [0.9, 0.062],
-  [1.1, 0.058],
+  [0.6, 0.07],
+  [0.9, 0.058],
+  [1.1, 0.054],
   [1.24, 0.07],
 ]);
 const jacket = above(
-  neckline(soft(0.03, open(jacketTrunk, jacketGap, 0.02), jacketSleeves), 0.086, 0.0),
+  neckline(soft(0.026, open(jacketTrunk, jacketGap, 0.02), jacketSleeves), 0.086, 0),
   0.715,
   0.012,
 );
-const coatFit: Fit = {
-  chest: 0.216,
-  waist: 0.212,
-  hem: 0.226,
-  depth: 0.168,
-  y: 0.4,
-  folds: 0.013,
-};
-const coatTrunk = trunk(coatFit);
+const COAT_HEM = 0.36;
+const coatBase = trunk({ chest: 0.206, waist: 0.2, hem: 0.208, depth: 0.157, folds: 0.005 });
 const coatSkirt = loft(
   curve([
-    [0.8, 0.216],
-    [0.6, 0.232],
-    [0.36, 0.262],
+    [0.85, 0.201],
+    [0.6, 0.216],
+    [0.3, 0.244],
   ]),
   curve([
-    [0.8, 0.17],
-    [0.6, 0.178],
-    [0.36, 0.2],
+    [0.85, 0.153],
+    [0.6, 0.166],
+    [0.3, 0.19],
   ]),
   2.35,
 );
 const coatBody: Sdf = soft(
-  0.045,
+  0.04,
   (x, y, z) => {
-    const drape =
-      step(0.72, 0.42, y) * 0.011 * Math.sin(Math.atan2(x, z) * 9 + noise(x * 4, 1, z * 4) * 3);
-    return y > 0.78
-      ? coatTrunk(x, y, z)
-      : mix(coatSkirt(x, y, z) - drape, coatTrunk(x, y, z), step(0.68, 0.78, y));
+    const a = Math.atan2(x, z);
+    const drape = step(0.78, 0.4, y) * 0.0095 * Math.sin(a * 6 + Math.sin(a * 2 + 1) * 1.1);
+    return mix(coatSkirt(x, y, z) - drape, coatBase(x, y, z), step(0.7, 0.86, y));
   },
-  grow(torso, 0.036),
+  below(above(grow(torso, 0.034), 0.95, 0.03), 1.4),
 );
-const coatSleeves = cutArm(sleeve(0.092, 0.084, 0.07, 0.013), 1.93);
+const coatSleeves = sleeve(0.087, 0.077, 0.066, 0.006, CUFF + 0.008, 0.007);
 const coatOuter = soft(0.022, coatBody, coatSleeves);
 const coatGap = curve([
-  [0.35, 0.1],
-  [0.7, 0.068],
-  [0.95, 0.045],
-  [1.15, 0.062],
+  [0.3, 0.085],
+  [0.7, 0.06],
+  [0.95, 0.043],
+  [1.15, 0.06],
   [1.25, 0.075],
 ]);
-const coat = above(
-  neckline(soft(0.022, open(coatBody, coatGap, 0.02), coatSleeves), 0.086, 0),
-  0.385,
-  0.012,
+const coat = neckline(
+  hem(soft(0.022, open(coatBody, coatGap, 0.02), coatSleeves), floorAt(COAT_HEM), 0.006),
+  0.086,
+  0,
 );
-const lapel = panel(coatOuter, 0.013, (x, y) =>
+const lapel = panel(coatOuter, 0.012, (x, y) =>
   Math.max(
-    Math.abs(x) - (coatGap(y) + 0.012 + clamp((y - 0.93) / 0.2) * 0.062),
+    Math.abs(x) - (coatGap(y) + 0.012 + clamp((y - 0.93) / 0.2) * 0.058),
     0.93 - y,
     y - 1.19 + Math.abs(x) * 0.25,
-    (coatGap(y) - Math.abs(x)) * 1,
+    coatGap(y) - Math.abs(x),
   ),
 );
 
-function trousers(rh: number, rk: number, ra: number, folds: number, hem: number): Sdf {
-  const hips = loft(
-    curve([
-      [0.9, 0.146],
-      [0.8, 0.162],
-      [0.7, 0.178],
-      [0.6, 0.178],
-    ]),
-    curve([
-      [0.9, 0.105],
-      [0.8, 0.119],
-      [0.7, 0.124],
-      [0.6, 0.1],
-    ]),
-    2.25,
-  );
-  const seat = below(above(hips, 0.655, 0.05), 0.885, 0.008);
-  return above(
-    (x, y, z) => {
-      const ax = Math.abs(x);
-      const [t1, d1] = along(ax, y, z, HIP, KNEE);
-      const [t2, d2] = along(ax, y, z, KNEE, [ANKLE[0], 0.03, -0.036]);
-      const limb = smin(d1 - mix(rh, rk, t1), d2 - mix(rk, ra, t2), 0.04);
-      const knee = Math.exp(-(((y - 0.4) / 0.09) ** 2)) * 0.75;
-      const ankle = step(0.3, 0.1, y);
-      const crotch =
-        Math.exp(-(((y - 0.63) / 0.07) ** 2)) * step(0.17, 0.03, ax) * step(-0.02, 0.05, z);
-      const c1 = crease(x * 9 + 2, y * 25 + z * 12 * Math.sign(x || 1), z * 9);
-      const c2 = crease(x * 8 + 9, y * 22 + ax * 34, z * 6);
-      const d = smin(limb, seat(x, y, z), 0.035);
-      return d - folds * ((knee + ankle) * (c1 - 0.42) + crotch * 0.8 * (c2 - 0.5));
-    },
-    hem,
-    0.008,
-  );
+/** Where a trouser leg ends: slightly behind the ankle, so it falls over the heel. */
+const LEG_END: V3 = [0.103, 0.02, -0.03];
+type Leg = {
+  thigh: number;
+  knee: number;
+  hem: number;
+  folds: number;
+  end: number;
+  crease?: number;
+};
+const waistW: [number, number][] = [
+  [0.9, 0.143],
+  [0.8, 0.158],
+  [0.72, 0.17],
+  [0.6, 0.17],
+];
+const waistD: [number, number][] = [
+  [0.9, 0.102],
+  [0.8, 0.116],
+  [0.72, 0.12],
+  [0.6, 0.1],
+];
+function trousers({ thigh, knee, hem: hemR, folds, end, crease = 0 }: Leg): Sdf {
+  const hips = loft(curve(waistW), curve(waistD), 2.25);
+  const seat = below(above(hips, 0.635, 0.04), 0.885, 0.006);
+  const shape: Sdf = (x, y, z) => {
+    const ax = Math.abs(x);
+    const [t1, d1] = along(ax, y, z, HIP, KNEE);
+    const [t2, d2] = along(ax, y, z, KNEE, LEG_END);
+    const limb = smin(d1 - mix(thigh, knee, t1), d2 - mix(knee, hemR, t2), 0.05);
+    const d = smin(limb, seat(x, y, z), 0.03);
+    const flip = Math.sign(x || 1);
+    // Whiskers from the crotch, slack behind the knee, and a break over the shoe.
+    const whisker =
+      bell(y - 0.665, 0.038) *
+      bell(ax - 0.07, 0.05) *
+      step(-0.01, 0.05, z) *
+      wave(y * 150 - ax * 120);
+    const bend =
+      bell(y - 0.4, 0.06) * (z < 0 ? 1 : 0.45) * wave(y * 92 + (ax - 0.1) * 26 * flip + 0.5);
+    const stack = step(0.24, 0.1, y) * wave(y * 104 + (ax - 0.1) * 24 * flip - z * 16);
+    const iron = crease * bell(ax - 0.095, 0.012) * step(0.02, 0.05, z) * step(0.8, 0.66, y);
+    return d - folds * (whisker * 0.7 + bend * 0.55 + stack) - iron;
+  };
+  return hem(shape, floorAt(end), 0.0055);
 }
-const jeans = trousers(0.095, 0.085, 0.083, 0.017, 0.062);
-const slacks = trousers(0.092, 0.077, 0.073, 0.009, 0.066);
-const shortsShape = trousers(0.1, 0.108, 0.1, 0.012, 0.44);
+const jeans = trousers({ thigh: 0.089, knee: 0.076, hem: 0.073, folds: 0.0068, end: 0.05 });
+const slacks = trousers({
+  thigh: 0.088,
+  knee: 0.071,
+  hem: 0.068,
+  folds: 0.0035,
+  end: 0.052,
+  crease: 0.0035,
+});
+const shortsShape = trousers({ thigh: 0.093, knee: 0.099, hem: 0.09, folds: 0.004, end: 0.43 });
 const LEGS: [V3, V3] = [
   [-0.27, 0.0, -0.2],
   [0.27, 0.94, 0.22],
 ];
 const belt = (y0: number, y1: number, by: number): Sdf => {
   const f = loft(
-    curve([
-      [0.9, 0.146 + by],
-      [0.8, 0.162 + by],
-    ]),
-    curve([
-      [0.9, 0.105 + by],
-      [0.8, 0.119 + by],
-    ]),
+    curve(waistW.map(([y, w]) => [y, w + by])),
+    curve(waistD.map(([y, d]) => [y, d + by])),
     2.25,
   );
   return (x, y, z) => smax(f(x, y, z), Math.max(y0 - y, y - y1), 0.005);
 };
 
-const pleats =
-  (count: number, deep: number, from: number, to: number) => (x: number, y: number, z: number) =>
-    step(from, to, y) * deep * (Math.abs(((Math.atan2(x, z) * count) / Math.PI) % 2) - 1);
 const skirtShape = loft(
   curve([
-    [0.9, 0.16],
-    [0.8, 0.178],
-    [0.6, 0.222],
-    [0.4, 0.262],
+    [0.9, 0.157],
+    [0.8, 0.174],
+    [0.6, 0.212],
+    [0.36, 0.25],
   ]),
   curve([
-    [0.9, 0.118],
-    [0.8, 0.136],
-    [0.6, 0.182],
-    [0.4, 0.222],
+    [0.9, 0.115],
+    [0.8, 0.132],
+    [0.6, 0.172],
+    [0.36, 0.212],
   ]),
   2.1,
 );
-const skirtPleat = pleats(14, 0.013, 0.86, 0.6);
 const skirt = below(
-  above((x, y, z) => skirtShape(x, y, z) + skirtPleat(x, y, z), 0.44, 0.006),
+  hem(
+    (x, y, z) => {
+      const a = Math.atan2(x, z);
+      return skirtShape(x, y, z) - step(0.88, 0.55, y) * 0.0105 * wave(a * 14);
+    },
+    floorAt(0.42),
+    0.0045,
+  ),
   0.885,
   0.006,
 );
 
-const dressTrunk = trunk({
-  chest: 0.178,
-  waist: 0.153,
-  hem: 0.18,
-  depth: 0.122,
-  y: 0.66,
-  folds: 0.008,
-});
+const dressTrunk = trunk({ chest: 0.172, waist: 0.149, hem: 0.175, depth: 0.118, folds: 0 });
 const dressSkirt = loft(
   curve([
-    [0.95, 0.15],
-    [0.86, 0.152],
-    [0.74, 0.186],
-    [0.55, 0.252],
-    [0.36, 0.292],
+    [0.95, 0.147],
+    [0.86, 0.149],
+    [0.74, 0.18],
+    [0.55, 0.234],
+    [0.3, 0.276],
   ]),
   curve([
-    [0.95, 0.118],
-    [0.86, 0.118],
-    [0.74, 0.146],
-    [0.55, 0.21],
-    [0.36, 0.25],
+    [0.95, 0.115],
+    [0.86, 0.115],
+    [0.74, 0.142],
+    [0.55, 0.194],
+    [0.3, 0.236],
   ]),
   2.1,
 );
-const dress = above(
-  neckline(
-    soft(
-      0.03,
-      (x, y, z) => {
-        const a = Math.atan2(x, z);
-        const wave = step(0.82, 0.45, y) * 0.016 * Math.sin(a * 11 + Math.sin(a * 3) * 1.2);
-        return mix(dressSkirt(x, y, z) - wave, dressTrunk(x, y, z), step(0.84, 0.92, y));
-      },
-      cutArm(sleeve(0.07, 0.074, 0.07, 0.007, 0), 0.5),
-      below(above(grow(torso, 0.012), 1.0), 1.4),
-    ),
-    0.094,
-    0.03,
-  ),
-  0.4,
-  0.008,
+const dressShape = soft(
+  0.026,
+  (x, y, z) => {
+    const a = Math.atan2(x, z);
+    const flow = step(0.84, 0.45, y) * 0.0135 * Math.sin(a * 9 + Math.sin(a * 2) * 1.3);
+    return mix(dressSkirt(x, y, z) - flow, dressTrunk(x, y, z), step(0.84, 0.92, y));
+  },
+  sleeve(0.066, 0.064, 0.06, 0, -0.105, 0.005),
+  below(above(grow(torso, 0.011), 1.0), 1.4),
 );
+const dress = neckline(hem(dressShape, floorAt(0.36), 0.005), 0.092, 0.026);
 const kurtaSkirt = loft(
   curve([
-    [0.9, 0.18],
-    [0.7, 0.198],
-    [0.4, 0.22],
+    [0.9, 0.172],
+    [0.7, 0.186],
+    [0.3, 0.208],
   ]),
   curve([
-    [0.9, 0.132],
-    [0.7, 0.146],
-    [0.4, 0.156],
+    [0.9, 0.124],
+    [0.7, 0.136],
+    [0.3, 0.15],
   ]),
   2.4,
 );
-const kurtaTrunk = trunk({ ...REGULAR, y: 0.6 });
-const kurtaShape = neckline(
-  soft(
-    0.035,
-    (x, y, z) => {
-      const slit = step(0.62, 0.42, y) * step(0.045, 0, Math.abs(z)) * 0.02;
-      const fall = step(0.75, 0.45, y) * 0.007 * Math.sin(Math.atan2(x, z) * 8 + x * 9);
-      return mix(kurtaSkirt(x, y, z) - fall + slit, kurtaTrunk(x, y, z), step(0.76, 0.9, y));
-    },
-    cutArm(sleeve(0.075, 0.066, 0.058, 0.012), 1.9),
-    grow(torso, 0.013),
-  ),
-  0.073,
-  0.004,
+const kurtaTrunk = trunk(REGULAR);
+const kurtaShape = soft(
+  0.03,
+  (x, y, z) => {
+    const slit = step(0.6, 0.45, y) * bell(z, 0.02) * 0.018;
+    const a = Math.atan2(x, z);
+    const fall = step(0.8, 0.45, y) * 0.0065 * Math.sin(a * 7 + Math.sin(a * 2) * 1.2);
+    return mix(kurtaSkirt(x, y, z) - fall + slit, kurtaTrunk(x, y, z), step(0.76, 0.9, y));
+  },
+  sleeve(0.07, 0.06, 0.053, 0.0065, CUFF - 0.004),
+  grow(torso, 0.012),
 );
-const kurta = above(kurtaShape, 0.43, 0.008);
+const kurta = neckline(hem(kurtaShape, floorAt(0.4), 0.005), 0.073, 0.004);
 
 /* ---------------------------------- Shoes --------------------------------- */
 
@@ -730,16 +746,21 @@ function curls(): Sdf {
 
 /* ---------------------------------- Parts --------------------------------- */
 
-const undershirt = above(
-  neckline(grow(soft(0.045, torso, cutArm(mirror(grow(arm, 0.004)), 0.12)), 0.006), 0.085, 0.03),
-  0.78,
+const undershirt = neckline(
+  above(grow(soft(0.03, torso, hem(mirror(arm), armCut(-UPPER + 0.045), 0.005)), 0.006), 0.78),
+  0.085,
+  0.03,
 );
 const undershorts = below(
-  above(grow(soft(0.045, torso, mirror(leg)), 0.009), 0.52, 0.006),
+  hem(grow(soft(0.045, torso, mirror(leg)), 0.009), floorAt(0.52)),
   0.86,
   0.006,
 );
 
+const COAT_BOX: [V3, V3] = [
+  [-0.42, 0.32, -0.27],
+  [0.42, 1.3, 0.27],
+];
 export const PARTS: Record<string, Part[]> = {
   body: [
     part(
@@ -749,7 +770,7 @@ export const PARTS: Record<string, Part[]> = {
         [-0.36, 0.03, -0.2],
         [0.36, 1.34, 0.2],
       ],
-      0.012,
+      0.011,
     ),
     part("skin", (x, y, z) => smax(soft(0.03, head, neck)(x, y, z), 1.2 - y, 0.01), HEAD, 0.0095),
     part(
@@ -765,160 +786,155 @@ export const PARTS: Record<string, Part[]> = {
   ],
   "under-top": [part("under", undershirt)],
   "under-bottom": [part("under", undershorts, LEGS)],
-  tee: [part("main", tee), part("trim", ring(1.216, 0.083, 0.0105, 0.2))],
+  tee: [part("main", tee), part("trim", neckband(teeShape, 0.08, 0.012, 0.0085), TOP, 0.0055)],
   polo: [
     part("main", tee),
-    part("trim", collar(0.07, 0.16), TOP, 0.006),
+    part("trim", collar(0.046, 0.16), TOP, 0.0045),
     part(
       "trim",
-      panel(teeShape, 0.005, (x, y) => Math.max(Math.abs(x) - 0.017, 1.05 - y, y - 1.21)),
+      panel(teeShape, 0.005, (x, y) => Math.max(Math.abs(x) - 0.016, 1.06 - y, y - 1.21)),
+      TOP,
+      0.006,
     ),
-    part("light", buttons(grow(teeShape, 0.005), [1.17, 1.115]), TOP, 0.004),
+    part("light", buttons(grow(teeShape, 0.005), [1.165, 1.11]), FRONT, 0.003),
   ],
   shirt: [
-    part("main", shirtShape),
-    part("main", collar(0.085, 0.13), TOP, 0.006),
-    part("trim", cuffs(0.053, 1.74, 1.95)),
+    part("main", shirt),
+    part("main", collar(0.056, 0.13), TOP, 0.0045),
+    part("trim", cuffBand(0.053, 0.046)),
     part(
       "trim",
-      panel(shirtShape, 0.005, (x, y) => Math.max(Math.abs(x) - 0.016, 0.665 - y, y - 1.21)),
+      panel(shirtShape, 0.0045, (x, y) => Math.max(Math.abs(x) - 0.015, 0.662 - y, y - 1.21)),
+      TOP,
+      0.006,
     ),
-    part("light", buttons(grow(shirtShape, 0.005), [1.16, 1.06, 0.96, 0.86, 0.76]), TOP, 0.004),
+    part(
+      "light",
+      buttons(grow(shirtShape, 0.0045), [1.16, 1.07, 0.98, 0.89, 0.8, 0.71]),
+      TOP,
+      0.004,
+    ),
   ],
   sweater: [
-    part("main", knitShape),
-    part("trim", ring(1.226, 0.081, 0.017, 0.16)),
-    part("trim", cuffs(0.05, 1.8, 2.02)),
-    part("trim", waistband(0.178, 0.137, 0.668, 0.73)),
+    part("main", knit),
+    part("trim", neckband(knitShape, 0.082, 0.004, 0.0125), TOP, 0.006),
+    part("trim", cuffBand(0.053, 0.046)),
+    part("trim", waistband(0.18, 0.133, 0.672, 0.732)),
   ],
   hoodie: [
-    part("main", knitShape),
+    part("main", knit),
     part("main", hood),
-    part("trim", cuffs(0.05, 1.8, 2.02)),
-    part("trim", waistband(0.178, 0.137, 0.668, 0.73)),
+    part("trim", cuffBand(0.053, 0.046)),
+    part("trim", waistband(0.18, 0.133, 0.672, 0.732)),
     part(
       "main",
-      panel(knitShape, 0.011, (x, y) =>
-        Math.max(Math.abs(x) - 0.128 + clamp((y - 0.79) / 0.1) * 0.05, 0.745 - y, y - 0.885),
+      panel(knitShape, 0.012, (x, y) =>
+        Math.max(Math.abs(x) - 0.122 + clamp((y - 0.79) / 0.1) * 0.05, 0.745 - y, y - 0.885),
       ),
+      TOP,
+      0.006,
     ),
     part(
       "light",
       mirror(
         union(
-          cone([0.036, 1.195, 0.125], [0.04, 1.07, frontOf(knitShape, 0.04, 1.07) + 0.004], 0.0058),
+          cone([0.036, 1.195, 0.12], [0.04, 1.07, frontOf(knitShape, 0.04, 1.07) + 0.004], 0.005),
           cone(
             [0.04, 1.07, frontOf(knitShape, 0.04, 1.07) + 0.004],
             [0.041, 1.045, frontOf(knitShape, 0.041, 1.045) + 0.004],
-            0.0085,
+            0.0072,
           ),
         ),
       ),
       TOP,
-      0.0055,
+      0.005,
     ),
   ],
   jacket: [
-    part("main", jacket, TOP, 0.0095),
+    part("main", jacket),
     part("trim", collar(0.03, 0.72, 0.016), TOP, 0.006),
-    part("trim", cuffs(0.056, 1.82, 2.03)),
+    part("trim", cuffBand(0.058, 0.044, CUFF + 0.006)),
     part(
       "trim",
-      open(waistband(0.197, 0.16, 0.672, 0.74), () => 0.073, 0.02),
-      TOP,
-      0.0095,
+      open(waistband(0.195, 0.152, 0.672, 0.738), () => 0.069, 0.02),
     ),
     part(
       "metal",
-      panel(jacketOuter, 0.002, (x, y) =>
-        Math.max(Math.abs(Math.abs(x) - jacketGap(y) - 0.012) - 0.006, 0.69 - y, y - 1.17),
+      panel(jacketOuter, 0.0015, (x, y) =>
+        Math.max(Math.abs(Math.abs(x) - jacketGap(y) - 0.011) - 0.0045, 0.69 - y, y - 1.17),
       ),
       TOP,
-      0.007,
+      0.005,
     ),
   ],
   coat: [
-    part(
-      "main",
-      coat,
-      [
-        [-0.42, 0.34, -0.27],
-        [0.42, 1.3, 0.27],
-      ],
-      0.0105,
-    ),
-    part("trim", lapel, TOP, 0.008),
+    part("main", coat, COAT_BOX, 0.0085),
+    part("trim", lapel, TOP, 0.0065),
     part("trim", collar(0.075, 0.95, 0.01), TOP, 0.006),
     part(
       "dark",
-      mirror(buttons(grow(coatOuter, 0.002), [0.88, 0.76, 0.64], 0.095, 0.012)),
+      mirror(buttons(grow(coatOuter, 0.001), [0.86, 0.75, 0.64], 0.09, 0.0105)),
       [
         [-0.2, 0.55, 0.05],
         [0.2, 0.95, 0.3],
       ],
-      0.005,
+      0.0033,
     ),
     part(
       "trim",
-      panel(coatOuter, 0.007, (x, y) =>
+      panel(coatOuter, 0.0075, (x, y) =>
         Math.max(
-          Math.abs(Math.abs(x) - 0.172) - 0.048,
-          Math.abs(y - 0.735 + Math.abs(x) * 0.1) - 0.019,
+          Math.abs(Math.abs(x) - 0.158) - 0.04,
+          Math.abs(y - 0.72 + Math.abs(x) * 0.1) - 0.016,
         ),
       ),
       [
         [-0.3, 0.6, 0.0],
         [0.3, 0.85, 0.3],
       ],
-      0.008,
+      0.0055,
     ),
   ],
   jeans: [
     part("main", jeans, LEGS),
-    part("trim", belt(0.845, 0.893, 0.004), LEGS),
-    part(
-      "trim",
-      mirror((x, y, z) => {
-        const [, d] = along(x, y, z, KNEE, [ANKLE[0], 0.03, -0.036]);
-        return smax(d - 0.0915, Math.max(0.058 - y, y - 0.105), 0.008);
-      }),
-      LEGS,
-    ),
-    part("metal", buttons(belt(0.845, 0.893, 0.004), [0.869], 0, 0.0095), LEGS, 0.004),
+    part("trim", belt(0.85, 0.893, 0.0035), LEGS),
+    part("metal", buttons(belt(0.85, 0.893, 0.0035), [0.871], 0, 0.0085), FRONT, 0.003),
   ],
-  trousers: [part("main", slacks, LEGS), part("trim", belt(0.85, 0.893, 0.003), LEGS)],
-  shorts: [part("main", shortsShape, LEGS), part("trim", belt(0.85, 0.893, 0.004), LEGS)],
+  trousers: [part("main", slacks, LEGS), part("trim", belt(0.855, 0.893, 0.003), LEGS)],
+  shorts: [part("main", shortsShape, LEGS), part("trim", belt(0.855, 0.893, 0.0035), LEGS)],
   skirt: [
     part("main", skirt, [
-      [-0.31, 0.4, -0.28],
+      [-0.31, 0.38, -0.28],
       [0.31, 0.92, 0.28],
     ]),
-    part("trim", belt(0.85, 0.893, 0.02), LEGS),
+    part("trim", belt(0.85, 0.893, 0.018), LEGS),
   ],
   dress: [
     part("main", dress, [
-      [-0.36, 0.36, -0.31],
+      [-0.36, 0.32, -0.31],
       [0.36, 1.32, 0.31],
     ]),
     part("trim", (x, y, z) =>
       smax(
-        Math.min(dressTrunk(x, y, z), dressSkirt(x, y, z)) - 0.007,
-        Math.abs(y - 0.878) - 0.014,
+        Math.min(dressTrunk(x, y, z), dressSkirt(x, y, z)) - 0.006,
+        Math.abs(y - 0.878) - 0.013,
         0.006,
       ),
     ),
   ],
   kurta: [
     part("main", kurta, [
-      [-0.42, 0.38, -0.22],
+      [-0.42, 0.36, -0.22],
       [0.42, 1.32, 0.24],
     ]),
     part("trim", collar(0.004, 0.2, 0.014), TOP, 0.006),
     part(
       "trim",
-      panel(kurtaShape, 0.005, (x, y) => Math.max(Math.abs(x) - 0.021, 0.96 - y, y - 1.225)),
+      panel(kurtaShape, 0.0045, (x, y) => Math.max(Math.abs(x) - 0.02, 0.96 - y, y - 1.225)),
+      TOP,
+      0.006,
     ),
-    part("metal", buttons(grow(kurtaShape, 0.005), [1.18, 1.11, 1.04]), TOP, 0.004),
+    part("metal", buttons(grow(kurtaShape, 0.0045), [1.18, 1.11, 1.04]), FRONT, 0.003),
   ],
   sneakers: [
     part("main", (x, y, z) => smax(sneaker(x, y, z), 0.028 - y, 0.006), FEET, 0.0085),

@@ -98,6 +98,18 @@ export function readFabric(image: ImageBitmap, item: Garment): Fabric {
     const typical = rows[Math.floor(rows.length / 2)];
     if (typical && typical[1] - typical[0] > (right - left) * 0.25) [left, right] = typical;
   }
+  // The figure is narrower than a garment laid flat. Crop the sides instead of squeezing the
+  // photo, or a round print turns into an oval. Trouser legs must stay whole.
+  const area = PRINT[SHAPES[item.category] ?? ""];
+  if (area && slotOf(item.category) !== "bottom") {
+    const [half, low, high] = area;
+    const width = ((bottom - top) * 2 * half) / (stretch(high) - stretch(low));
+    const spare = (right - left - width) / 2;
+    if (spare > 0) {
+      left += spare;
+      right -= spare;
+    }
+  }
   const front = document.createElement("canvas");
   front.width = 128;
   front.height = 192;
@@ -155,6 +167,49 @@ const PRINT: Record<string, [half: number, bottom: number, top: number]> = {
   kurta: [0.22, 0.43, 1.26],
 };
 
+/**
+ * The shapes are sculpted at doll proportions. Legs and trunk are lengthened when drawn and the
+ * head is made smaller, which gives clothes the length they need to hang properly.
+ */
+const LEGS_BY = 0.15;
+const TRUNK_BY = 0.035;
+const HEAD_BY = 0.84;
+const ramp = (a: number, b: number, v: number) => Math.min(1, Math.max(0, (v - a) / (b - a)));
+/** The same as `stretch` in the vertex shader. */
+const stretch = (y: number) => y + LEGS_BY * ramp(0.13, 0.68, y) + TRUNK_BY * ramp(0.72, 1.2, y);
+const HEAD_PIECES = ["cap", "sunglasses", "hair-short", "hair-long"];
+
+/** How the cloth of each shape is drawn: 1 jersey, 2 denim, 3 knit, 4 shirting, 5 wool. */
+const CLOTH: Record<string, number> = {
+  tee: 1,
+  polo: 1,
+  hoodie: 1,
+  jeans: 2,
+  sweater: 3,
+  shirt: 4,
+  kurta: 4,
+  dress: 4,
+  skirt: 4,
+  trousers: 5,
+  shorts: 5,
+  jacket: 5,
+  coat: 5,
+};
+/** Seam layouts, matched in the fragment shader. */
+const SEAMS: Record<string, number> = {
+  tee: 1,
+  polo: 1,
+  shirt: 2,
+  sweater: 3,
+  hoodie: 3,
+  jacket: 4,
+  coat: 5,
+  jeans: 6,
+  trousers: 7,
+  shorts: 8,
+  kurta: 2,
+};
+
 type Piece = { paint: string; geometry: THREE.BufferGeometry };
 const loaded = new Map<string, Promise<Piece[]>>();
 
@@ -197,9 +252,15 @@ const VERTEX = `
   attribute vec4 shape;
   uniform float uInk;
   uniform float uSlim;
+  uniform float uBack;
+  uniform float uHead;
   varying vec3 vNormal;
   varying vec3 vPoint;
   varying float vOpen;
+  float ramp(float a, float b, float v) { return clamp((v - a) / (b - a), 0.0, 1.0); }
+  float stretch(float y) {
+    return y + ${LEGS_BY} * ramp(0.13, 0.68, y) + ${TRUNK_BY} * ramp(0.72, 1.2, y);
+  }
   void main() {
     vec3 point = position * 2.2;
     // A full skirt is pressed in under a long coat.
@@ -207,10 +268,19 @@ const VERTEX = `
     vNormal = normalize(mat3(modelMatrix) * shape.xyz);
     vOpen = shape.w;
     vPoint = point;
+    if (uHead > 0.5) {
+      // The neck keeps its width, so the head still sits on it.
+      point.xz *= mix(1.0, ${HEAD_BY}, smoothstep(1.2, 1.3, point.y));
+      point.y = stretch(1.25) + (point.y - 1.25) * ${HEAD_BY};
+    } else {
+      point.y = stretch(point.y);
+    }
     vec4 view = modelViewMatrix * vec4(point, 1.0);
     if (uInk > 0.0) {
       vec3 n = normalize(normalMatrix * shape.xyz);
       view.xyz += n * uInk * -view.z;
+      // Set back a little, or specks of outline show through shallow folds.
+      view.xyz *= 1.0 + uBack / -view.z;
     }
     gl_Position = projectionMatrix * view;
   }`;
@@ -223,8 +293,14 @@ const FRAGMENT = `
   uniform float uCap;
   uniform float uTuck;
   uniform float uTrim;
+  uniform float uOver;
+  uniform float uCalf;
+  uniform float uHeel;
   uniform float uUnder;
   uniform float uSkin;
+  uniform float uCloth;
+  uniform float uSeams;
+  uniform float uRib;
   uniform vec4 uPrint;
   uniform sampler2D uMap;
   uniform sampler2D uFace;
@@ -232,13 +308,120 @@ const FRAGMENT = `
   varying vec3 vPoint;
   varying float vOpen;
   const vec3 LIGHT = vec3(-0.42, 0.62, 0.66);
+
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float grain(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x),
+               mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y) - 0.5;
+  }
+  /** A regular pattern that fades out before it gets too small to draw cleanly. */
+  float weave(float phase) {
+    return sin(phase) * (1.0 - smoothstep(1.0, 2.4, fwidth(phase)));
+  }
+  float line(float d, float width) {
+    float edge = max(fwidth(d), 0.0005);
+    return 1.0 - smoothstep(width - edge * 0.5, width + edge, abs(d));
+  }
+  float stitches(float d, float along) {
+    return line(d, 0.0011) * smoothstep(-0.5, 0.0, sin(along * 420.0));
+  }
+  float between(float a, float b, float v) { return step(a, v) * step(v, b); }
+
+  /** Length along the forearm, or along the upper arm, in metres. */
+  float foreArm(vec3 p) { return dot(p - vec3(0.246, 0.94, -0.02), vec3(0.2018, -0.9484, 0.2522)); }
+  float upperArm(vec3 p) { return dot(p - vec3(0.178, 1.15, -0.005), vec3(0.3075, -0.9496, -0.0678)); }
+
+  /** Seams in x, topstitching in y. */
+  vec2 seams(vec3 p) {
+    float ax = abs(p.x);
+    float front = step(0.0, p.z);
+    float seam = 0.0;
+    float stitch = 0.0;
+    if (uSeams < 5.5) {
+      // Armholes
+      if (uSeams != 5.0 || p.y > 1.0)
+        seam = line(ax - 0.157 - (1.2 - p.y) * 0.05 - max(0.0, 1.11 - p.y) * 0.3, 0.0016) * between(1.05, 1.24, p.y);
+      if (uSeams < 1.5) {
+        stitch = stitches(p.y - 0.69 + 0.07 * abs(p.z), atan(p.x, p.z) * 0.16) * step(ax, 0.19);
+        stitch += stitches(upperArm(p) - 0.143, p.z) * step(0.16, ax) * step(0.9, p.y);
+      } else if (uSeams < 2.5) {
+        seam += line(p.y - 1.17 + ax * 0.12, 0.0013) * (1.0 - front) * step(ax, 0.155); // Yoke
+      } else if (uSeams < 4.5 && uSeams > 3.5) {
+        float d = abs(ax - 0.115 - (p.y - 0.85) * 0.18);
+        seam += line(d, 0.0022) * front * between(0.79, 0.9, p.y); // Slanted pockets
+      } else if (uSeams > 4.5) {
+        seam += line(p.x, 0.0014) * (1.0 - front) * step(p.y, 1.2);
+        stitch = stitches(p.y - 0.385, atan(p.x, p.z) * 0.2);
+      }
+    } else {
+      float side = line(p.z + 0.004, 0.0014) * step(0.1, ax) * step(p.y, 0.85);
+      seam = side;
+      if (uSeams < 6.5) {
+        seam += line(p.x, 0.0014) * step(0.63, p.y) * step(p.y, 0.85);
+        float scoop = length(vec2((ax - 0.155) / 0.082, (p.y - 0.856) / 0.058)) - 1.0;
+        float in1 = front * step(p.y, 0.85) * step(ax, 0.16);
+        seam += line(scoop * 0.06, 0.0015) * in1;
+        stitch = stitches(scoop * 0.06 - 0.0065, ax + p.y) * in1;
+        // Fly
+        float fly = p.y > 0.735 ? p.x - 0.03 : length(vec2(p.x, p.y - 0.735)) - 0.03;
+        stitch += stitches(fly, p.y) * front * step(0.0, p.x) * between(0.7, 0.85, p.y);
+        // Back pockets and yoke
+        float yoke = p.y - 0.815 - ax * 0.12;
+        stitch += stitches(yoke, ax) * (1.0 - front);
+        vec2 b = vec2(abs(ax - 0.083) - 0.036, abs(p.y - 0.69) - 0.04);
+        float pocket = max(b.x, max(b.y, (0.653 + abs(ax - 0.083) * 0.45) - p.y));
+        stitch += (stitches(pocket, ax + p.y) + line(pocket - 0.004, 0.0012)) * (1.0 - front);
+        stitch += stitches(p.y - 0.068, atan(ax - 0.103, p.z) * 0.07);
+      } else {
+        float slit = ax - 0.118 - (0.85 - p.y) * 0.3;
+        seam += line(slit, 0.0016) * front * between(0.76, 0.85, p.y);
+        seam += line(p.x, 0.0014) * step(0.63, p.y) * step(p.y, 0.855);
+        if (uSeams > 7.5) stitch = stitches(p.y - 0.455, atan(ax - 0.1, p.z) * 0.09);
+      }
+    }
+    return clamp(vec2(seam, stitch), 0.0, 1.0);
+  }
+
+  /** How much lighter or darker the cloth is at this point. */
+  float cloth(vec3 p, vec3 n) {
+    // Threads run around the body and down the limb.
+    float u = abs(n.z) > abs(n.x) ? p.x : p.z;
+    vec2 q = vec2(u, p.y);
+    if (uCloth < 1.5) return grain(q * vec2(330.0, 420.0)) * 0.05;
+    if (uCloth < 2.5) {
+      float worn = exp(-pow((abs(p.x) - 0.095) / 0.042, 2.0)) * smoothstep(-0.01, 0.05, p.z)
+        * smoothstep(0.16, 0.34, p.y) * smoothstep(0.78, 0.6, p.y);
+      return weave((u + p.y * 0.8) * 760.0) * 0.045 + grain(q * vec2(420.0, 46.0)) * 0.11 + worn * 0.17 - 0.03;
+    }
+    if (uCloth < 3.5) {
+      float column = u * 230.0;
+      float loop = weave(p.y * 520.0 + abs(fract(column / 6.2832) - 0.5) * 7.0);
+      return loop * 0.055 + weave(column) * 0.045;
+    }
+    if (uCloth < 4.5) return grain(q * vec2(520.0, 90.0)) * 0.035;
+    return (grain(q * 420.0) + grain(q * vec2(190.0, 230.0))) * 0.075;
+  }
+  /** Ribbed bands at the neck, wrists and waist. */
+  float ribs(vec3 p) {
+    float across = abs(p.x) > 0.205 ? (abs(p.x) * 0.97 + p.y * 0.21) * 620.0 : atan(p.x, p.z) * (p.y > 1.1 ? 46.0 : 74.0);
+    return weave(across);
+  }
+
   void main() {
     // Hair is hidden under a cap.
     if (uCap > 0.0 && vPoint.y > 1.63 + vPoint.z * 0.12) discard;
     // Boot shafts disappear inside long trousers.
     if (vPoint.y > uTrim) discard;
-    // Sleeves under a jacket would push through it.
-    if (abs(vPoint.x) > uUnder) discard;
+    // A waistband under a loose top would push through it.
+    if (vPoint.y > uOver) discard;
+    // Sleeves and collar backs under a jacket would push through it.
+    if (abs(vPoint.x) > uUnder || (uUnder < 1.0 && vPoint.z < -0.03)) discard;
+    // Calves stay inside boots, and heels inside long trousers.
+    if (vPoint.y < uCalf) discard;
+    if (uHeel > 0.5 && vPoint.z < -0.01 && vPoint.y > 0.066) discard;
     // A top is tucked into a skirt.
     if (vPoint.y < uTuck && abs(vPoint.x) < 0.212) discard;
     vec3 base = uColor;
@@ -256,19 +439,33 @@ const FRAGMENT = `
     } else {
       vec3 n = normalize(vNormal);
       float lit = dot(n, normalize(LIGHT)) * 0.5 + 0.5;
-      lit = lit * mix(0.5, 1.0, vOpen) + (vOpen - 1.0) * 0.12;
-      // Three flat tones with a thin blend between them, so edges stay clean.
-      float mid = smoothstep(0.5 - uSoft, 0.5 + uSoft, lit);
-      float deep = smoothstep(0.27 - uSoft, 0.27 + uSoft, lit);
-      float high = smoothstep(0.875 - uSoft, 0.875 + uSoft, lit);
+      float fabric = step(0.5, uCloth);
+      if (fabric > 0.5) {
+        base *= 1.0 + cloth(vPoint, n) * (uRib > 0.5 ? 0.3 : 1.0);
+        if (uRib > 0.5) base *= 0.97 + 0.1 * ribs(vPoint);
+        else if (uSeams > 0.5) {
+          vec2 sewn = seams(vPoint);
+          // Dark cloth shows its seams as lighter lines.
+          base = mix(base, light < 0.03 ? base * 2.1 + 0.006 : base * 0.52, sewn.x * 0.8);
+          vec3 thread = uCloth > 1.5 && uCloth < 2.5 ? vec3(0.62, 0.34, 0.12) : light < 0.03 ? base * 2.0 + 0.008 : base * 0.62;
+          base = mix(base, thread, sewn.y * 0.85);
+        }
+      }
+      lit = lit * mix(mix(0.5, 0.62, fabric), 1.0, vOpen) + (vOpen - 1.0) * 0.1;
+      // Flat tones with a blend between them: thin on skin, wider on cloth, which has no hard edges.
+      float soft = uSoft * (1.0 + fabric * 3.2);
+      float mid = smoothstep(0.5 - soft, 0.5 + soft, lit);
+      float deep = smoothstep(0.27 - soft, 0.27 + soft, lit);
+      float high = smoothstep(0.875 - soft, 0.875 + soft, lit);
       vec3 cool = mix(vec3(0.5, 0.46, 0.66), vec3(0.76, 0.42, 0.36), uSkin);
+      cool = mix(cool, vec3(0.6, 0.57, 0.71), fabric);
       vec3 shade = base * cool + vec3(0.006, 0.004, 0.016);
       vec3 dark = shade * mix(vec3(0.52, 0.5, 0.62), vec3(0.62, 0.46, 0.5), uSkin);
       vec3 color = mix(dark, mix(shade, base, mid), deep);
-      color = mix(color, base * 1.12 + 0.02 * (1.0 - light), high * (1.0 - uSkin * 0.6));
+      color = mix(color, base * 1.12 + 0.02 * (1.0 - light), high * (1.0 - uSkin * 0.6) * (1.0 - fabric * 0.65));
       // A cool light from behind lifts dark clothes off a dark screen.
       float rim = smoothstep(0.55, 0.62, 1.0 - abs(n.z)) * step(0.15, n.x) * step(0.45, vOpen);
-      color += rim * vec3(0.05, 0.065, 0.1) * (1.0 - uSkin * 0.5);
+      color += rim * vec3(0.05, 0.065, 0.1) * (1.0 - uSkin * 0.5) * (1.0 - fabric * 0.5);
       if (uSkin > 0.5 && vPoint.y > 1.27 && vPoint.z > 0.05) {
         vec2 f = vec2(vPoint.x / 0.4 + 0.5, (vPoint.y - 1.3) / 0.4);
         if (f.x > 0.0 && f.x < 1.0 && f.y > 0.0 && f.y < 1.0) {
@@ -415,7 +612,7 @@ const shade = (color: THREE.Color, by: number) => {
   const hsl = { h: 0, s: 0, l: 0 };
   color.getHSL(hsl);
   // Light cloth gets a darker trim and near-black cloth a lighter one, so seams stay visible.
-  const l = hsl.l < 0.16 ? hsl.l + 0.055 : hsl.l * by;
+  const l = hsl.l < 0.16 ? hsl.l + 0.055 : hsl.l * (hsl.l > 0.75 ? (by + 1) / 2 : by);
   return new THREE.Color().setHSL(hsl.h, hsl.s, l);
 };
 
@@ -453,6 +650,8 @@ export async function buildFigure(
   owned.push(...faces, blank);
   const uFace = { value: faces[0] as THREE.Texture };
   const tucked = garments.some((g) => g.item.category === "Skirts");
+  const booted = garments.some((g) => g.item.category === "Boots");
+  const loose = slots.has("top") && !tucked;
   const coat = garments.some((g) => g.item.category === "Coats");
   const longLegs = garments.some((g) => ["Jeans", "Trousers"].includes(g.item.category));
   const closedShoes = garments.some(
@@ -501,8 +700,18 @@ export async function buildFigure(
         uTuck: { value: tucked && slot === "top" ? 0.845 : -1 },
         uSlim: { value: coat && ["dress", "skirt"].includes(name) ? 0.3 : 0 },
         uTrim: { value: name === "boots" && longLegs ? 0.13 : 9 },
+        uOver: { value: slot === "bottom" && loose ? 0.715 : 9 },
+        uCalf: { value: name === "body" && index === 0 && booted ? 0.25 : -1 },
+        uHeel: { value: slot === "shoes" && longLegs ? 1 : 0 },
         uUnder: { value: slots.has("outer") && slot === "top" ? 0.16 : 9 },
         uSkin: { value: skin },
+        uHead: {
+          value: HEAD_PIECES.includes(name) || (name === "body" && index === HEAD) ? 1 : 0,
+        },
+        uBack: { value: CLOTH[name] ? 0.016 : 0 },
+        uCloth: { value: ["main", "trim"].includes(paint) ? (CLOTH[name] ?? 0) : 0 },
+        uSeams: { value: paint === "main" && index === 0 ? (SEAMS[name] ?? 0) : 0 },
+        uRib: { value: paint === "trim" && RIBBED.includes(name) ? 1 : 0 },
         uPrint: { value: paint === "main" && print ? print.area : new THREE.Vector4() },
         uMap: { value: print?.map ?? blank },
         uFace,
@@ -541,6 +750,9 @@ export async function buildFigure(
 }
 const UNDER = "#cfc8bd";
 const INK = 0.00125;
+const RIBBED = ["tee", "sweater", "hoodie", "jacket"];
+/** The head is the second piece of the body file. */
+const HEAD = 1;
 /** The bare feet are the fourth piece of the body file. */
 const FOOT = 3;
 
@@ -606,9 +818,9 @@ export class FigureStage {
     this.renderer.setSize(w, h);
     this.camera.aspect = w / h;
     // Fit the whole figure, on narrow screens too.
-    const distance = Math.max(2.12, 0.98 / this.camera.aspect) / 2 / Math.tan(Math.PI / 18);
-    this.camera.position.set(0, 1.32, distance);
-    this.camera.lookAt(0, 0.955, 0);
+    const distance = Math.max(2.22, 1.0 / this.camera.aspect) / 2 / Math.tan(Math.PI / 18);
+    this.camera.position.set(0, 1.36, distance);
+    this.camera.lookAt(0, 0.995, 0);
     this.camera.updateProjectionMatrix();
     this.draw();
   }
