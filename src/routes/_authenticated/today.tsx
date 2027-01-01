@@ -108,7 +108,7 @@ function TodayDisplay() {
       >
         {/* A little larger than the screen, so the drift never shows an edge. */}
         <div className="absolute -inset-2 bottom-[14%] overflow-hidden landscape:-bottom-2 landscape:right-1/2">
-          <div key={weather?.sky ?? ""} className="fade absolute inset-0">
+          <div key={weather?.sky ?? ""} className="fade absolute inset-0 bottom-1">
             <Scene weather={weather} hour={now.getHours()} />
           </div>
           <div
