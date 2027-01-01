@@ -54,7 +54,15 @@ expect "Today's fit\|Today&apos;s fit" "home shows today's fit"
 sleep 4; shot 3-home
 for turn in 1 2 3; do dream 30 4-screen-saver; done
 adb shell am start -W -n $app/.MainActivity
-sleep 8; adb shell input swipe 540 1600 540 400 1500; sleep 3
+sleep 12
+# The slow emulator sometimes drops a swipe, so this looks whether the button came up.
+for try in 1 2 3; do
+  adb shell input swipe 540 1600 540 400 1500; sleep 3
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  y=$(adb exec-out cat /sdcard/ui.xml | tr '>' '\n' | grep "Phone display" | tail -1 | sed -E 's/.*bounds="\[[0-9]+,([0-9]+)\].*/\1/')
+  echo "LOG after swipe $try the button is at ${y:-nowhere}"
+  [ "${y:-9999}" -lt 1900 ] && break
+done
 tap "Phone display"
 sleep 12; shot 5-phone-display; sleep 15; shot 5-phone-display-later
 # The controls hide by themselves, so bring them back before each look.
