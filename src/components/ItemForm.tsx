@@ -71,7 +71,8 @@ export function toFormValues(item: ClothingItem): ItemFormValues {
     image_processing_status: item.image_processing_status ?? "idle",
     image_processing_stage: item.image_processing_stage ?? null,
     image_processed_at: item.image_processed_at ?? null,
-    refinement_status: item.refinement_status ?? (item.refined_image_url ? "refined" : "not_started"),
+    refinement_status:
+      item.refinement_status ?? (item.refined_image_url ? "refined" : "not_started"),
     category: item.category,
     brand: item.brand ?? "",
     color: item.color ?? "",
@@ -134,12 +135,8 @@ function Chips({
             onClick={() =>
               onChange(active ? value.filter((v) => v !== option) : [...value, option])
             }
-            className={cn(
-              "rounded-full border px-3.5 py-1.5 text-xs transition-colors",
-              active
-                ? "border-primary bg-primary text-primary-foreground"
-                : "border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground",
-            )}
+            aria-pressed={active}
+            className="chip"
           >
             {option}
           </button>
@@ -166,7 +163,7 @@ function Picker({
     <div className="space-y-2">
       <Label>{label}</Label>
       <Select {...(value ? { value } : {})} onValueChange={onChange}>
-        <SelectTrigger className="rounded-lg bg-card">
+        <SelectTrigger>
           <SelectValue placeholder={placeholder ?? "Select"} />
         </SelectTrigger>
         <SelectContent>
@@ -209,7 +206,7 @@ export function ItemForm({
         }
         onSubmit();
       }}
-      className="space-y-8"
+      className="space-y-4"
     >
       <AtelierStudio
         images={{
@@ -220,14 +217,14 @@ export function ItemForm({
           image_processing_status: values.image_processing_status,
           image_processing_stage: values.image_processing_stage,
           image_processed_at: values.image_processed_at,
-    refinement_status: values.refinement_status,
+          refinement_status: values.refinement_status,
         }}
         onChange={(next) => onChange({ ...values, ...next })}
         userId={userId}
       />
 
       <div className="surface p-5 sm:p-6">
-        <span className="eyebrow">Details</span>
+        <h2 className="text-xl">Details</h2>
         <div className="mt-4 grid gap-5 sm:grid-cols-2">
           <div className="space-y-2 sm:col-span-2">
             <Label htmlFor="name">Name</Label>
@@ -237,7 +234,6 @@ export function ItemForm({
               maxLength={120}
               onChange={(e) => set("name", e.target.value)}
               placeholder="Ecru heavyweight tee"
-              className="rounded-lg bg-card"
             />
           </div>
           <Picker
@@ -254,7 +250,6 @@ export function ItemForm({
               maxLength={80}
               onChange={(e) => set("brand", e.target.value)}
               placeholder="COS"
-              className="rounded-lg bg-card"
             />
           </div>
           <Picker
@@ -286,7 +281,6 @@ export function ItemForm({
               value={values.purchase_price}
               onChange={(e) => set("purchase_price", e.target.value)}
               placeholder="79"
-              className="rounded-lg bg-card"
             />
           </div>
           <div className="space-y-2">
@@ -296,7 +290,6 @@ export function ItemForm({
               type="date"
               value={values.purchase_date}
               onChange={(e) => set("purchase_date", e.target.value)}
-              className="rounded-lg bg-card"
             />
           </div>
         </div>
@@ -327,20 +320,25 @@ export function ItemForm({
             maxLength={1000}
             onChange={(e) => set("notes", e.target.value)}
             placeholder="Runs slightly large, best with tailored trousers."
-            className="min-h-24 rounded-lg bg-card"
+            className="min-h-24"
           />
         </div>
-        <div className="flex items-center justify-between rounded-xl bg-muted px-4 py-3">
+        <label className="flex items-center justify-between rounded-2xl bg-muted px-4 py-3">
           <div>
-            <p className="text-sm font-medium">Favorite</p>
-            <p className="text-xs text-muted-foreground">Prioritised by the stylist</p>
+            <p className="font-medium">Favourite</p>
+            <p className="text-[0.8125rem] text-muted-foreground">Prioritised by the stylist</p>
           </div>
           <Switch checked={values.favorite} onCheckedChange={(v) => set("favorite", v)} />
-        </div>
+        </label>
       </div>
 
-      <Button type="submit" size="lg" disabled={submitting || values.image_processing_status === "processing"} className="w-full rounded-full sm:w-auto">
-        {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+      <Button
+        type="submit"
+        size="lg"
+        disabled={submitting || values.image_processing_status === "processing"}
+        className="h-13 w-full text-base sm:w-auto"
+      >
+        {submitting ? <Loader2 className="animate-spin" /> : null}
         {submitLabel}
       </Button>
     </form>

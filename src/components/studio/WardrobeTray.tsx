@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } fro
 import { Link } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { GarmentSticker } from "@/components/LookBoard";
+import { tick } from "@/lib/feel";
 import { SLOT_LABELS, slotOf, type Slot } from "@/lib/styling";
 import type { ClothingItem } from "@/lib/wardrobe";
 import { cn } from "@/lib/utils";
@@ -71,9 +72,9 @@ export function WardrobeTray({
           placeholder="Find a piece…"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          className="h-10 w-28 shrink-0 rounded-full border bg-background px-4 text-sm lg:w-full"
+          className="h-10 w-32 shrink-0 rounded-full bg-muted px-4 text-base outline-offset-0 lg:w-full"
         />
-        <div className="flex gap-1 overflow-x-auto lg:flex-wrap">
+        <div className="-mr-4 flex gap-1 overflow-x-auto pr-4 [scrollbar-width:none] lg:mr-0 lg:flex-wrap lg:pr-0">
           {[null, ...slots].map((s) => (
             <button
               key={s ?? "all"}
@@ -83,7 +84,7 @@ export function WardrobeTray({
                 setLimit(PAGE);
               }}
               className={cn(
-                "h-9 shrink-0 rounded-full px-3 text-xs transition-colors",
+                "press h-10 shrink-0 rounded-full px-3.5 text-sm font-medium",
                 slot === s ? "bg-primary text-primary-foreground" : "text-muted-foreground",
               )}
             >
@@ -92,15 +93,15 @@ export function WardrobeTray({
           ))}
         </div>
       </div>
-      <div className="flex min-h-0 gap-2 overflow-x-auto p-3 lg:grid lg:auto-rows-max lg:grid-cols-3 lg:overflow-y-auto lg:overflow-x-hidden lg:p-4">
+      <div className="flex min-h-0 gap-2.5 overflow-x-auto p-3 [scrollbar-width:none] lg:grid lg:auto-rows-max lg:grid-cols-3 lg:overflow-y-auto lg:overflow-x-hidden lg:p-4">
         {shown.slice(0, limit).map((item) => (
           <button
             key={item.id}
             title={item.name}
             aria-label={`Add ${item.name}`}
             className={cn(
-              "relative aspect-[3/4] w-20 shrink-0 touch-pan-x select-none rounded-xl border bg-background p-1.5 transition-colors hover:border-foreground/30 lg:w-auto lg:touch-pan-y",
-              used.has(item.id) && "border-clay",
+              "relative aspect-[3/4] w-20 shrink-0 touch-pan-x select-none rounded-2xl bg-muted p-1.5 ring-2 ring-inset ring-transparent transition-[scale,background-color] duration-200 ease-out active:scale-[0.95] lg:w-auto lg:touch-pan-y",
+              used.has(item.id) && "bg-accent ring-primary/70",
             )}
             onPointerDown={(event) => {
               if (event.button !== 0) return;
@@ -112,17 +113,16 @@ export function WardrobeTray({
             onPointerUp={end}
             onPointerCancel={end}
             onClick={() => {
-              if (!suppressClick.current) onAdd(item);
+              if (suppressClick.current) return;
+              tick();
+              onAdd(item);
             }}
           >
             <GarmentSticker item={item} className="pointer-events-none" />
           </button>
         ))}
         {shown.length > limit && (
-          <button
-            className="h-11 shrink-0 rounded-full border px-4 text-xs lg:col-span-3"
-            onClick={() => setLimit((n) => n + PAGE)}
-          >
+          <button className="chip h-11 lg:col-span-3" onClick={() => setLimit((n) => n + PAGE)}>
             Show more
           </button>
         )}
@@ -140,10 +140,13 @@ export function WardrobeTray({
       </div>
       {ghost && (
         <div
-          className="pointer-events-none fixed left-0 top-0 z-50 h-40 w-32 opacity-90"
+          className="pointer-events-none fixed left-0 top-0 z-50 h-40 w-32"
           style={{ transform: `translate(${ghost.x - 64}px, ${ghost.y - 80}px)` }}
         >
-          <GarmentSticker item={ghost.item} className="garment-sticker" />
+          {/* Grows out of its tile into the finger's hold. */}
+          <div className="h-full opacity-95 transition-[scale] duration-200 ease-out starting:scale-50">
+            <GarmentSticker item={ghost.item} className="garment-sticker" />
+          </div>
         </div>
       )}
     </section>

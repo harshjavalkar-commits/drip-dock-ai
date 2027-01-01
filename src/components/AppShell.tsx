@@ -1,8 +1,18 @@
-import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { Link, useCanGoBack, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   BarChart3,
   CalendarDays,
+  ChevronLeft,
   GalleryVertical,
   Heart,
   House,
@@ -16,7 +26,7 @@ import {
   UserRound,
   LogOut,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { leaveStep, PLACES, tick } from "@/lib/feel";
 import { DEMO, SERVERLESS } from "@/lib/native";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
@@ -39,12 +49,54 @@ export const MORE_NAV = [
   { to: "/miniyou", label: "MiniYou", icon: Smile },
 ] as const;
 
+const toTop = () => window.scrollTo({ top: 0, behavior: "smooth" });
+
+/** Lets a page give the bar its title. The bar shows it once the large one has scrolled away. */
+const BarTitle = createContext<(title: string | null) => void>(() => {});
+
+/**
+ * What the phone's back button and back swipe do, called by the Android app: first close what is
+ * open, then go back, then to Home, and only then leave the app. True when it was used up here.
+ */
+function useSystemBack() {
+  const router = useRouter();
+  const canGoBack = useCanGoBack();
+  useEffect(() => {
+    window.dripdockBack = () => {
+      const open = document.querySelector(
+        '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [role="listbox"][data-state="open"]',
+      );
+      if (open) {
+        (document.activeElement ?? document.body).dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+        );
+        return true;
+      }
+      if (leaveStep()) return true;
+      const path = router.state.location.pathname;
+      if (path === "/home") return false;
+      if (canGoBack && !PLACES.includes(path)) router.history.back();
+      else void router.navigate({ to: "/home", replace: true });
+      return true;
+    };
+    return () => {
+      delete window.dripdockBack;
+    };
+  }, [router, canGoBack]);
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   // The studio is a workspace: it fills the screen instead of sitting in a page column.
   const path = useRouterState({ select: (s) => s.location.pathname });
+  const [title, setTitle] = useState<string | null>(null);
   const workspace = path === "/studio";
+  useSystemBack();
+  useLayoutEffect(() => {
+    if (DEMO)
+      document.documentElement.style.setProperty("--strip", path === "/today" ? "0px" : "1.75rem");
+  }, [path]);
 
   async function signOut() {
     await queryClient.cancelQueries();
@@ -59,109 +111,174 @@ export function AppShell({ children }: { children: ReactNode }) {
       <>
         {children}
         {DEMO && (
-          <span className="pointer-events-none fixed left-1/2 top-2 z-50 -translate-x-1/2 rounded-full bg-[#8f3f22] px-3 py-1 text-[10px] font-semibold uppercase tracking-widest text-white">
+          <span className="pointer-events-none fixed left-1/2 top-2 z-50 -translate-x-1/2 rounded-full bg-[#8f3f22] px-3 py-1 text-[11px] font-semibold text-white">
             Sample
           </span>
         )}
       </>
     );
 
+  const link =
+    "press flex items-center gap-3 rounded-xl px-3 py-2.5 text-[0.9375rem] font-medium text-muted-foreground hover:bg-accent hover:text-foreground data-[status=active]:bg-sun data-[status=active]:text-sun-foreground";
   return (
-    <div className="room min-h-screen">
+    <div className="min-h-dvh overflow-x-clip">
       {DEMO && (
-        <p className="bg-[#8f3f22] px-5 py-2 text-center text-xs font-medium text-white lg:pl-64">
-          <strong className="mr-2 uppercase tracking-widest">Sample</strong>
-          These aren&apos;t your clothes. Use the real DripDock for your own.
+        <p className="fixed inset-x-0 top-0 z-40 flex h-(--top) items-end justify-center bg-[#8f3f22] pb-1.5 text-xs font-semibold leading-none text-white">
+          Sample app. These aren&apos;t your clothes
         </p>
       )}
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-border bg-sidebar px-4 py-6 lg:flex">
-        <Link to="/home" className="px-3 pb-8">
-          <span className="display text-2xl">DripDock</span>
-          <span className="eyebrow mt-1 block">Your fashion playground</span>
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r bg-sidebar px-4 pb-6 pt-[calc(var(--top)+1.5rem)] lg:flex">
+        <Link to="/home" className="px-3 pb-7 text-xl font-bold tracking-[-0.03em]">
+          DripDock
         </Link>
-        <nav className="flex flex-1 flex-col gap-1">
+        <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto">
           {[...NAV, ...MORE_NAV].map((item, index) => (
-            <Link
-              key={item.to}
-              to={item.to}
-              className={cn(
-                "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground data-[status=active]:bg-accent data-[status=active]:text-foreground",
-                index === NAV.length && "mt-5",
-              )}
-            >
-              <item.icon className="h-4 w-4" strokeWidth={1.5} />
+            <Link key={item.to} to={item.to} className={cn(link, index === NAV.length && "mt-5")}>
+              <item.icon className="size-4.5" strokeWidth={1.75} />
               {item.label}
             </Link>
           ))}
         </nav>
-        <div className="flex flex-col gap-1 border-t border-border pt-3">
-          <Link
-            to="/profile"
-            className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground data-[status=active]:bg-accent data-[status=active]:text-foreground"
-          >
-            <UserRound className="h-4 w-4" strokeWidth={1.5} />
+        <div className="flex flex-col gap-0.5 border-t pt-3">
+          <Link to="/profile" className={link}>
+            <UserRound className="size-4.5" strokeWidth={1.75} />
             Profile
           </Link>
           {!DEMO && (
-            <button
-              onClick={signOut}
-              className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-            >
-              <LogOut className="h-4 w-4" strokeWidth={1.5} />
+            <button onClick={signOut} className={link}>
+              <LogOut className="size-4.5" strokeWidth={1.75} />
               Sign out
             </button>
           )}
         </div>
       </aside>
 
-      {/* Mobile top bar */}
-      <header
-        className={cn(
-          "sticky top-0 z-30 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 border-b border-border bg-background/85 px-5 py-3.5 backdrop-blur-xl lg:hidden",
-          workspace && "hidden",
+      {!workspace && <TopBar path={path} title={title} />}
+      <BarTitle.Provider value={setTitle}>
+        {workspace ? (
+          <main className="workspace flex flex-col lg:pl-60">{children}</main>
+        ) : (
+          <main className="pb-[calc(var(--dock)+2rem)] pt-(--bar) lg:pb-16 lg:pl-60 lg:pt-(--top)">
+            <div className="mx-auto w-full max-w-5xl px-(--gutter) pt-1 lg:py-12">{children}</div>
+          </main>
         )}
-      >
-        <Link to="/home" className="display truncate text-xl">
-          DripDock
-        </Link>
-        <Link
-          to="/profile"
-          className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border text-muted-foreground"
-          aria-label="Profile"
-        >
-          <UserRound className="h-4 w-4" strokeWidth={1.5} />
-        </Link>
-      </header>
-
-      {workspace ? (
-        <main className="workspace flex flex-col lg:pl-60">{children}</main>
-      ) : (
-        <main className="pb-28 lg:pb-16 lg:pl-60">
-          <div className="mx-auto w-full max-w-5xl px-5 py-8 sm:px-8 lg:py-14">{children}</div>
-        </main>
-      )}
-
-      {/* Mobile tab bar */}
-      <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/90 px-2 pt-2 backdrop-blur-xl lg:hidden">
-        <ul className="flex items-stretch justify-between">
-          {NAV.map((item) => (
-            <li key={item.to} className="min-w-0 flex-1">
-              <Link
-                to={item.to}
-                className={cn(
-                  "flex flex-col items-center gap-1 rounded-lg px-1 py-1.5 text-[10px] text-muted-foreground transition-colors",
-                  "data-[status=active]:text-foreground",
-                )}
-              >
-                <item.icon className="h-[18px] w-[18px]" strokeWidth={1.5} />
-                <span className="truncate">{item.label}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      </BarTitle.Provider>
+      <Dock path={path} />
     </div>
+  );
+}
+
+/** Clear at the top of a page. Once content slides under it, it turns to glass and names the page. */
+function TopBar({ path, title }: { path: string; title: string | null }) {
+  const router = useRouter();
+  const canGoBack = useCanGoBack();
+  const [under, setUnder] = useState(false);
+  const place = PLACES.includes(path);
+  useEffect(() => {
+    const read = () => {
+      const stage = document.querySelector<HTMLElement>("[data-stage]");
+      setUnder(window.scrollY > (stage ? stage.offsetHeight - 90 : 44));
+    };
+    read();
+    window.addEventListener("scroll", read, { passive: true });
+    return () => window.removeEventListener("scroll", read);
+  }, [path]);
+  const round =
+    "press pointer-events-auto relative grid size-10 place-items-center rounded-full before:absolute before:-inset-1";
+  const plate = under ? "text-foreground hover:bg-foreground/5" : "glass text-foreground";
+  const name = title ?? [...NAV, ...MORE_NAV].find((item) => item.to === path)?.label ?? "DripDock";
+  return (
+    <header className="vt-bar pointer-events-none fixed inset-x-0 top-0 z-30 pt-(--top) lg:hidden">
+      <div
+        aria-hidden
+        className={cn(
+          "glass absolute inset-0 rounded-none shadow-[0_1px_0_var(--border)] transition-opacity duration-200",
+          under ? "opacity-100" : "opacity-0",
+        )}
+      />
+      <div className="relative grid h-13 grid-cols-[6rem_minmax(0,1fr)_6rem] items-center px-4">
+        <span className="flex">
+          {!place && (
+            <button
+              type="button"
+              aria-label="Back"
+              className={cn(round, plate)}
+              onClick={() => {
+                if (leaveStep()) return;
+                if (canGoBack) router.history.back();
+                else void router.navigate({ to: "/home" });
+              }}
+            >
+              <ChevronLeft className="-ml-0.5 size-6" strokeWidth={2} />
+            </button>
+          )}
+        </span>
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-hidden
+          onClick={toTop}
+          className={cn(
+            "truncate text-center text-[1.0625rem] font-semibold tracking-[-0.01em] transition-[opacity,transform] duration-200 ease-out",
+            under ? "pointer-events-auto" : "translate-y-1.5 opacity-0",
+          )}
+        >
+          {path === "/home" ? "Today" : name}
+        </button>
+        <span className="flex justify-end gap-2">
+          {place && (
+            <>
+              <Link to="/upload" aria-label="Add clothes" className={cn(round, plate)}>
+                <Plus className="size-5" strokeWidth={2} />
+              </Link>
+              <Link to="/profile" aria-label="Profile" className={cn(round, plate)}>
+                <UserRound className="size-5" strokeWidth={1.75} />
+              </Link>
+            </>
+          )}
+        </span>
+      </div>
+    </header>
+  );
+}
+
+function Dock({ path }: { path: string }) {
+  const at = NAV.findIndex((item) => item.to === path);
+  // The mark fades out where it was, instead of running back to Home.
+  const last = useRef(0);
+  if (at >= 0) last.current = at;
+  return (
+    <nav
+      aria-label="Main"
+      className="vt-dock dock glass fixed inset-x-3 bottom-(--dock-gap) z-30 mx-auto max-w-md rounded-full p-1 lg:hidden"
+    >
+      <ul className="relative flex h-13.5">
+        <li
+          aria-hidden
+          className="dock-pill absolute inset-y-0 left-0 w-1/5 rounded-full bg-sun"
+          style={{ transform: `translateX(${last.current * 100}%)`, opacity: at < 0 ? 0 : 1 }}
+        />
+        {NAV.map((item, i) => (
+          <li key={item.to} className="relative min-w-0 flex-1">
+            <Link
+              to={item.to}
+              // The five places sit side by side: going back from any of them leads to Home.
+              replace={PLACES.includes(path) && path !== "/home"}
+              onClick={(event) => {
+                if (at !== i) return tick();
+                event.preventDefault();
+                toTop();
+              }}
+              className="flex h-full flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-medium text-muted-foreground transition-[color,transform] duration-200 active:scale-[0.94] data-[status=active]:text-sun-foreground"
+            >
+              <item.icon className="size-5.5" strokeWidth={at === i ? 2.1 : 1.7} />
+              <span className="leading-none">{item.label}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }
 
@@ -176,13 +293,22 @@ export function PageHeader({
   description?: string;
   action?: ReactNode;
 }) {
+  const setBar = useContext(BarTitle);
+  useLayoutEffect(() => {
+    setBar(title.replace(/\.$/, ""));
+    return () => setBar(null);
+  }, [setBar, title]);
   return (
-    <header className="rise mb-8 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-4 sm:flex sm:flex-wrap sm:justify-between">
-      <div className="min-w-0">
+    <header className="mb-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-4">
+      <div className="min-w-0 max-w-xl">
         {eyebrow ? <span className="eyebrow">{eyebrow}</span> : null}
-        <h1 className="mt-2 text-3xl sm:text-4xl">{title}</h1>
+        <h1 className="text-[2.125rem] font-bold leading-[1.08] tracking-[-0.032em] lg:text-[2.5rem]">
+          {title}
+        </h1>
         {description ? (
-          <p className="mt-2 max-w-xl text-sm text-muted-foreground">{description}</p>
+          <p className="mt-2 text-[0.9375rem] leading-normal text-muted-foreground">
+            {description}
+          </p>
         ) : null}
       </div>
       {action}

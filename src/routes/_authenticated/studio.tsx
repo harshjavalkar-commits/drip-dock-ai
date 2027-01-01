@@ -5,6 +5,7 @@ import {
   ArrowDownToLine,
   ArrowUpToLine,
   Bookmark,
+  Check,
   ChevronDown,
   ChevronUp,
   Copy,
@@ -27,6 +28,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
+import { Segments } from "@/components/ui/segments";
 import { Button } from "@/components/ui/button";
 import { ExportDialog } from "@/components/studio/ExportDialog";
 import { LooksShelf } from "@/components/studio/LooksShelf";
@@ -60,10 +62,10 @@ function StudioPage() {
   const outfits = useOutfits();
   if (wardrobe.isError || outfits.isError)
     return (
-      <div className="surface m-auto p-8" role="alert">
-        <h2 className="text-2xl">The studio could not load your wardrobe.</h2>
+      <div className="surface m-auto p-8 max-lg:mx-5" role="alert">
+        <h2 className="text-xl">The studio could not load your wardrobe.</h2>
         <Button
-          className="mt-4 rounded-full"
+          className="mt-4"
           onClick={() => {
             void wardrobe.refetch();
             void outfits.refetch();
@@ -295,25 +297,15 @@ function Studio({
   const grouped = chosen.some((o) => o.groupId);
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="flex flex-wrap items-center gap-1 border-b bg-card px-2 py-2 sm:px-4">
+      <header className="flex items-center gap-0.5 px-2 py-1.5 lg:border-b lg:bg-card lg:px-4 lg:py-2">
         <input
           aria-label="Look name"
           value={doc.title}
           maxLength={120}
           onChange={(event) => tweak((d) => ({ ...d, title: event.target.value }))}
-          className="display w-full rounded-lg bg-transparent px-2 py-1 text-2xl sm:w-auto sm:min-w-0 sm:flex-1"
-        />
-        <Tool
-          icon={Undo2}
-          label="Undo"
-          disabled={!history.past.length}
-          onClick={() => setHistory(studio.undo)}
-        />
-        <Tool
-          icon={Redo2}
-          label="Redo"
-          disabled={!history.future.length}
-          onClick={() => setHistory(studio.redo)}
+          enterKeyHint="done"
+          onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
+          className="h-11 min-w-0 flex-1 truncate rounded-xl bg-transparent px-2 text-lg font-semibold tracking-tight focus:bg-card"
         />
         <Tool
           icon={FilePlus2}
@@ -331,11 +323,18 @@ function Studio({
           onClick={() => setExporting(true)}
         />
         <Button
-          className="ml-auto h-10 rounded-full px-4 sm:ml-1"
+          aria-busy={saving}
+          className="ml-1 h-10 px-4"
           disabled={!doc.objects.length || saving || isSaved}
           onClick={() => void save()}
         >
-          {saving ? <Loader2 size={15} className="animate-spin" /> : <Bookmark size={15} />}
+          {saving ? (
+            <Loader2 className="animate-spin" />
+          ) : isSaved ? (
+            <Check className="pop" />
+          ) : (
+            <Bookmark />
+          )}
           {isSaved ? "Saved" : "Save"}
         </Button>
       </header>
@@ -344,8 +343,21 @@ function Studio({
           <div
             role="toolbar"
             aria-label="Edit selection"
-            className="flex items-center gap-0.5 overflow-x-auto border-b bg-background px-2 py-1"
+            className="flex items-center gap-0.5 overflow-x-auto px-2 pb-1.5 [scrollbar-width:none] lg:border-b lg:py-1"
           >
+            <Tool
+              icon={Undo2}
+              label="Undo"
+              disabled={!history.past.length}
+              onClick={() => setHistory(studio.undo)}
+            />
+            <Tool
+              icon={Redo2}
+              label="Redo"
+              disabled={!history.future.length}
+              onClick={() => setHistory(studio.redo)}
+            />
+            <Divider />
             <Tool
               icon={allLocked ? UnlockKeyhole : LockKeyhole}
               label={allLocked ? "Unlock" : "Lock"}
@@ -425,7 +437,7 @@ function Studio({
             />
           </div>
           {text && (
-            <div className="flex items-center gap-2 border-b bg-card px-3 py-2">
+            <div className="fade flex items-center gap-2 px-3 pb-2 lg:border-b lg:pt-2">
               <input
                 aria-label="Text"
                 value={text.text ?? ""}
@@ -436,7 +448,7 @@ function Studio({
                     studio.updateObjects(d, [text.id], (o) => ({ ...o, text: event.target.value })),
                   )
                 }
-                className="h-10 min-w-0 flex-1 rounded-xl border bg-background px-3 text-sm"
+                className="h-11 min-w-0 flex-1 rounded-xl border border-input bg-card px-3 text-base"
               />
               <select
                 aria-label="Typeface"
@@ -450,7 +462,7 @@ function Studio({
                     })),
                   )
                 }
-                className="h-10 rounded-xl border bg-background px-2 text-sm"
+                className="h-11 rounded-xl border border-input bg-card px-2 text-base"
               >
                 <option value="display">Serif</option>
                 <option value="sans">Sans</option>
@@ -468,7 +480,7 @@ function Studio({
                     })),
                   )
                 }
-                className="h-10 w-10 rounded-xl border bg-background p-1"
+                className="size-11 rounded-xl border border-input bg-card p-1"
               />
             </div>
           )}
@@ -485,36 +497,26 @@ function Studio({
             />
             {!doc.objects.length && (
               <div className="pointer-events-none absolute inset-0 grid place-items-center p-10 text-center">
-                <p className="display max-w-60 text-3xl text-black/70">
+                <p className="fade max-w-56 text-xl font-semibold text-balance text-black/60">
                   Drag a piece in, or shuffle a whole look.
                 </p>
               </div>
             )}
           </div>
         </div>
-        <aside className="flex h-52 shrink-0 flex-col border-t bg-card lg:h-auto lg:w-80 lg:border-l lg:border-t-0">
-          <div role="tablist" aria-label="Studio panels" className="flex shrink-0 border-b px-2">
-            {(
-              [
-                ["wardrobe", "Wardrobe"],
-                ["shuffle", "Shuffle"],
-                ["canvas", "Canvas"],
-              ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                role="tab"
-                aria-selected={panel === key}
-                onClick={() => setPanel(key)}
-                className={cn(
-                  "h-11 flex-1 border-b-2 text-sm",
-                  panel === key ? "border-clay" : "border-transparent text-muted-foreground",
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+        <aside className="flex h-54 shrink-0 flex-col overflow-hidden rounded-t-3xl bg-card shadow-[var(--shadow-lift)] max-lg:mx-3 max-lg:mt-2 max-lg:rounded-3xl lg:h-auto lg:w-80 lg:rounded-none lg:border-l lg:shadow-none">
+          <Segments
+            tabs
+            label="Studio panels"
+            value={panel}
+            onChange={(key) => setPanel(key as typeof panel)}
+            options={[
+              ["wardrobe", "Wardrobe"],
+              ["shuffle", "Shuffle"],
+              ["canvas", "Canvas"],
+            ]}
+            className="mx-3 mt-3 shrink-0"
+          />
           <div
             role="tabpanel"
             className={cn(
@@ -540,7 +542,11 @@ function Studio({
                 onOccasion={(occasion) => tweak((d) => ({ ...d, occasion }))}
               />
             </div>
-            {panel === "canvas" && <CanvasPanel doc={doc} edit={edit} lookup={lookup} />}
+            {panel === "canvas" && (
+              <div className="fade">
+                <CanvasPanel doc={doc} edit={edit} lookup={lookup} />
+              </div>
+            )}
           </div>
         </aside>
       </div>
@@ -570,7 +576,7 @@ function Studio({
           }
         }}
       />
-      {exporting && <ExportDialog doc={doc} items={items} onClose={() => setExporting(false)} />}
+      <ExportDialog open={exporting} doc={doc} items={items} onOpenChange={setExporting} />
     </div>
   );
 }
@@ -584,28 +590,23 @@ function CanvasPanel({
   edit: (change: (doc: StudioDoc) => StudioDoc) => void;
   lookup: (id: string) => studio.GarmentInfo | undefined;
 }) {
-  const pill = (active: boolean) =>
-    cn(
-      "h-9 rounded-full border px-3 text-xs capitalize",
-      active ? "border-primary bg-primary text-primary-foreground" : "text-muted-foreground",
-    );
   return (
     <div className="space-y-5 p-4">
       <div>
         <span className="eyebrow">Layout</span>
-        <div className="mt-2 flex gap-1.5">
+        <div className="mt-2 flex gap-2">
           {(["freeform", "structured"] as const).map((mode) => (
             <button
               key={mode}
               aria-pressed={doc.mode === mode}
-              className={pill(doc.mode === mode)}
+              className="chip capitalize"
               onClick={() => edit((d) => studio.setMode(d, mode, lookup))}
             >
               {mode}
             </button>
           ))}
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">
+        <p className="mt-2 text-[0.8125rem] text-muted-foreground">
           {doc.mode === "structured"
             ? "One piece per position. Adding a new top replaces the old one."
             : "Put anything anywhere."}
@@ -613,14 +614,14 @@ function CanvasPanel({
       </div>
       <div>
         <span className="eyebrow">Size</span>
-        <div className="mt-2 flex flex-wrap gap-1.5">
+        <div className="mt-2 flex flex-wrap gap-2">
           {studio.CANVAS_SIZES.map((size) => {
             const active = doc.width === size.width && doc.height === size.height;
             return (
               <button
                 key={size.key}
                 aria-pressed={active}
-                className={pill(active)}
+                className="chip capitalize"
                 onClick={() => edit((d) => studio.resizeCanvas(d, size.width, size.height))}
               >
                 {size.label}
@@ -631,7 +632,7 @@ function CanvasPanel({
       </div>
       <div>
         <span className="eyebrow">Background</span>
-        <div className="mt-2 flex flex-wrap items-center gap-2">
+        <div className="mt-2 flex flex-wrap items-center gap-3">
           {studio.BACKGROUNDS.map(({ label, value }) => (
             <button
               key={value}
@@ -640,8 +641,8 @@ function CanvasPanel({
               aria-pressed={doc.background === value}
               onClick={() => edit((d) => ({ ...d, background: value }))}
               className={cn(
-                "h-9 w-9 rounded-full border",
-                doc.background === value && "ring-2 ring-clay ring-offset-2",
+                "press size-10 rounded-full ring-1 ring-inset ring-black/10 outline-2 outline-offset-2 outline-transparent",
+                doc.background === value && "outline-primary",
               )}
               style={{ background: value }}
             />
@@ -654,18 +655,18 @@ function CanvasPanel({
               const background = event.target.value;
               edit((d) => ({ ...d, background }));
             }}
-            className="h-9 w-9 rounded-full border bg-background p-1"
+            className="size-10 rounded-full border border-input bg-card p-1"
           />
         </div>
       </div>
       <div>
         <span className="eyebrow">Texture</span>
-        <div className="mt-2 flex flex-wrap gap-1.5">
+        <div className="mt-2 flex flex-wrap gap-2">
           {studio.TEXTURES.map((texture) => (
             <button
               key={texture}
               aria-pressed={doc.texture === texture}
-              className={pill(doc.texture === texture)}
+              className="chip capitalize"
               onClick={() => edit((d) => ({ ...d, texture }))}
             >
               {texture}
@@ -699,11 +700,11 @@ function Tool({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "grid h-10 w-10 shrink-0 place-items-center rounded-full transition-colors hover:bg-accent disabled:opacity-30",
-        pressed && "bg-accent text-clay",
+        "press relative grid size-10 shrink-0 place-items-center rounded-full before:absolute before:-inset-y-1 before:inset-x-0 hover:bg-accent disabled:opacity-30",
+        pressed && "bg-accent text-primary",
       )}
     >
-      <Icon size={17} strokeWidth={1.6} />
+      <Icon className="size-5" strokeWidth={1.7} />
     </button>
   );
 }

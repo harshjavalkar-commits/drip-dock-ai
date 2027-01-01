@@ -92,12 +92,13 @@ function Wishlist() {
   return (
     <>
       <PageHeader
-        eyebrow="Wishlist"
-        title="Next in line"
+        title="Wishlist"
         description={`${wishes.length} pieces · ${currency(total)} to complete`}
         action={
-          <Button className="rounded-full" onClick={() => setOpen((v) => !v)}>
-            <Plus className="mr-1.5 h-4 w-4" strokeWidth={1.5} />
+          <Button onClick={() => setOpen((v) => !v)}>
+            <Plus
+              className={cn("transition-transform duration-200 ease-out", open && "rotate-45")}
+            />
             {open ? "Close" : "Add"}
           </Button>
         }
@@ -112,7 +113,6 @@ function Wishlist() {
               maxLength={120}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
               placeholder="Charcoal wool overcoat"
-              className="bg-card"
             />
           </div>
           <div className="space-y-1.5">
@@ -121,7 +121,7 @@ function Wishlist() {
               value={form.category}
               onValueChange={(value) => setForm({ ...form, category: value })}
             >
-              <SelectTrigger className="bg-card">
+              <SelectTrigger>
                 <SelectValue placeholder="Select" />
               </SelectTrigger>
               <SelectContent>
@@ -139,7 +139,7 @@ function Wishlist() {
               value={form.priority}
               onValueChange={(value) => setForm({ ...form, priority: value })}
             >
-              <SelectTrigger className="bg-card">
+              <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -158,7 +158,6 @@ function Wishlist() {
               min="0"
               value={form.price}
               onChange={(e) => setForm({ ...form, price: e.target.value })}
-              className="bg-card"
             />
           </div>
           <div className="space-y-1.5">
@@ -167,7 +166,6 @@ function Wishlist() {
               value={form.store}
               maxLength={80}
               onChange={(e) => setForm({ ...form, store: e.target.value })}
-              className="bg-card"
             />
           </div>
           <div className="space-y-1.5 sm:col-span-2">
@@ -177,7 +175,6 @@ function Wishlist() {
               maxLength={500}
               onChange={(e) => setForm({ ...form, link: e.target.value })}
               placeholder="https://"
-              className="bg-card"
             />
           </div>
           <div className="sm:col-span-2">
@@ -210,9 +207,9 @@ function Wishlist() {
                 <div className="flex min-w-0 items-center gap-2">
                   <span
                     className={cn(
-                      "shrink-0 rounded-full px-2 py-0.5 text-[10px] tracking-wide uppercase",
+                      "shrink-0 rounded-full px-2.5 py-1 text-xs font-medium leading-none",
                       wish.priority === "High"
-                        ? "bg-clay text-clay-foreground"
+                        ? "bg-sun text-sun-foreground"
                         : "bg-muted text-muted-foreground",
                     )}
                   >
@@ -230,7 +227,7 @@ function Wishlist() {
                     href={wish.link}
                     target="_blank"
                     rel="noreferrer noopener"
-                    className="rounded-full p-2 text-muted-foreground transition-colors hover:text-foreground"
+                    className="press grid size-11 place-items-center rounded-full text-muted-foreground hover:text-foreground"
                     aria-label={`Open ${wish.name}`}
                   >
                     <ExternalLink className="h-4 w-4" strokeWidth={1.5} />
@@ -238,7 +235,7 @@ function Wishlist() {
                 ) : null}
                 <button
                   onClick={() => remove.mutate(wish.id)}
-                  className="rounded-full p-2 text-muted-foreground transition-colors hover:text-destructive"
+                  className="press grid size-11 place-items-center rounded-full text-muted-foreground hover:text-destructive"
                   aria-label={`Remove ${wish.name}`}
                 >
                   <Trash2 className="h-4 w-4" strokeWidth={1.5} />

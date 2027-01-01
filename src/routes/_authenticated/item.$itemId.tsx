@@ -1,11 +1,15 @@
-import { useEffect, useState } from "react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarPlus, Trash2 } from "lucide-react";
+import { Check, Layers3, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { primaryImagePath } from "@/lib/atelier";
+import { PIECE, tick } from "@/lib/feel";
+import { localDate } from "@/lib/lookbook";
 import { logWears } from "@/lib/outfits";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/hooks/useAuth";
+import { ItemImage } from "@/components/ItemImage";
 import { PageHeader } from "@/components/AppShell";
 import { ItemForm, toFormValues, toPayload, type ItemFormValues } from "@/components/ItemForm";
 import { Button } from "@/components/ui/button";
@@ -20,14 +24,15 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import type { ClothingItem } from "@/lib/wardrobe";
+import { cn } from "@/lib/utils";
+import { currency, type ClothingItem } from "@/lib/wardrobe";
 
 export const Route = createFileRoute("/_authenticated/item/$itemId")({
   head: () => ({
     meta: [
-      { title: "Edit piece — DripDock" },
-      { name: "description", content: "Edit or remove a piece from your DripDock wardrobe." },
-      { property: "og:title", content: "Edit piece — DripDock" },
+      { title: "Your piece | DripDock" },
+      { name: "description", content: "One piece of your wardrobe." },
+      { property: "og:title", content: "Your piece | DripDock" },
       { property: "og:description", content: "Keep your wardrobe details accurate." },
     ],
   }),
@@ -40,8 +45,11 @@ function ItemDetail() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [values, setValues] = useState<ItemFormValues | null>(null);
+  const [editing, setEditing] = useState(false);
+  const form = useRef<HTMLDivElement>(null);
+  const today = localDate();
 
-  const { data: item } = useQuery({
+  const { data: item, isFetched } = useQuery({
     queryKey: ["item", itemId],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -52,11 +60,16 @@ function ItemDetail() {
       if (error) throw error;
       return data as unknown as ClothingItem | null;
     },
+    // The wardrobe already has this piece, so the page is complete from its first frame.
+    initialData: () =>
+      queryClient.getQueryData<ClothingItem[]>(["items"])?.find((i) => i.id === itemId),
+    initialDataUpdatedAt: 0,
   });
 
+  // Each time the form opens it starts from what is saved.
   useEffect(() => {
-    if (item && !values) setValues(toFormValues(item));
-  }, [item, values]);
+    if (item && !editing) setValues(toFormValues(item));
+  }, [item, editing]);
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["items"] });
@@ -76,7 +89,8 @@ function ItemDetail() {
     onSuccess: () => {
       invalidate();
       toast.success("Saved");
-      navigate({ to: "/dock" });
+      setEditing(false);
+      window.scrollTo({ top: 0, behavior: "smooth" });
     },
     onError: (error: Error) => toast.error("Couldn't save", { description: error.message }),
   });
@@ -88,8 +102,8 @@ function ItemDetail() {
     },
     onSuccess: () => {
       invalidate();
-      toast.success("Removed from your dock");
-      navigate({ to: "/dock" });
+      toast.success("Removed from your wardrobe");
+      navigate({ to: "/dock", replace: true });
     },
     onError: (error: Error) => toast.error("Couldn't delete", { description: error.message }),
   });
@@ -106,57 +120,156 @@ function ItemDetail() {
     onError: () => toast.error("Couldn't log wear"),
   });
 
-  if (!item || !values || !user) {
-    return <div className="h-64 animate-pulse rounded-xl bg-muted" />;
-  }
+  if (!item && isFetched)
+    return (
+      <div className="surface mt-4 p-6">
+        <h1 className="text-2xl">This piece isn&apos;t in your wardrobe.</h1>
+        <p className="mt-2 text-[0.9375rem] text-muted-foreground">It may have been deleted.</p>
+        <Button asChild className="mt-5">
+          <Link to="/dock">Open the wardrobe</Link>
+        </Button>
+      </div>
+    );
+  if (!item || !user)
+    return <div className="waiting aspect-square rounded-[1.75rem] lg:max-w-md" role="status" />;
+
+  const wornToday = item.last_worn_at?.slice(0, 10) === today;
+  const facts = [
+    ["Worn", `${item.wear_count}×`],
+    ["Last worn", item.last_worn_at ? day(item.last_worn_at) : "Never"],
+    item.purchase_price != null
+      ? ["Cost per wear", currency(item.purchase_price / Math.max(1, item.wear_count))]
+      : ["Added", day(item.created_at)],
+  ] as const;
+  const about = [
+    ["Brand", item.brand],
+    ["Colour", item.color],
+    ["Material", item.material],
+    ["Pattern", item.pattern],
+    ["Fit", item.fit],
+    ["Occasions", item.occasions?.join(", ")],
+    ["Seasons", item.seasons?.join(", ")],
+    ["Notes", item.notes],
+  ].filter((row): row is [string, string] => !!row[1]);
 
   return (
     <>
-      <PageHeader
-        eyebrow={item.category}
-        title={item.name}
-        description={`Worn ${item.wear_count}× · added ${new Date(item.created_at).toLocaleDateString()}`}
-        action={
-          <div className="flex gap-2">
+      <div className="grid gap-6 lg:grid-cols-2 lg:gap-10">
+        <div className="aspect-square overflow-hidden rounded-[1.75rem] bg-card shadow-[var(--shadow-soft)]">
+          <div className={`${PIECE} h-full`}>
+            <ItemImage
+              path={primaryImagePath(item)}
+              alt={item.name}
+              className="h-full bg-card p-4"
+            />
+          </div>
+        </div>
+        <div className="min-w-0">
+          <PageHeader eyebrow={item.category} title={item.name} />
+          <dl className="grid grid-cols-3 gap-2.5">
+            {facts.map(([label, value]) => (
+              <div key={label} className="rounded-2xl bg-card p-3.5 shadow-[var(--shadow-soft)]">
+                <dd className="truncate text-lg font-bold tracking-[-0.02em] tabular-nums">
+                  {value}
+                </dd>
+                <dt className="truncate text-xs text-muted-foreground">{label}</dt>
+              </div>
+            ))}
+          </dl>
+          <div className="mt-4 flex gap-2.5">
             <Button
-              variant="outline"
-              className="rounded-full bg-card"
-              onClick={() => logWear.mutate()}
-              disabled={logWear.isPending}
+              className={cn(
+                "h-13 flex-1 text-base",
+                wornToday && "bg-sun text-sun-foreground disabled:opacity-100",
+              )}
+              onClick={() => {
+                tick();
+                logWear.mutate();
+              }}
+              disabled={logWear.isPending || wornToday}
             >
-              <CalendarPlus className="mr-1.5 h-4 w-4" strokeWidth={1.5} />
-              Log wear
+              <Check key={String(wornToday)} className={wornToday ? "pop size-5" : ""} />
+              {wornToday ? "Worn today" : "Log wear"}
             </Button>
+            <Button asChild variant="outline" className="h-13 px-5">
+              <Link to="/studio" search={{ items: item.id }}>
+                <Layers3 /> Style it
+              </Link>
+            </Button>
+          </div>
+          {about.length > 0 && (
+            <dl className="rows mt-6">
+              {about.map(([label, value]) => (
+                <div
+                  key={label}
+                  className="flex justify-between gap-6 px-4 py-3.5 text-[0.9375rem]"
+                >
+                  <dt className="shrink-0 text-muted-foreground">{label}</dt>
+                  <dd className="min-w-0 break-words text-right font-medium">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          <div className="rows mt-4">
+            <button
+              className="row font-medium"
+              aria-expanded={editing}
+              onClick={() => {
+                setEditing(!editing);
+                if (!editing)
+                  requestAnimationFrame(() =>
+                    form.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
+                  );
+              }}
+            >
+              <Pencil className="size-5 text-primary" strokeWidth={1.8} />
+              {editing ? "Close without saving" : "Edit details and picture"}
+            </button>
             <AlertDialog>
               <AlertDialogTrigger asChild>
-                <Button variant="outline" className="rounded-full bg-card" aria-label="Delete item">
-                  <Trash2 className="h-4 w-4 text-destructive" strokeWidth={1.5} />
-                </Button>
+                <button className="row font-medium text-destructive">
+                  <Trash2 className="size-5" strokeWidth={1.8} /> Delete this piece
+                </button>
               </AlertDialogTrigger>
               <AlertDialogContent>
                 <AlertDialogHeader>
                   <AlertDialogTitle>Delete this piece?</AlertDialogTitle>
                   <AlertDialogDescription>
-                    This removes {item.name} and its wear history. It can't be undone.
+                    This removes {item.name} and its wear history. It can&apos;t be undone.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                   <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction onClick={() => remove.mutate()}>Delete</AlertDialogAction>
+                  <AlertDialogAction
+                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                    onClick={() => remove.mutate()}
+                  >
+                    Delete
+                  </AlertDialogAction>
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>
           </div>
-        }
-      />
-      <ItemForm
-        values={values}
-        onChange={setValues}
-        onSubmit={() => save.mutate()}
-        submitting={save.isPending}
-        submitLabel="Save changes"
-        userId={user.id}
-      />
+        </div>
+      </div>
+      {editing && values && (
+        <div ref={form} className="rise mt-8 scroll-mt-[calc(var(--bar)+0.75rem)]">
+          <ItemForm
+            values={values}
+            onChange={setValues}
+            onSubmit={() => save.mutate()}
+            submitting={save.isPending}
+            submitLabel="Save changes"
+            userId={user.id}
+          />
+        </div>
+      )}
     </>
   );
 }
+
+const day = (date: string) =>
+  new Date(date.length > 10 ? date : `${date}T00:00:00`).toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+  });

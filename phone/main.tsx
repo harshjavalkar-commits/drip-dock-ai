@@ -1,5 +1,6 @@
 import { createRoot } from "react-dom/client";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
+import { native } from "@/lib/native";
 import { getRouter } from "@/router";
 import { routeTree } from "@/routeTree.gen";
 import "@/styles.css";
@@ -18,5 +19,8 @@ const start = /^\/[a-z]+$/.test(location.pathname) ? location.pathname + locatio
 // The demo may run inside a page whose address can't change.
 if (demo) router.update({ history: createMemoryHistory({ initialEntries: [start] }) } as never);
 else if (location.pathname === "/") history.replaceState(null, "", start);
+
+// Android also sets this whenever the bars change. Here it is right from the first frame.
+if (native?.top) document.documentElement.style.setProperty("--inset-top", `${native.top()}px`);
 
 createRoot(document.getElementById("root")!).render(<RouterProvider router={router} />);

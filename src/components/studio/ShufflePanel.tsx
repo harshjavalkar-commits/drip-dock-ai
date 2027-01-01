@@ -12,6 +12,7 @@ import {
   type Slot,
   type StyledOutfit,
 } from "@/lib/styling";
+import { tick } from "@/lib/feel";
 import { garmentIds, type StudioDoc } from "@/lib/studio";
 import { OCCASIONS, SEASONS, type ClothingItem } from "@/lib/wardrobe";
 import { cn } from "@/lib/utils";
@@ -70,70 +71,20 @@ export function ShufflePanel({
     }
     setOptions(results);
     setSeen((keys) => [...keys, ...results.map((r) => outfitKey(r.ids))].slice(-200));
+    tick();
     onApply(results[0]!.ids);
   }
 
   const showing = outfitKey(garmentIds(doc));
   return (
-    <section aria-label="Smart shuffle" className="space-y-4 p-4">
-      <div className="grid grid-cols-2 gap-2">
-        <label className="text-xs text-muted-foreground">
-          Occasion
-          <select
-            value={doc.occasion ?? ""}
-            onChange={(event) => onOccasion(event.target.value || null)}
-            className="mt-1 h-10 w-full rounded-xl border bg-background px-2 text-sm text-foreground"
-          >
-            <option value="">Any</option>
-            {OCCASIONS.map((o) => (
-              <option key={o}>{o}</option>
-            ))}
-          </select>
-        </label>
-        <label className="text-xs text-muted-foreground">
-          Season
-          <select
-            value={season}
-            onChange={(event) => setSeason(event.target.value)}
-            className="mt-1 h-10 w-full rounded-xl border bg-background px-2 text-sm text-foreground"
-          >
-            {SEASONS.map((s) => (
-              <option key={s} value={s}>
-                {s === "All Season" ? "Any" : s}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="mr-1 text-xs text-muted-foreground">Leave out</span>
-        {EXCLUDABLE.map((slot) => (
-          <button
-            key={slot}
-            aria-pressed={excluded.includes(slot)}
-            onClick={() =>
-              setExcluded((list) =>
-                list.includes(slot) ? list.filter((s) => s !== slot) : [...list, slot],
-              )
-            }
-            className={cn(
-              "h-8 rounded-full border px-3 text-xs",
-              excluded.includes(slot)
-                ? "border-primary bg-primary text-primary-foreground"
-                : "text-muted-foreground",
-            )}
-          >
-            {SLOT_LABELS[slot]}
-          </button>
-        ))}
-      </div>
-      <Button className="h-12 w-full rounded-full" disabled={!items.size} onClick={shuffle}>
-        <Shuffle size={16} />
+    <section aria-label="Smart shuffle" className="space-y-3.5 p-3.5">
+      <Button className="h-12 w-full" disabled={!items.size} onClick={shuffle}>
+        <Shuffle />
         {chosen.length ? `Shuffle ${chosen.length} selected` : "Shuffle"}
         {!chosen.length && locked.length > 0 && ` around ${locked.length} locked`}
       </Button>
       {options.length > 0 && (
-        <ul className="space-y-2" aria-label="Alternatives">
+        <ul className="stagger space-y-2" aria-label="Alternatives">
           {options.map((option) => {
             const active = outfitKey(option.ids) === showing;
             return (
@@ -142,8 +93,8 @@ export function ShufflePanel({
                   aria-pressed={active}
                   onClick={() => onApply(option.ids)}
                   className={cn(
-                    "w-full rounded-2xl border bg-background p-3 text-left transition-colors",
-                    active ? "border-clay" : "hover:border-foreground/30",
+                    "press w-full rounded-2xl bg-muted p-3 text-left ring-2 ring-inset",
+                    active ? "bg-accent ring-primary" : "ring-transparent",
                   )}
                 >
                   <span className="flex h-16 gap-1.5">
@@ -153,11 +104,11 @@ export function ShufflePanel({
                       </span>
                     ))}
                   </span>
-                  <span className="mt-2 flex justify-between text-xs">
-                    <span className="font-medium">{option.style}</span>
+                  <span className="mt-2 flex justify-between text-sm">
+                    <span className="font-semibold">{option.style}</span>
                     <span className="text-muted-foreground">Match {option.score}</span>
                   </span>
-                  <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">
+                  <span className="mt-1 block text-[0.8125rem] leading-relaxed text-muted-foreground">
                     {option.reasons.join(" ")}
                     {option.missing.length > 0 &&
                       ` No ${option.missing.map((s) => SLOT_LABELS[s].toLowerCase()).join(" or ")} in your wardrobe yet.`}
@@ -168,6 +119,52 @@ export function ShufflePanel({
           })}
         </ul>
       )}
+      <div className="grid grid-cols-2 gap-2.5">
+        <label className="text-[0.8125rem] font-medium text-muted-foreground">
+          Occasion
+          <select
+            value={doc.occasion ?? ""}
+            onChange={(event) => onOccasion(event.target.value || null)}
+            className="mt-1 h-11 w-full rounded-xl border border-input bg-card px-2.5 text-base text-foreground"
+          >
+            <option value="">Any</option>
+            {OCCASIONS.map((o) => (
+              <option key={o}>{o}</option>
+            ))}
+          </select>
+        </label>
+        <label className="text-[0.8125rem] font-medium text-muted-foreground">
+          Season
+          <select
+            value={season}
+            onChange={(event) => setSeason(event.target.value)}
+            className="mt-1 h-11 w-full rounded-xl border border-input bg-card px-2.5 text-base text-foreground"
+          >
+            {SEASONS.map((s) => (
+              <option key={s} value={s}>
+                {s === "All Season" ? "Any" : s}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="w-full text-[0.8125rem] font-medium text-muted-foreground">Leave out</span>
+        {EXCLUDABLE.map((slot) => (
+          <button
+            key={slot}
+            aria-pressed={excluded.includes(slot)}
+            onClick={() =>
+              setExcluded((list) =>
+                list.includes(slot) ? list.filter((s) => s !== slot) : [...list, slot],
+              )
+            }
+            className="chip px-3.5"
+          >
+            {SLOT_LABELS[slot]}
+          </button>
+        ))}
+      </div>
     </section>
   );
 }

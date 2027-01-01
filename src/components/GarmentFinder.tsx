@@ -6,6 +6,17 @@ import { useAuth } from "@/hooks/useAuth";
 import { PageHeader } from "@/components/AppShell";
 import { FoundPieceCard } from "@/components/FoundPieceCard";
 import { StickerEditor } from "@/components/StickerEditor";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { onBack } from "@/lib/feel";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -326,6 +337,16 @@ export function GarmentFinder({
     }
   }
 
+  // Found pieces took time to cut out, so leaving them behind takes a second tap.
+  const [leaving, setLeaving] = useState(false);
+  const leave = useRef(() => {});
+  leave.current = () => {
+    if (saving) return;
+    if (pieces.length || progress) setLeaving(true);
+    else onClose();
+  };
+  useEffect(() => onBack(() => leave.current()), []);
+
   const busy = !!progress;
   const waiting = kept.filter(
     (p) => p.shop?.state === "working" || (cleaning && !stopped && !p.shop),
@@ -335,15 +356,14 @@ export function GarmentFinder({
       <button
         type="button"
         disabled={saving}
-        onClick={onClose}
-        className="mb-4 inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground"
+        onClick={() => leave.current()}
+        className="press mb-2 -ml-1 hidden min-h-11 items-center gap-2 px-1 text-[0.9375rem] font-medium text-muted-foreground lg:inline-flex"
       >
         <ArrowLeft size={16} />
         Back
       </button>
       <PageHeader
-        eyebrow="Add to your wardrobe"
-        title="Check your pieces."
+        title="Check your pieces"
         description={`Each piece is cut out${cleaning ? " and cleaned up" : ""} for you. Untick what you don't want, then add the rest.`}
       />
       <input
@@ -365,22 +385,23 @@ export function GarmentFinder({
               No clothes were found. Try brighter photos that show more of the outfit.
             </p>
           )}
-          <Button className="h-12 rounded-full px-6" onClick={() => input.current?.click()}>
+          <Button className="h-12 px-6" onClick={() => input.current?.click()}>
             <ImagePlus size={18} />
             Choose photos
           </Button>
         </div>
       )}
       {progress && (
-        <div className="surface mb-6 p-5" role="status">
-          <p className="flex items-center gap-2 text-sm">
-            <Loader2 size={16} className="animate-spin" />
+        <div className="surface fade mb-5 p-5" role="status">
+          <p className="flex items-center gap-2.5 font-medium">
+            <Loader2 size={18} className="animate-spin" />
             Looking through photo {Math.min(progress.done + 1, progress.total)} of {progress.total}
           </p>
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted">
             <div
-              className="h-full rounded-full bg-primary transition-[width]"
-              style={{ width: `${(progress.done / progress.total) * 100}%` }}
+              className="h-full rounded-full w-full origin-left bg-primary transition-transform duration-500 ease-out"
+              // Never empty, so that the first photo already shows something happening.
+              style={{ transform: `scaleX(${(progress.done + 0.15) / progress.total})` }}
             />
           </div>
         </div>
@@ -388,22 +409,18 @@ export function GarmentFinder({
       {failed.length > 0 && !busy && (
         <div
           role="alert"
-          className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-5"
+          className="surface fade mb-5 flex flex-wrap items-center justify-between gap-3 p-5"
         >
           <p className="text-sm">
             {failed.length} {failed.length === 1 ? "photo" : "photos"} could not be read.{" "}
             <span className="text-muted-foreground">{failed[0]!.message}</span>
           </p>
           <span className="flex flex-wrap gap-2">
-            <Button variant="outline" className="rounded-full" onClick={retry}>
+            <Button variant="outline" onClick={retry}>
               <RotateCcw size={16} />
               Try again
             </Button>
-            <Button
-              variant="outline"
-              className="rounded-full"
-              onClick={() => cutByHand(failed[0]!)}
-            >
+            <Button variant="outline" onClick={() => cutByHand(failed[0]!)}>
               <Eraser size={16} />
               Cut it out by hand
             </Button>
@@ -432,7 +449,7 @@ export function GarmentFinder({
             ))}
           </ul>
           {unclear.length > 0 && (
-            <div className="mt-4 text-sm text-muted-foreground">
+            <div className="mt-4 text-[0.9375rem] text-muted-foreground">
               {!shown.length && (
                 <p className="mb-1">
                   Nothing was clear enough to use. Try a photo where you stand facing the camera.
@@ -454,12 +471,12 @@ export function GarmentFinder({
               {stopped} You can still add these pieces with the picture from your photo.
             </p>
           )}
-          <div className="sticky bottom-24 z-10 mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-3 shadow-sm lg:bottom-4">
+          <div className="glass rise sticky bottom-[calc(var(--dock)+0.625rem)] z-10 mt-6 flex items-center justify-between gap-1 rounded-full p-1.5 pl-3 lg:bottom-4">
             <button
               type="button"
               disabled={busy || saving}
               onClick={() => input.current?.click()}
-              className="min-h-11 px-2 text-sm underline underline-offset-4 disabled:opacity-50"
+              className="press min-h-11 px-2 text-[0.9375rem] font-medium text-primary disabled:opacity-50"
             >
               More photos
             </button>
@@ -472,13 +489,13 @@ export function GarmentFinder({
                     all.map((p) => (p.shop?.state === "working" ? { ...p, shop: undefined } : p)),
                   );
                 }}
-                className="min-h-11 px-2 text-sm underline underline-offset-4"
+                className="press min-h-11 px-2 text-[0.9375rem] font-medium text-primary"
               >
                 Don't wait
               </button>
             )}
             <Button
-              className="h-12 rounded-full px-6"
+              className="h-12 min-w-0 px-5"
               disabled={busy || saving || !kept.length || waiting > 0}
               onClick={() => void save()}
             >
@@ -492,6 +509,20 @@ export function GarmentFinder({
           </div>
         </>
       )}
+      <AlertDialog open={leaving} onOpenChange={setLeaving}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Leave without adding?</AlertDialogTitle>
+            <AlertDialogDescription>
+              The pieces found in your photos aren&apos;t in your wardrobe yet.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Stay</AlertDialogCancel>
+            <AlertDialogAction onClick={onClose}>Leave</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <Dialog open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
@@ -510,11 +541,7 @@ export function GarmentFinder({
               }}
             />
           )}
-          <Button
-            className="h-12 rounded-full"
-            disabled={!editReady}
-            onClick={() => void applyEdit()}
-          >
+          <Button className="h-12" disabled={!editReady} onClick={() => void applyEdit()}>
             Keep this cutout
           </Button>
         </DialogContent>

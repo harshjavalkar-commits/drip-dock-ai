@@ -3,13 +3,15 @@
 @import "tw-animate-css";
 @import "@fontsource/instrument-serif/400.css";
 @import "@fontsource/instrument-serif/400-italic.css";
-@import "@fontsource-variable/dm-sans";
+@import "@fontsource-variable/dm-sans/opsz.css";
 
 @custom-variant dark (&:is(.dark *));
 
 /*
- * DripDock design system — minimal luxury, warm paper, ink type.
- * All colors in oklch. Never hardcode colors in components.
+ * DripDock design system. Green and sun yellow from the logo, on a pale, slightly green ground, so
+ * that the clothes are the only loud thing on the page. One typeface for the app; the serif
+ * (`display`) is kept for outfit cards and Studio text, where it is part of the picture.
+ * Never hardcode colors in components.
  */
 
 @theme inline {
@@ -38,13 +40,16 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-sun: var(--sun);
+  --color-sun-foreground: var(--sun-foreground);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
   --color-clay: var(--clay);
   --color-clay-foreground: var(--clay-foreground);
-  --color-walnut: var(--walnut);
-  --color-walnut-deep: var(--walnut-deep);
-  --color-walnut-foreground: var(--walnut-foreground);
-  --color-brass: var(--brass);
-  --color-ivory: var(--ivory);
 
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
@@ -52,105 +57,85 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-ring-offset-background: var(--background);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
 
-  --shadow-soft: 0 1px 2px oklch(0.2 0.02 70 / 0.04), 0 8px 24px oklch(0.2 0.02 70 / 0.06);
-  --shadow-lift: 0 2px 4px oklch(0.2 0.02 70 / 0.05), 0 18px 48px oklch(0.2 0.02 70 / 0.1);
-  --shadow-rail: 0 1px 0 oklch(1 0 0 / 0.5) inset, 0 10px 22px -12px oklch(0.32 0.06 55 / 0.55);
+  --shadow-soft: 0 1px 2px oklch(0.3 0.04 165 / 0.05), 0 6px 20px oklch(0.3 0.04 165 / 0.05);
+  --shadow-lift: 0 2px 6px oklch(0.3 0.04 165 / 0.07), 0 16px 40px oklch(0.3 0.04 165 / 0.13);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 :root {
   --radius: 1rem;
-  --ivory: oklch(0.968 0.014 88);
-  --background: oklch(0.968 0.014 88);
-  --foreground: oklch(0.21 0.012 60);
-  --walnut: oklch(0.46 0.062 52);
-  --walnut-deep: oklch(0.33 0.05 48);
-  --walnut-foreground: oklch(0.972 0.012 88);
-  --brass: oklch(0.74 0.086 78);
-  --card: oklch(0.992 0.008 88);
-  --card-foreground: oklch(0.21 0.012 60);
-
+  --background: oklch(0.968 0.007 155);
+  --foreground: oklch(0.215 0.022 165);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.215 0.022 165);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.21 0.012 60);
-  --primary: oklch(0.24 0.014 60);
-  --primary-foreground: oklch(0.98 0.005 85);
-  --secondary: oklch(0.949 0.008 85);
-  --secondary-foreground: oklch(0.28 0.014 60);
-  --muted: oklch(0.951 0.007 85);
-  --muted-foreground: oklch(0.53 0.014 65);
-  --accent: oklch(0.932 0.014 80);
-  --accent-foreground: oklch(0.26 0.014 60);
-  --clay: oklch(0.6 0.086 42);
-  --clay-foreground: oklch(0.99 0.004 85);
-  --destructive: oklch(0.52 0.17 25);
-  --destructive-foreground: oklch(0.98 0.005 85);
-  --border: oklch(0.906 0.008 80);
-  --input: oklch(0.906 0.008 80);
-  --ring: oklch(0.6 0.086 42);
-  --chart-1: oklch(0.6 0.086 42);
-  --chart-2: oklch(0.42 0.03 200);
-  --chart-3: oklch(0.72 0.05 120);
-  --chart-4: oklch(0.78 0.09 80);
-  --chart-5: oklch(0.35 0.02 60);
-  --sidebar: oklch(0.968 0.006 85);
-  --sidebar-foreground: oklch(0.21 0.012 60);
-  --sidebar-primary: oklch(0.24 0.014 60);
-  --sidebar-primary-foreground: oklch(0.98 0.005 85);
-  --sidebar-accent: oklch(0.932 0.014 80);
-  --sidebar-accent-foreground: oklch(0.26 0.014 60);
-  --sidebar-border: oklch(0.906 0.008 80);
-  --sidebar-ring: oklch(0.6 0.086 42);
+  --popover-foreground: oklch(0.215 0.022 165);
+  --primary: #14684a;
+  --primary-foreground: oklch(0.99 0.005 150);
+  --secondary: oklch(0.935 0.01 155);
+  --secondary-foreground: oklch(0.27 0.03 165);
+  --muted: oklch(0.94 0.009 155);
+  --muted-foreground: oklch(0.49 0.02 165);
+  --accent: oklch(0.93 0.018 155);
+  --accent-foreground: oklch(0.25 0.03 165);
+  /* The logo's shirt. Marks the one thing that is on, chosen or today. */
+  --sun: #ffd873;
+  --sun-foreground: oklch(0.27 0.05 75);
+  --clay: #e39a1f;
+  --clay-foreground: oklch(0.2 0.03 75);
+  --destructive: oklch(0.55 0.19 25);
+  --destructive-foreground: oklch(0.99 0.005 85);
+  --border: oklch(0.9 0.01 155);
+  --input: oklch(0.87 0.012 155);
+  --ring: #14684a;
+  --glass: oklch(1 0 0 / 0.88);
+  --glass-edge: oklch(1 0 0 / 0.65);
+  --chart-1: #14684a;
+  --chart-2: #ffd873;
+  --chart-3: oklch(0.72 0.09 155);
+  --chart-4: oklch(0.72 0.14 70);
+  --chart-5: oklch(0.4 0.05 200);
+  --sidebar: oklch(0.985 0.004 155);
+
+  /* Motion. Entrances use ease-out, things that move on screen ease-in-out, sheets and pages drawer. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* Room taken by the phone's status bar, the app's bar and the dock. Android sets --inset-top. */
+  --inset-top: env(safe-area-inset-top, 0px);
+  --inset-bottom: env(safe-area-inset-bottom, 0px);
+  --strip: 0px;
+  --top: calc(var(--inset-top) + var(--strip));
+  --bar: calc(var(--top) + 3.25rem);
+  --dock-gap: max(0.625rem, var(--inset-bottom));
+  --dock: calc(3.875rem + var(--dock-gap));
 }
 
+/* Only the phone display is dark, so that it suits a bedside table. */
 .dark {
-  --ivory: oklch(0.22 0.014 60);
-  --walnut: oklch(0.55 0.07 52);
-  --walnut-deep: oklch(0.4 0.055 48);
-  --walnut-foreground: oklch(0.96 0.01 88);
-  --brass: oklch(0.78 0.09 78);
-  --background: oklch(0.17 0.008 60);
-
-  --foreground: oklch(0.95 0.005 85);
-  --card: oklch(0.216 0.009 60);
-  --card-foreground: oklch(0.95 0.005 85);
-  --popover: oklch(0.216 0.009 60);
-  --popover-foreground: oklch(0.95 0.005 85);
-  --primary: oklch(0.95 0.005 85);
-  --primary-foreground: oklch(0.2 0.01 60);
-  --secondary: oklch(0.26 0.01 60);
-  --secondary-foreground: oklch(0.95 0.005 85);
-  --muted: oklch(0.26 0.01 60);
-  --muted-foreground: oklch(0.68 0.012 70);
-  --accent: oklch(0.3 0.014 60);
-  --accent-foreground: oklch(0.95 0.005 85);
-  --clay: oklch(0.68 0.09 45);
-  --clay-foreground: oklch(0.18 0.01 60);
-  --destructive: oklch(0.62 0.17 25);
-  --destructive-foreground: oklch(0.98 0.005 85);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 14%);
-  --ring: oklch(0.68 0.09 45);
-  --sidebar: oklch(0.2 0.009 60);
-  --sidebar-foreground: oklch(0.95 0.005 85);
-  --sidebar-primary: oklch(0.95 0.005 85);
-  --sidebar-primary-foreground: oklch(0.2 0.01 60);
-  --sidebar-accent: oklch(0.3 0.014 60);
-  --sidebar-accent-foreground: oklch(0.95 0.005 85);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.68 0.09 45);
+  --background: oklch(0.17 0.012 165);
+  --foreground: oklch(0.965 0.006 150);
+  --card: oklch(0.22 0.014 165);
+  --card-foreground: oklch(0.965 0.006 150);
+  --popover: oklch(0.22 0.014 165);
+  --popover-foreground: oklch(0.965 0.006 150);
+  --primary: #ffd873;
+  --primary-foreground: oklch(0.25 0.05 75);
+  --secondary: oklch(0.27 0.014 165);
+  --secondary-foreground: oklch(0.965 0.006 150);
+  --muted: oklch(0.27 0.014 165);
+  --muted-foreground: oklch(0.74 0.014 155);
+  --accent: oklch(0.31 0.016 165);
+  --accent-foreground: oklch(0.965 0.006 150);
+  --border: oklch(1 0 0 / 12%);
+  --input: oklch(1 0 0 / 16%);
+  --glass: oklch(0.24 0.012 165 / 0.72);
+  --glass-edge: oklch(1 0 0 / 0.14);
+  color-scheme: dark;
 }
 
 @layer base {
@@ -160,22 +145,51 @@
 
   html {
     -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    background-color: var(--color-background);
   }
 
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-sans);
+    font-optical-sizing: auto;
     -webkit-font-smoothing: antialiased;
-    letter-spacing: -0.011em;
+    /* Pulling past the end must not reload the app inside Android's web view. */
+    overscroll-behavior-y: none;
   }
 
   h1,
   h2,
   h3 {
-    font-family: var(--font-display);
-    font-weight: 400;
-    letter-spacing: -0.02em;
+    font-weight: 650;
+    line-height: 1.12;
+    letter-spacing: -0.022em;
+    text-wrap: balance;
+  }
+
+  /* Labels on controls are not text to select. A long press should not raise a copy menu. */
+  button,
+  nav a,
+  [role="tab"],
+  [role="checkbox"] {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  button,
+  a,
+  label,
+  input,
+  select {
+    touch-action: manipulation; /* no double-tap zoom, so no wait after a tap */
+  }
+  img {
+    -webkit-user-drag: none;
+  }
+  ::selection {
+    background: var(--sun);
+    color: var(--sun-foreground);
   }
 }
 
@@ -185,288 +199,317 @@
   letter-spacing: -0.02em;
 }
 
+/* A quiet label above a group. */
 @utility eyebrow {
-  font-size: 0.6875rem;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  font-size: 0.8125rem;
+  font-weight: 550;
+  letter-spacing: 0;
   color: var(--color-muted-foreground);
 }
 
 @utility surface {
   background-color: var(--color-card);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-2xl);
   box-shadow: var(--shadow-soft);
 }
 
-@utility safe-bottom {
-  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.5rem);
+/* Floating controls. Content scrolls underneath. */
+@utility glass {
+  background-color: var(--glass);
+  box-shadow:
+    inset 0 0 0 1px var(--glass-edge),
+    0 1px 2px oklch(0.2 0.03 165 / 0.06),
+    0 8px 28px oklch(0.2 0.03 165 / 0.14);
+  backdrop-filter: blur(18px) saturate(180%);
+}
+
+/* Every pressable thing answers the finger at once: down fast, back a little slower. */
+@utility press {
+  transition:
+    transform 220ms var(--ease-out),
+    background-color 160ms ease,
+    color 160ms ease,
+    border-color 160ms ease,
+    opacity 160ms ease,
+    box-shadow 160ms ease;
+  &:active:not(:disabled) {
+    transform: scale(0.97);
+    transition-duration: 90ms;
+  }
+}
+
+/* A row of choices that runs off both edges of the phone. */
+@utility bleed {
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin-inline: calc(var(--gutter) * -1);
+  padding-inline: var(--gutter);
+  scroll-padding-inline: var(--gutter);
+  overscroll-behavior-x: contain;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  flex-shrink: 0;
+  min-height: 2.5rem;
+  padding-inline: 1rem;
+  border-radius: 999px;
+  background-color: var(--color-card);
+  color: var(--color-foreground);
+  font-size: 0.875rem;
+  font-weight: 500;
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  transition:
+    transform 220ms var(--ease-out),
+    background-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease;
+  &:active {
+    transform: scale(0.96);
+    transition-duration: 90ms;
+  }
+  &[aria-pressed="true"] {
+    background-color: var(--color-primary);
+    color: var(--color-primary-foreground);
+    box-shadow: inset 0 0 0 1px transparent;
+  }
+}
+
+/* A card of rows, as in a phone's settings. */
+@utility rows {
+  overflow: hidden;
+  border-radius: var(--radius-2xl);
+  background-color: var(--color-card);
+  box-shadow: var(--shadow-soft);
+  & > * + * {
+    border-top: 1px solid var(--color-border);
+  }
+}
+
+@utility row {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  width: 100%;
+  min-height: 3.5rem;
+  padding: 0.625rem 1rem;
+  text-align: left;
+  transition: background-color 200ms ease;
+  &:active {
+    background-color: var(--color-accent);
+    transition-duration: 0ms;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background-color: var(--color-accent);
+    }
+  }
 }
 
 @utility float-slow {
   animation: float-slow 7s ease-in-out infinite;
-  will-change: transform;
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
-  }
 }
-
 @keyframes float-slow {
-  0%,
-  100% {
-    translate: 0 0;
-  }
   50% {
     translate: 0 -10px;
   }
 }
 
 @utility rise {
-  animation: rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: rise 360ms var(--ease-out) both;
 }
-
 @keyframes rise {
   from {
     opacity: 0;
     transform: translateY(10px);
   }
-  to {
-    opacity: 1;
-    transform: none;
+}
+
+@utility fade {
+  animation: fade 240ms ease both;
+}
+@keyframes fade {
+  from {
+    opacity: 0;
   }
 }
 
-/* ── Walk-in wardrobe atmosphere ─────────────────────────────── */
-
-@utility room {
-  /* The spotlight glow reaches past the edges, which made phones scroll sideways. */
-  overflow-x: clip;
-  background-color: var(--color-ivory);
-  background-image:
-    radial-gradient(120% 70% at 50% -10%, oklch(1 0 0 / 0.9), transparent 60%),
-    radial-gradient(80% 50% at 50% 110%, oklch(0.45 0.05 55 / 0.08), transparent 70%);
+/* A small thing that lands: a tick, a heart. */
+@utility pop {
+  animation: pop 320ms var(--ease-out);
 }
-
-@utility spotlight {
-  position: relative;
-  isolation: isolate;
-  &::before {
-    content: "";
-    position: absolute;
-    inset: -20% -10% auto -10%;
-    height: 90%;
-    z-index: -1;
-    pointer-events: none;
-    background: radial-gradient(
-      55% 65% at 50% 0%,
-      oklch(1 0 0 / 0.85),
-      oklch(0.9 0.03 80 / 0.18) 45%,
-      transparent 72%
-    );
-    filter: blur(4px);
+@keyframes pop {
+  0% {
+    transform: scale(0.7);
+  }
+  45% {
+    transform: scale(1.18);
   }
 }
 
-@utility rail {
-  position: relative;
-  border-radius: 999px;
-  height: 7px;
+/* A picture that replaces another one: it sharpens as it arrives. */
+@utility develop {
+  animation: develop 420ms var(--ease-out) both;
+}
+@keyframes develop {
+  from {
+    opacity: 0;
+    filter: blur(8px);
+    transform: scale(0.97);
+  }
+}
+
+/* Light that passes over a picture while it is being cleaned. */
+@utility sheen {
   background: linear-gradient(
-    to bottom,
-    oklch(0.7 0.05 60),
-    var(--color-walnut) 45%,
-    var(--color-walnut-deep)
+    105deg,
+    transparent 38%,
+    rgb(255 255 255 / 0.65) 50%,
+    transparent 62%
   );
-  box-shadow: var(--shadow-rail);
+  animation: sheen 1.8s linear infinite;
 }
-
-@utility rail-cap {
-  height: 18px;
-  width: 8px;
-  border-radius: 4px;
-  background: linear-gradient(to bottom, var(--color-walnut), var(--color-walnut-deep));
-  box-shadow: 0 2px 6px -2px oklch(0.3 0.05 50 / 0.6);
-}
-
-@utility hang {
-  transform-origin: 50% -28px;
-  transition:
-    transform 0.55s cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 0.4s ease;
-  &:hover {
-    animation: sway 2.6s ease-in-out infinite;
-  }
-}
-
-@utility door-panel {
-  background:
-    linear-gradient(115deg, oklch(1 0 0 / 0.1), transparent 40%),
-    repeating-linear-gradient(
-      90deg,
-      var(--color-walnut) 0 12px,
-      var(--color-walnut-deep) 12px 15px,
-      var(--color-walnut) 15px 30px
-    );
-}
-
-@keyframes sway {
-  0%,
-  100% {
-    transform: rotate(-0.7deg);
-  }
-  50% {
-    transform: rotate(0.7deg);
-  }
-}
-
-@keyframes door-left {
-  0% {
-    transform: perspective(1600px) rotateY(0deg);
-  }
-  100% {
-    transform: perspective(1600px) rotateY(-105deg);
-  }
-}
-
-@keyframes door-right {
-  0% {
-    transform: perspective(1600px) rotateY(0deg);
-  }
-  100% {
-    transform: perspective(1600px) rotateY(105deg);
-  }
-}
-
-@keyframes glow-in {
-  0% {
-    opacity: 0;
-  }
-  60% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 1;
-  }
-}
-
-@utility door-l {
-  transform-origin: left center;
-  animation: door-left 1.15s cubic-bezier(0.65, 0, 0.2, 1) 0.55s both;
-}
-
-@utility rail-slide {
-  animation: rail-slide 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-@keyframes rail-slide {
+@keyframes sheen {
   from {
-    opacity: 0;
-    transform: translateY(-14px) rotate(-1.5deg);
+    transform: translateX(-100%);
   }
   to {
-    opacity: 1;
-    transform: none;
+    transform: translateX(100%);
   }
 }
 
-@utility door-r {
-  transform-origin: right center;
-  animation: door-right 1.15s cubic-bezier(0.65, 0, 0.2, 1) 0.55s both;
+/* Children follow each other in, and stop waiting after the sixth. */
+@utility stagger {
+  & > * {
+    animation: rise 360ms var(--ease-out) both;
+  }
+  & > :nth-child(2) {
+    animation-delay: 40ms;
+  }
+  & > :nth-child(3) {
+    animation-delay: 75ms;
+  }
+  & > :nth-child(4) {
+    animation-delay: 105ms;
+  }
+  & > :nth-child(5) {
+    animation-delay: 130ms;
+  }
+  & > :nth-child(n + 6) {
+    animation-delay: 150ms;
+  }
 }
 
-@keyframes fade-out {
-  from {
-    opacity: 1;
-  }
+/* Waiting places have the shape of what is coming. */
+@utility waiting {
+  background-color: var(--color-muted);
+  animation: waiting 1.4s ease-in-out infinite alternate;
+}
+@keyframes waiting {
   to {
-    opacity: 0;
+    opacity: 0.55;
   }
 }
 
-/* Capture and editorial styling: roomy targets, quiet chrome, tactile pieces. */
+:root {
+  --gutter: 1.25rem;
+}
+@media (min-width: 640px) {
+  :root {
+    --gutter: 2rem;
+  }
+}
+
+/* Ways to add clothes: roomy targets with one line of help. */
 .import-source {
   display: flex;
   align-items: center;
   gap: 1rem;
-  min-height: 82px;
-  padding: 1.1rem;
-  border: 1px solid var(--border);
+  min-height: 4.75rem;
+  padding: 0.875rem 1rem;
   border-radius: 1.25rem;
   background: var(--card);
+  box-shadow: var(--shadow-soft);
   text-align: left;
   transition:
-    background 0.2s,
-    transform 0.2s;
+    background-color 160ms ease,
+    transform 220ms var(--ease-out);
 }
-.import-source:hover {
-  background: var(--accent);
-  transform: translateY(-2px);
+.import-source:active:not(:disabled) {
+  transform: scale(0.98);
+  transition-duration: 90ms;
+}
+@media (hover: hover) and (pointer: fine) {
+  .import-source:hover {
+    background: var(--accent);
+  }
 }
 .import-source:disabled {
   opacity: 0.6;
-  transform: none;
+}
+.import-source > svg:first-child {
+  box-sizing: content-box;
+  padding: 0.625rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--primary);
+}
+.import-source > svg:last-child:not(:first-child) {
+  color: inherit;
+  opacity: 0.5;
 }
 .import-source span {
   flex: 1;
-  font-size: 0.9rem;
-  font-weight: 500;
+  font-size: 1rem;
+  font-weight: 600;
 }
 .import-source small {
   display: block;
-  margin-top: 0.3rem;
-  font-size: 0.72rem;
+  margin-top: 0.15rem;
+  font-size: 0.8125rem;
   font-weight: 400;
+  line-height: 1.35;
   color: var(--muted-foreground);
 }
-.capture-hero {
+.import-source.capture-hero {
   background: var(--primary);
   color: var(--primary-foreground);
 }
-.capture-mark {
-  display: flex;
-  align-items: center;
-  gap: 2rem;
+.capture-hero small {
+  color: inherit;
+  opacity: 0.8;
 }
-.capture-mark span {
-  font-family: var(--font-display);
-  font-size: 6rem;
-  line-height: 1;
-  opacity: 0.25;
+.capture-hero > svg:first-child {
+  background: var(--sun);
 }
 .sticker-preview {
   background-color: var(--card);
-  background-image: repeating-conic-gradient(var(--accent) 0% 25%, transparent 0% 50%);
+  background-image: repeating-conic-gradient(var(--muted) 0% 25%, transparent 0% 50%);
   background-size: 24px 24px;
 }
 .garment-sticker {
-  filter: drop-shadow(0 8px 7px rgb(35 28 20 / 0.14));
-}
-button:not(:disabled),
-a,
-label:has(input[type="file"]) {
-  -webkit-tap-highlight-color: transparent;
+  filter: drop-shadow(0 8px 7px rgb(20 40 30 / 0.14));
 }
 :focus-visible {
-  outline: 2px solid var(--clay);
-  outline-offset: 4px;
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
 }
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
-}
-/* Dock Studio fills the space above the mobile tab bar, or the whole desktop height. */
+/* Dock Studio fills the space between the status bar and the dock, or the whole desktop height. */
 .workspace {
-  height: calc(100dvh - 62px - env(safe-area-inset-bottom, 0px));
+  height: 100dvh;
+  padding-top: var(--top);
+  padding-bottom: calc(var(--dock) + 0.5rem);
 }
 @media (min-width: 1024px) {
   .workspace {
-    height: 100dvh;
+    padding-bottom: 0;
   }
 }
 
@@ -482,9 +525,181 @@ label:has(input[type="file"]) {
     transform: translateY(400px);
   }
 }
+
+/* ── The dock: the floating bar with the five places ─────────── */
+.dock {
+  transition:
+    transform 320ms var(--ease-drawer),
+    opacity 160ms ease,
+    visibility 320ms;
+}
+/* While the keyboard is up there is no room for it. */
+@media (pointer: coarse) {
+  :root:has(
+      :is(
+        input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]),
+        textarea
+      ):focus
+    )
+    .dock {
+    transform: translateY(160%);
+    visibility: hidden;
+  }
+}
+.dock-pill {
+  transition:
+    transform 300ms var(--ease-drawer),
+    opacity 200ms ease;
+}
+
+/* Today's stage falls behind slowly while the sheet with the outfit comes up over it. */
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) and (max-width: 767px) {
+    .stage-drift {
+      animation: stage-drift linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 26rem;
+    }
+    @keyframes stage-drift {
+      to {
+        transform: translateY(28%);
+      }
+    }
+  }
+}
+
+/* ── Going from page to page ─────────────────────────────────────
+ * Forward comes in from the right and back leaves to the right, as on a phone. A piece grows out of
+ * its tile and returns to it. Switching places in the dock is too frequent to move: it only fades.
+ */
+/* Named only while a page changes: a name stops the glass from blurring what is behind it. */
+:root:active-view-transition .vt-bar {
+  view-transition-name: bar;
+}
+:root:active-view-transition .vt-dock {
+  view-transition-name: dock;
+}
+.vt-piece {
+  view-transition-name: piece;
+}
+/* The new page answers taps while it is still arriving. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(*) {
+  animation-duration: 360ms;
+  animation-timing-function: var(--ease-drawer);
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 130ms;
+  animation-timing-function: ease;
+}
+::view-transition-old(bar),
+::view-transition-new(bar) {
+  animation-duration: 180ms;
+}
+::view-transition-group(bar) {
+  z-index: 2;
+}
+::view-transition-group(piece) {
+  z-index: 1;
+}
+::view-transition-group(dock) {
+  z-index: 3;
+  border-radius: 999px; /* or its glass shows square corners while moving */
+}
+::view-transition-old(piece),
+::view-transition-new(piece) {
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
+  animation-duration: 200ms;
+}
+@keyframes page-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes page-under {
+  to {
+    transform: translateX(-24%);
+    filter: brightness(0.9);
+  }
+}
+@keyframes page-out {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes page-over {
+  from {
+    transform: translateX(-24%);
+    filter: brightness(0.9);
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (max-width: 1023px) {
+  :root:active-view-transition-type(push)::view-transition-old(root) {
+    animation: page-under 360ms var(--ease-drawer) both;
+  }
+  :root:active-view-transition-type(push)::view-transition-new(root) {
+    animation: page-in 360ms var(--ease-drawer) both;
+    mix-blend-mode: normal;
+  }
+  :root:active-view-transition-type(pop)::view-transition-old(root) {
+    animation: page-out 320ms var(--ease-drawer) both;
+    mix-blend-mode: normal;
+    z-index: 1;
+  }
+  :root:active-view-transition-type(pop)::view-transition-new(root) {
+    animation: page-over 320ms var(--ease-drawer) both;
+  }
+}
+
+/* Less movement, same feedback: things fade where they would have slid, grown or dropped. */
 @media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-property:
+      opacity, color, background-color, border-color, box-shadow, visibility !important;
+  }
+  .rise,
+  .pop,
+  .develop,
+  .stagger > * {
+    animation: fade 200ms ease both !important;
+  }
   .scene-rain,
-  .scene-snow {
-    animation: none;
+  .scene-snow,
+  .float-slow,
+  .sheen {
+    animation: none !important;
+  }
+  .animate-in,
+  .animate-out {
+    --tw-enter-translate-x: 0 !important;
+    --tw-enter-translate-y: 0 !important;
+    --tw-enter-scale: 1 !important;
+    --tw-exit-translate-x: 0 !important;
+    --tw-exit-translate-y: 0 !important;
+    --tw-exit-scale: 1 !important;
+  }
+  [data-vaul-drawer] {
+    animation-name: fade !important;
+  }
+  ::view-transition-group(*) {
+    animation: none !important;
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root {
+    --glass: var(--card);
+    --glass-edge: var(--border);
+  }
+  .glass {
+    backdrop-filter: none;
   }
 }

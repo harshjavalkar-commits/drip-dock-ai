@@ -384,7 +384,7 @@ export function StudioCanvas({
           >
             {o.locked && (
               <span
-                className="absolute left-0 top-0 grid origin-top-left place-items-center rounded-full bg-clay p-1.5 text-white"
+                className="absolute left-0 top-0 grid origin-top-left place-items-center rounded-full bg-primary p-1.5 text-white"
                 style={{ transform: `scale(${1 / scale})` }}
               >
                 <LockKeyhole size={12} />
@@ -409,7 +409,7 @@ export function StudioCanvas({
                       }}
                     >
                       <span
-                        className="rounded-full border-clay bg-white"
+                        className="rounded-full border-primary bg-white"
                         style={{
                           width: handleSize,
                           height: handleSize,
@@ -430,7 +430,7 @@ export function StudioCanvas({
                   }}
                 >
                   <span
-                    className="rounded-full bg-clay"
+                    className="rounded-full bg-primary"
                     style={{ width: handleSize, height: handleSize }}
                   />
                 </span>
@@ -441,7 +441,7 @@ export function StudioCanvas({
         {guides.map((guide) => (
           <span
             key={`${guide.axis}-${guide.at}`}
-            className="pointer-events-none absolute bg-clay"
+            className="pointer-events-none absolute bg-primary"
             style={
               guide.axis === "x"
                 ? { left: guide.at, top: 0, width: 1.5 / scale, height: "100%" }
@@ -451,7 +451,7 @@ export function StudioCanvas({
         ))}
         {marquee && (
           <span
-            className="pointer-events-none absolute border-clay bg-clay/10"
+            className="pointer-events-none absolute border-primary bg-primary/10"
             style={{
               borderWidth: 1 / scale,
               left: Math.min(marquee.a.x, marquee.b.x),
@@ -463,11 +463,11 @@ export function StudioCanvas({
         )}
       </div>
       <div
-        className="absolute bottom-3 right-3 flex items-center rounded-full border bg-card text-xs shadow-[var(--shadow-soft)]"
+        className="absolute bottom-3 right-3 flex items-center glass rounded-full text-xs font-medium"
         onPointerDown={(event) => event.stopPropagation()}
       >
         <button
-          className="grid h-10 w-10 place-items-center"
+          className="press grid size-10 place-items-center"
           aria-label="Zoom out"
           onClick={() => setZoom((z) => clampZoom(z / 1.25))}
         >
@@ -484,7 +484,7 @@ export function StudioCanvas({
           {Math.round(zoom * 100)}%
         </button>
         <button
-          className="grid h-10 w-10 place-items-center"
+          className="press grid size-10 place-items-center"
           aria-label="Zoom in"
           onClick={() => setZoom((z) => clampZoom(z * 1.25))}
         >

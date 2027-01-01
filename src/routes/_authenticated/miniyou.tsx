@@ -40,8 +40,14 @@ export const Route = createFileRoute("/_authenticated/miniyou")({
 });
 
 const STEPS = [
-  { title: "Take a selfie", body: "One clear, well-lit photo. Face visible, plain wall behind you." },
-  { title: "Copy the DripDock prompt", body: "One tap below — it already includes your chosen style." },
+  {
+    title: "Take a selfie",
+    body: "One clear, well-lit photo. Face visible, plain wall behind you.",
+  },
+  {
+    title: "Copy the DripDock prompt",
+    body: "One tap below — it already includes your chosen style.",
+  },
   { title: "Open ChatGPT", body: "Any image-capable chat works. Start a fresh conversation." },
   { title: "Upload selfie and prompt", body: "Attach the selfie, paste the prompt, send." },
   { title: "Generate MiniYou", body: "Save the full-body image it returns." },
@@ -159,7 +165,7 @@ function MiniYouPage() {
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start">
         <div className="rise lg:sticky lg:top-24">
           <MiniYouCard
-            path={replacing ? null : mini?.image_url ?? null}
+            path={replacing ? null : (mini?.image_url ?? null)}
             fallback={!completeness.complete}
             caption={
               hasMiniYou && !completeness.complete
@@ -173,37 +179,41 @@ function MiniYouPage() {
         </div>
 
         <div className="flex flex-col gap-6">
-          <section className="surface rise p-6">
+          <section className="surface p-5">
             <span className="eyebrow">Why MiniYou</span>
             <ul className="mt-3 grid gap-3 text-sm text-muted-foreground">
               <li className="flex gap-3">
-                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-walnut" />
+                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
                 MiniYou only needs to be created once.
               </li>
               <li className="flex gap-3">
-                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-walnut" />
+                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
                 It becomes your permanent digital fashion identity.
               </li>
               <li className="flex gap-3">
-                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-walnut" />
+                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
                 DripDock uses it for outfit cards, fashion doll mode and future visualisation.
               </li>
             </ul>
           </section>
 
           {hasMiniYou && !replacing ? (
-            <section className="surface rise flex items-start gap-4 p-6">
+            <section className="surface flex items-start gap-4 p-5">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent text-foreground">
                 <UserRound className="h-4 w-4" strokeWidth={1.5} />
               </span>
               <div className="min-w-0">
                 <h2 className="text-xl">MiniYou is set</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Style:{" "}
-                  {MINI_YOU_STYLES.find((s) => s.id === mini?.style)?.label ?? "Minimal 3D"}. You can
-                  replace it any time — replacements follow the same guided flow.
+                  Style: {MINI_YOU_STYLES.find((s) => s.id === mini?.style)?.label ?? "Minimal 3D"}.
+                  You can replace it any time — replacements follow the same guided flow.
                 </p>
-                <Button variant="outline" size="sm" className="mt-4" onClick={() => setReplacing(true)}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mt-4"
+                  onClick={() => setReplacing(true)}
+                >
                   Replace MiniYou
                 </Button>
               </div>
@@ -212,9 +222,9 @@ function MiniYouPage() {
 
           {showFlow ? (
             <>
-              <section className="surface rise p-6">
-                <span className="eyebrow">Step one · choose a style</span>
-                <h2 className="mt-2 text-2xl">Pick your MiniYou look</h2>
+              <section className="surface p-5">
+                <span className="eyebrow">Step one</span>
+                <h2 className="mt-1 text-xl">Pick your MiniYou look</h2>
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   {MINI_YOU_STYLES.map((option) => {
                     const active = style === option.id;
@@ -227,21 +237,19 @@ function MiniYouPage() {
                           pickStyle.mutate(option.id);
                         }}
                         className={cn(
-                          "rounded-2xl border p-4 text-left transition-colors",
-                          active
-                            ? "border-walnut bg-accent"
-                            : "border-border hover:border-walnut/50",
+                          "press rounded-2xl bg-muted p-4 text-left ring-2 ring-inset",
+                          active ? "bg-accent ring-primary" : "ring-transparent",
                         )}
                       >
                         <span className="flex items-center justify-between gap-2">
-                          <span className="text-base">{option.label}</span>
+                          <span className="text-base font-semibold">{option.label}</span>
                           {active ? (
-                            <span className="grid h-5 w-5 place-items-center rounded-full bg-walnut text-walnut-foreground">
+                            <span className="grid h-5 w-5 place-items-center rounded-full bg-primary text-primary-foreground">
                               <Check className="h-3 w-3" strokeWidth={2} />
                             </span>
                           ) : null}
                         </span>
-                        <span className="mt-1 block text-xs uppercase tracking-wide text-muted-foreground">
+                        <span className="mt-1 block text-[0.8125rem] font-medium text-muted-foreground">
                           {option.tagline}
                         </span>
                         <span className="mt-2 block text-sm text-muted-foreground">
@@ -253,32 +261,27 @@ function MiniYouPage() {
                 </div>
               </section>
 
-              <section className="surface p-6">
-                <span className="eyebrow">The guided flow</span>
-                <h2 className="mt-2 text-2xl">Six steps, once</h2>
+              <section className="surface p-5">
+                <h2 className="mt-1 text-xl">Six steps, once</h2>
                 <ol className="mt-5 grid gap-4">
                   {STEPS.map((step, index) => (
                     <li key={step.title} className="flex gap-4">
-                      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-border text-xs">
+                      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-sun text-sm font-semibold text-sun-foreground">
                         {index + 1}
                       </span>
                       <div className="min-w-0">
-                        <p className="text-sm">{step.title}</p>
+                        <p className="font-medium">{step.title}</p>
                         <p className="mt-0.5 text-sm text-muted-foreground">{step.body}</p>
                       </div>
                     </li>
                   ))}
                 </ol>
 
-                <div className="mt-6 rounded-2xl border border-border bg-muted/40 p-4">
+                <div className="mt-6 rounded-2xl bg-muted p-4">
                   <div className="flex items-center justify-between gap-3">
                     <span className="eyebrow">DripDock prompt</span>
                     <Button size="sm" variant="secondary" onClick={copyPrompt}>
-                      {copied ? (
-                        <Check className="mr-2 h-4 w-4" strokeWidth={1.5} />
-                      ) : (
-                        <Copy className="mr-2 h-4 w-4" strokeWidth={1.5} />
-                      )}
+                      {copied ? <Check /> : <Copy />}
                       {copied ? "Copied" : "Copy prompt"}
                     </Button>
                   </div>
@@ -290,12 +293,12 @@ function MiniYouPage() {
                 <div className="mt-5 flex flex-wrap gap-3">
                   <Button variant="outline" asChild>
                     <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">
-                      <ExternalLink className="mr-2 h-4 w-4" strokeWidth={1.5} />
+                      <ExternalLink />
                       Open ChatGPT
                     </a>
                   </Button>
                   <Button onClick={() => fileInput.current?.click()} disabled={upload.isPending}>
-                    <ImagePlus className="mr-2 h-4 w-4" strokeWidth={1.5} />
+                    <ImagePlus />
                     {upload.isPending
                       ? "Saving MiniYou…"
                       : hasMiniYou
@@ -312,10 +315,10 @@ function MiniYouPage() {
             </>
           ) : null}
 
-          <section className="surface p-6">
+          <section className="surface p-5">
             <div className="flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-clay" strokeWidth={1.5} />
-              <span className="eyebrow">Optional · personalise</span>
+              <span className="eyebrow">Optional</span>
             </div>
             <h2 className="mt-2 text-xl">Style brief</h2>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -344,11 +347,11 @@ function MiniYouPage() {
             </Button>
           </section>
 
-          <section className="surface p-6">
+          <section className="surface p-5">
             <span className="eyebrow">Wardrobe completeness</span>
             <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-muted">
               <div
-                className="h-full rounded-full bg-walnut transition-[width] duration-700 ease-out"
+                className="h-full rounded-full bg-primary transition-[width] duration-700 ease-out"
                 style={{ width: `${Math.round(completeness.ratio * 100)}%` }}
               />
             </div>
@@ -356,13 +359,13 @@ function MiniYouPage() {
               {completeness.slots.map((slot) => (
                 <li
                   key={slot.key}
-                  className="flex items-center justify-between rounded-xl border border-border px-3 py-2.5"
+                  className="flex items-center justify-between rounded-xl bg-muted px-3 py-2.5"
                 >
                   <span className="flex items-center gap-2 text-sm">
                     <span
                       className={
                         slot.filled
-                          ? "grid h-5 w-5 place-items-center rounded-full bg-walnut text-walnut-foreground"
+                          ? "grid h-5 w-5 place-items-center rounded-full bg-primary text-primary-foreground"
                           : "grid h-5 w-5 place-items-center rounded-full border border-border"
                       }
                     >

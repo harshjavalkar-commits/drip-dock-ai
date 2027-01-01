@@ -161,6 +161,7 @@ await button(phone, "Start").waitFor({ state: "detached" });
 assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight));
 await phone.waitForTimeout(800);
 await phone.screenshot({ path: `${output}/today-phone.png` });
+await phone.evaluate(() => document.fullscreenElement && document.exitFullscreen()); // Chromium refuses to resize a full screen.
 await phone.setViewportSize({ width: 824, height: 412 });
 await phone.waitForTimeout(500);
 await phone.screenshot({ path: `${output}/today-landscape.png` });

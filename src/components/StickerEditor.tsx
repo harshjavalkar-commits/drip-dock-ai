@@ -151,7 +151,7 @@ export function StickerEditor({
   }
   return (
     <div className="space-y-4">
-      <div className="sticker-preview flex min-h-64 items-center justify-center overflow-hidden rounded-3xl p-5">
+      <div className="sticker-preview flex min-h-72 items-center justify-center overflow-hidden rounded-3xl p-5">
         {loading && (
           <span className="text-sm" role="status">
             Opening your photo…
@@ -165,7 +165,12 @@ export function StickerEditor({
         <canvas
           ref={canvas}
           aria-label="Garment preview. Use erase mode to remove unwanted areas."
-          className={loading || failed ? "hidden" : "block max-h-[420px] max-w-full object-contain"}
+          data-vaul-no-drag={erase ? "" : undefined}
+          className={
+            loading || failed
+              ? "hidden"
+              : "fade block max-h-[min(420px,48dvh)] max-w-full object-contain"
+          }
           style={{ touchAction: erase ? "none" : "pan-y", cursor: erase ? "crosshair" : "default" }}
           onPointerDown={(e) => {
             if (!erase) return;
@@ -184,13 +189,7 @@ export function StickerEditor({
         />
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          disabled={loading || failed}
-          onClick={autoCut}
-          className="rounded-full"
-        >
+        <Button type="button" variant="outline" disabled={loading || failed} onClick={autoCut}>
           <Scissors size={16} />
           Lift plain backdrop
         </Button>
@@ -200,7 +199,6 @@ export function StickerEditor({
           aria-pressed={erase}
           disabled={loading || failed}
           onClick={() => setErase(!erase)}
-          className="rounded-full"
         >
           <Eraser size={16} />
           Erase
@@ -215,7 +213,6 @@ export function StickerEditor({
             if (previous) canvas.current!.getContext("2d")!.putImageData(previous, 0, 0);
             setRevision(revision + 1);
           }}
-          className="rounded-full"
         >
           <Undo2 size={16} />
         </Button>
@@ -225,26 +222,26 @@ export function StickerEditor({
           disabled={loading || failed}
           aria-label="Restore original photo"
           onClick={reset}
-          className="rounded-full"
         >
           <RotateCcw size={16} />
         </Button>
       </div>
       {erase && (
-        <label className="flex items-center gap-3 text-sm">
+        <label className="fade flex min-h-11 items-center gap-3 text-[0.9375rem] font-medium">
           Brush size
           <input
             aria-label="Eraser size"
+            data-vaul-no-drag
             type="range"
             min="5"
             max="90"
             value={brush}
             onChange={(e) => setBrush(Number(e.target.value))}
-            className="min-w-0 flex-1"
+            className="h-11 min-w-0 flex-1 accent-primary"
           />
         </label>
       )}
-      <p className="text-xs leading-relaxed text-muted-foreground">
+      <p className="text-[0.8125rem] leading-relaxed text-muted-foreground">
         Already a cutout? Keep it as it is. Lift works best with one piece on a plain, contrasting
         background. Your original is always kept.
       </p>

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Loader2 } from "lucide-react";
 import { z } from "zod";
+import icon from "@/assets/logo.svg";
 import { siteOrigin } from "@/lib/native";
 import { supabase } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
@@ -104,19 +105,21 @@ function AuthPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-background">
+    <div className="flex min-h-dvh flex-col bg-background pt-(--top)">
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-6">
-        <Link to="/" className="display text-xl">
+        <Link to="/" className="text-xl font-bold tracking-[-0.03em]">
           DripDock
         </Link>
       </header>
 
       <main className="flex flex-1 items-center justify-center px-6 pb-16">
-        <div className="rise w-full max-w-sm">
-          <span className="eyebrow">
-            {mode === "signup" ? "New here" : mode === "forgot" ? "Recovery" : "Welcome back"}
-          </span>
-          <h1 className="mt-3 text-4xl">
+        <div key={mode} className="rise w-full max-w-sm">
+          <img
+            src={icon}
+            alt=""
+            className="mb-7 size-18 rounded-[1.35rem] shadow-[var(--shadow-lift)]"
+          />
+          <h1 className="text-[2.125rem] font-bold tracking-[-0.032em]">
             {mode === "signup"
               ? "Build your dock"
               : mode === "forgot"
@@ -125,17 +128,20 @@ function AuthPage() {
           </h1>
 
           {sent ? (
-            <div className="surface mt-8 p-6 text-sm text-muted-foreground" role="status">
+            <div
+              className="surface fade mt-7 p-6 text-[0.9375rem] leading-relaxed text-muted-foreground"
+              role="status"
+            >
               {sent === "confirm"
                 ? "Check your inbox and spam folder. Confirm your email to finish creating your account, then return here to sign in."
                 : "If that email exists, a reset link is on its way."}
             </div>
           ) : (
-            <form onSubmit={handleSubmit} noValidate aria-busy={busy} className="mt-8 space-y-4">
+            <form onSubmit={handleSubmit} noValidate aria-busy={busy} className="mt-7 space-y-4">
               {formError && (
                 <p
                   role="alert"
-                  className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
+                  className="fade rounded-2xl bg-destructive/8 p-3.5 text-[0.9375rem] text-destructive"
                 >
                   {formError}
                 </p>
@@ -149,7 +155,6 @@ function AuthPage() {
                     maxLength={80}
                     onChange={(e) => setDisplayName(e.target.value)}
                     placeholder="Alex"
-                    className="rounded-lg bg-card"
                   />
                 </div>
               ) : null}
@@ -165,7 +170,6 @@ function AuthPage() {
                   disabled={busy}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@email.com"
-                  className="rounded-lg bg-card"
                 />
               </div>
               {mode !== "forgot" ? (
@@ -181,12 +185,11 @@ function AuthPage() {
                     disabled={busy}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="rounded-lg bg-card"
                   />
                 </div>
               ) : null}
-              <Button type="submit" disabled={busy} size="lg" className="w-full rounded-full">
-                {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              <Button type="submit" disabled={busy} size="lg" className="h-13 w-full text-base">
+                {busy ? <Loader2 className="animate-spin" /> : null}
                 {busy
                   ? "Please wait…"
                   : mode === "signup"
@@ -198,11 +201,11 @@ function AuthPage() {
             </form>
           )}
 
-          <div className="mt-8 space-y-2 text-sm text-muted-foreground">
+          <div className="mt-5 flex flex-col items-center text-[0.9375rem] font-medium text-primary">
             {mode !== "signup" ? (
               <button
                 disabled={busy}
-                className="underline-offset-4 hover:underline"
+                className="press min-h-11 px-3"
                 onClick={() => {
                   setMode("signup");
                   setSent(null);
@@ -214,7 +217,7 @@ function AuthPage() {
             ) : (
               <button
                 disabled={busy}
-                className="underline-offset-4 hover:underline"
+                className="press min-h-11 px-3"
                 onClick={() => {
                   setMode("signin");
                   setSent(null);
@@ -227,7 +230,7 @@ function AuthPage() {
             {mode !== "forgot" ? (
               <button
                 disabled={busy}
-                className="block underline-offset-4 hover:underline"
+                className="press min-h-11 px-3"
                 onClick={() => {
                   setMode("forgot");
                   setSent(null);
@@ -239,7 +242,7 @@ function AuthPage() {
             ) : (
               <button
                 disabled={busy}
-                className="block underline-offset-4 hover:underline"
+                className="press min-h-11 px-3"
                 onClick={() => {
                   setMode("signin");
                   setSent(null);

@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Luggage, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/hooks/useAuth";
 import { usePackingLists } from "@/lib/queries";
@@ -106,13 +107,9 @@ function Packing() {
 
   return (
     <>
-      <PageHeader
-        eyebrow="Packing"
-        title="Trip assistant"
-        description="A checklist built from what's already hanging in your dock."
-      />
+      <PageHeader title="Packing" description="A checklist made from clothes you own." />
 
-      <section className="surface mb-10 grid gap-4 p-5 sm:grid-cols-2 sm:p-6">
+      <section className="surface mb-6 grid gap-4 p-5 sm:grid-cols-2 sm:p-6">
         <div className="space-y-1.5 sm:col-span-2">
           <Label>Destination</Label>
           <Input
@@ -120,13 +117,12 @@ function Packing() {
             maxLength={120}
             onChange={(e) => setDestination(e.target.value)}
             placeholder="Lisbon"
-            className="bg-card"
           />
         </div>
         <div className="space-y-1.5">
           <Label>Weather</Label>
           <Select value={weather} onValueChange={setWeather}>
-            <SelectTrigger className="bg-card">
+            <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -141,7 +137,7 @@ function Packing() {
         <div className="space-y-1.5">
           <Label>Trip type</Label>
           <Select value={tripType} onValueChange={setTripType}>
-            <SelectTrigger className="bg-card">
+            <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -161,20 +157,11 @@ function Packing() {
             max="90"
             value={days}
             onChange={(e) => setDays(e.target.value)}
-            className="bg-card"
           />
         </div>
         <div className="flex items-end">
-          <Button
-            className="w-full rounded-full"
-            disabled={run.isPending}
-            onClick={() => run.mutate()}
-          >
-            {run.isPending ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : (
-              <Luggage className="mr-2 h-4 w-4" strokeWidth={1.5} />
-            )}
+          <Button className="h-12 w-full" disabled={run.isPending} onClick={() => run.mutate()}>
+            {run.isPending ? <Loader2 className="animate-spin" /> : <Luggage />}
             {run.isPending ? "Packing…" : "Build list"}
           </Button>
         </div>
@@ -187,7 +174,7 @@ function Packing() {
             <article key={list.id} className="surface p-5 sm:p-6">
               <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
                 <div className="min-w-0">
-                  <h3 className="truncate text-2xl">{list.destination}</h3>
+                  <h3 className="truncate text-xl">{list.destination}</h3>
                   <p className="mt-1 truncate text-xs text-muted-foreground">
                     {[list.trip_type, list.weather, `${list.duration_days} days`]
                       .filter(Boolean)
@@ -197,10 +184,10 @@ function Packing() {
                 </div>
                 <button
                   onClick={() => remove.mutate(list.id)}
-                  className="shrink-0 rounded-full p-2 text-muted-foreground transition-colors hover:text-destructive"
+                  className="press -mr-2 -mt-2 grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground hover:text-destructive"
                   aria-label={`Delete ${list.destination} list`}
                 >
-                  <Trash2 className="h-4 w-4" strokeWidth={1.5} />
+                  <Trash2 className="size-5" strokeWidth={1.7} />
                 </button>
               </div>
 
@@ -210,7 +197,7 @@ function Packing() {
 
               <ul className="mt-4 divide-y divide-border border-t border-border">
                 {list.checklist.map((entry, index) => (
-                  <li key={`${list.id}-${index}`} className="flex items-start gap-3 py-2.5">
+                  <li key={`${list.id}-${index}`} className="flex min-h-12 items-start gap-3 py-3">
                     <Checkbox
                       checked={!!entry.packed}
                       onCheckedChange={() => toggle.mutate({ list, index })}
@@ -218,7 +205,14 @@ function Packing() {
                       aria-label={entry.label}
                     />
                     <div className="min-w-0">
-                      <p className="text-sm">{entry.label}</p>
+                      <p
+                        className={cn(
+                          "text-[0.9375rem] transition-opacity",
+                          entry.packed && "line-through opacity-50",
+                        )}
+                      >
+                        {entry.label}
+                      </p>
                       {entry.note ? (
                         <p className="text-xs text-muted-foreground">{entry.note}</p>
                       ) : null}

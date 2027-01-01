@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import { GarmentSticker } from "@/components/LookBoard";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { deleteOutfit, duplicateOutfit, updateOutfit } from "@/lib/outfits";
 import { parseDoc } from "@/lib/studio";
 import type { ClothingItem, Outfit } from "@/lib/wardrobe";
@@ -46,21 +48,21 @@ export function LooksShelf({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[88dvh] flex-col sm:max-w-3xl">
-        <DialogTitle className="text-3xl">Saved looks</DialogTitle>
+        <DialogTitle>Saved looks</DialogTitle>
         <DialogDescription className="sr-only">
           Open, rename, copy, favourite or delete a saved look.
         </DialogDescription>
-        <input
+        <Input
           type="search"
           aria-label="Search saved looks"
           placeholder="Search name, tag, occasion…"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          className="h-11 rounded-full border bg-background px-4 text-sm"
+          className="shrink-0 rounded-full px-5"
         />
-        <div className="grid gap-3 overflow-y-auto p-1 sm:grid-cols-2">
+        <div className="-mx-1 grid auto-rows-max gap-3 overflow-y-auto p-1 sm:grid-cols-2">
           {shown.map((outfit) => (
-            <article key={outfit.id} className="rounded-2xl border bg-card p-3">
+            <article key={outfit.id} className="rounded-3xl bg-muted p-3">
               {editing?.id === outfit.id ? (
                 <form
                   className="space-y-2"
@@ -80,43 +82,34 @@ export function LooksShelf({
                     });
                   }}
                 >
-                  <input
+                  <Input
                     autoFocus
                     aria-label="Look name"
                     maxLength={120}
                     value={editing.title}
                     onChange={(e) => setEditing({ ...editing, title: e.target.value })}
-                    className="h-10 w-full rounded-xl border bg-background px-3 text-sm"
+                    className="bg-card"
                   />
-                  <textarea
+                  <Textarea
                     aria-label="Description"
                     placeholder="Description"
                     maxLength={500}
                     value={editing.description ?? ""}
                     onChange={(e) => setEditing({ ...editing, description: e.target.value })}
-                    className="h-16 w-full rounded-xl border bg-background p-3 text-sm"
+                    className="h-20 min-h-0 bg-card"
                   />
-                  <input
+                  <Input
                     aria-label="Tags, separated by commas"
                     placeholder="Tags, separated by commas"
                     value={(editing.tags ?? []).join(",")}
                     onChange={(e) => setEditing({ ...editing, tags: e.target.value.split(",") })}
-                    className="h-10 w-full rounded-xl border bg-background px-3 text-sm"
+                    className="bg-card"
                   />
                   <div className="flex gap-2">
-                    <Button
-                      type="submit"
-                      className="flex-1 rounded-full"
-                      disabled={action.isPending}
-                    >
+                    <Button type="submit" className="flex-1" disabled={action.isPending}>
                       Save
                     </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="rounded-full"
-                      onClick={() => setEditing(null)}
-                    >
+                    <Button type="button" variant="outline" onClick={() => setEditing(null)}>
                       Cancel
                     </Button>
                   </div>
@@ -124,11 +117,11 @@ export function LooksShelf({
               ) : (
                 <>
                   <button
-                    className="block w-full text-left"
+                    className="press block w-full text-left"
                     aria-label={`Open ${outfit.title}`}
                     onClick={() => onOpenLook(outfit)}
                   >
-                    <span className="flex h-28 gap-1 rounded-xl bg-background p-2">
+                    <span className="flex h-32 gap-1 rounded-2xl bg-card p-2.5">
                       {outfit.item_ids.slice(0, 4).map((id) => {
                         const item = items.get(id);
                         return item ? (
@@ -138,19 +131,23 @@ export function LooksShelf({
                         ) : null;
                       })}
                     </span>
-                    <span className="mt-2 block truncate text-sm font-medium">{outfit.title}</span>
-                    <span className="block truncate text-xs text-muted-foreground">
+                    <span className="mt-2.5 block truncate px-1 text-base font-semibold">
+                      {outfit.title}
+                    </span>
+                    <span className="block truncate px-1 text-[0.8125rem] text-muted-foreground">
                       {[outfit.occasion, ...(outfit.tags ?? [])].filter(Boolean).join(" · ") ||
                         "No tags"}
                     </span>
                   </button>
                   {deleting === outfit.id ? (
-                    <div className="mt-2 flex items-center gap-2 text-xs" role="alert">
+                    <div
+                      className="fade mt-1 flex min-h-11 items-center gap-2 pl-1 text-sm font-medium"
+                      role="alert"
+                    >
                       <span className="flex-1">Delete for good?</span>
                       <Button
                         size="sm"
                         variant="destructive"
-                        className="rounded-full"
                         onClick={() =>
                           action.mutate(() => deleteOutfit(outfit.id), {
                             onSuccess: () => {
@@ -162,17 +159,12 @@ export function LooksShelf({
                       >
                         Delete
                       </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="rounded-full"
-                        onClick={() => setDeleting(null)}
-                      >
+                      <Button size="sm" variant="outline" onClick={() => setDeleting(null)}>
                         Keep
                       </Button>
                     </div>
                   ) : (
-                    <div className="mt-1 flex justify-end">
+                    <div className="fade mt-1 flex justify-between">
                       {[
                         {
                           label: outfit.favorite ? "Unfavourite" : "Favourite",
@@ -195,11 +187,14 @@ export function LooksShelf({
                           title={label}
                           aria-label={`${label}: ${outfit.title}`}
                           onClick={run}
-                          className="grid h-10 w-10 place-items-center rounded-full text-muted-foreground hover:text-foreground"
+                          className="press grid size-11 place-items-center rounded-full text-muted-foreground hover:text-foreground"
                         >
                           <Icon
-                            size={15}
-                            className={cn(label === "Unfavourite" && "fill-clay text-clay")}
+                            key={label}
+                            className={cn(
+                              "size-4.5",
+                              label === "Unfavourite" && "pop fill-clay text-clay",
+                            )}
                           />
                         </button>
                       ))}

@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageHeader } from "@/components/AppShell";
+import { primaryImagePath } from "@/lib/atelier";
 import { ItemImage } from "@/components/ItemImage";
 import { useItems } from "@/lib/queries";
 import { currency, ESSENTIALS, type ClothingItem } from "@/lib/wardrobe";
@@ -23,9 +24,11 @@ export const Route = createFileRoute("/_authenticated/analytics")({
 
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <div className="surface p-5">
+    <div className="surface p-4.5">
       <span className="eyebrow">{label}</span>
-      <p className="display mt-3 text-3xl">{value}</p>
+      <p className="mt-2 truncate text-[1.625rem] leading-tight font-semibold tracking-tight tabular-nums">
+        {value}
+      </p>
       {sub ? <p className="mt-1 truncate text-xs text-muted-foreground">{sub}</p> : null}
     </div>
   );
@@ -36,15 +39,15 @@ function ItemRow({ item, meta }: { item: ClothingItem; meta: string }) {
     <Link
       to="/item/$itemId"
       params={{ itemId: item.id }}
-      className="flex items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-accent"
+      className="press -mx-2 flex items-center gap-3 rounded-2xl p-2 hover:bg-accent"
     >
       <ItemImage
-        path={item.image_url}
+        path={primaryImagePath(item)}
         alt={item.name}
-        className="h-14 w-11 shrink-0 rounded-md border border-border"
+        className="size-13 shrink-0 rounded-xl"
       />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm">{item.name}</p>
+        <p className="truncate text-[0.9375rem] font-medium">{item.name}</p>
         <p className="truncate text-xs text-muted-foreground">
           {[item.brand, item.category].filter(Boolean).join(" · ")}
         </p>
@@ -94,7 +97,7 @@ function Analytics() {
     };
   }, [items]);
 
-  if (isLoading) return <div className="h-64 animate-pulse rounded-xl bg-muted" />;
+  if (isLoading) return <div className="waiting h-64 rounded-3xl" />;
 
   const mostWorn = stats.worn[0];
   const leastWorn = stats.worn[stats.worn.length - 1];
@@ -102,9 +105,8 @@ function Analytics() {
   return (
     <>
       <PageHeader
-        eyebrow="Analytics"
-        title="Wardrobe intelligence"
-        description="What you own, what you actually wear, and what it costs you."
+        title="Insights"
+        description="What you own, what you wear, and what it costs you."
       />
 
       {items.length === 0 ? (
@@ -115,20 +117,20 @@ function Analytics() {
           </p>
         </div>
       ) : (
-        <div className="space-y-8">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat
               label="Wardrobe value"
-              value={currency(stats.value)}
+              value={stats.value > 0 ? currency(stats.value) : "—"}
               sub={`${items.length} pieces`}
             />
             <Stat
               label="Average cost / wear"
-              value={stats.avgCpw != null ? currency(stats.avgCpw) : "—"}
+              value={stats.value > 0 && stats.avgCpw != null ? currency(stats.avgCpw) : "—"}
               sub={`${stats.totalWears} logged wears`}
             />
-            <Stat label="Favorite colour" value={stats.favoriteColor} />
-            <Stat label="Favorite category" value={stats.favoriteCategory} />
+            <Stat label="Favourite colour" value={stats.favoriteColor} />
+            <Stat label="Favourite category" value={stats.favoriteCategory} />
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
@@ -188,7 +190,7 @@ function Analytics() {
                   stats.missing.map((essential) => (
                     <span
                       key={essential.label}
-                      className="rounded-full border border-dashed border-border px-3.5 py-1.5 text-xs text-muted-foreground"
+                      className="rounded-full border-2 border-dashed border-input px-3.5 py-1.5 text-sm text-muted-foreground"
                     >
                       {essential.label}
                     </span>

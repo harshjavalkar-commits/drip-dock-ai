@@ -1,5 +1,5 @@
 import { Shirt } from "lucide-react";
-import { useSignedUrl } from "@/components/ItemImage";
+import { Picture, useSignedUrl } from "@/components/ItemImage";
 import { stickerPath } from "@/lib/stickers";
 import { LOOK_THEMES, lookLayout, type LookTheme } from "@/lib/lookbook";
 import type { ClothingItem } from "@/lib/wardrobe";
@@ -12,18 +12,7 @@ export function GarmentSticker({
   className?: string;
 }) {
   const { data: url } = useSignedUrl(stickerPath(item));
-  return url ? (
-    <img
-      src={url}
-      alt={item.name}
-      draggable={false}
-      className={`h-full w-full object-contain ${className}`}
-    />
-  ) : (
-    <div className="grid h-full w-full place-items-center text-muted-foreground">
-      <Shirt size={28} />
-    </div>
-  );
+  return <Picture url={url} alt={item.name} className={`object-contain ${className}`} />;
 }
 export function LookBoard({
   items,
@@ -84,7 +73,7 @@ export function LookBoard({
       <div className="absolute inset-x-[7%] bottom-[6%] flex items-end justify-between gap-3 border-t border-current/20 pt-3">
         <div className="min-w-0">
           <p className="mb-1 text-[9px] uppercase tracking-[.2em]">Worn your way</p>
-          <h2 className="truncate text-2xl sm:text-3xl">{title || "The everyday edit"}</h2>
+          <h2 className="display truncate text-2xl sm:text-3xl">{title || "The everyday edit"}</h2>
           <p className="mt-1 text-[10px] opacity-65">My wardrobe. My point of view.</p>
         </div>
         {miniYouUrl && (

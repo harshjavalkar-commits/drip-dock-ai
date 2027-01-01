@@ -74,7 +74,7 @@ export function TypePicker({
       className={
         choices.length
           ? "absolute inset-0 cursor-pointer opacity-0"
-          : "h-11 w-full min-w-0 rounded-lg border bg-background px-2 text-sm"
+          : "h-11 w-full min-w-0 rounded-xl border border-input bg-card px-3 text-base"
       }
     >
       {CATEGORIES.map((c) => (
@@ -83,12 +83,12 @@ export function TypePicker({
     </select>
   );
   if (!choices.length) return all;
-  const cell = "flex h-12 min-w-0 flex-col items-center justify-center rounded-lg border";
+  const cell = "press flex h-14 min-w-0 flex-col items-center justify-center rounded-xl";
   return (
     <div
       role="group"
       aria-label={`Type of ${piece || "this piece"}`}
-      className="grid grid-cols-3 gap-1"
+      className="grid grid-cols-3 gap-1.5"
     >
       {choices.map((type) => (
         <button
@@ -98,7 +98,7 @@ export function TypePicker({
           aria-label={type}
           disabled={disabled}
           onClick={() => onChange(type)}
-          className={`${cell} ${type === value ? "border-primary bg-primary text-primary-foreground" : "bg-background"}`}
+          className={`${cell} ${type === value ? "bg-primary text-primary-foreground" : "bg-muted"}`}
         >
           <svg
             viewBox="0 0 24 24"
@@ -112,13 +112,13 @@ export function TypePicker({
           >
             <path d={DRAWINGS[type]} />
           </svg>
-          <span className="max-w-full truncate px-0.5 text-[10px] leading-tight">
+          <span className="max-w-full truncate px-0.5 text-[11px] font-medium leading-tight">
             {SHORT[type] ?? type}
           </span>
         </button>
       ))}
       <span
-        className={`${cell} relative bg-background text-xs focus-within:ring-2 focus-within:ring-ring`}
+        className={`${cell} relative bg-muted text-[0.8125rem] font-medium focus-within:ring-2 focus-within:ring-ring`}
       >
         More
         {all}
