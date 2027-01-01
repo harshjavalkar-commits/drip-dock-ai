@@ -161,6 +161,17 @@ export function liftBackdrop(rgba: Uint8ClampedArray, w: number, h: number): Lif
         if (shadow(i, fit, true)) edge.push(i);
     for (const i of edge) back[i] = 1;
   }
+  // Backdrop shut in by a cord, a strap or a handle. Cloth of the same colour, such as a print, lies
+  // deep inside the piece, while this has the open backdrop just across a thin line.
+  const close = near(back, w, h, 3);
+  const shut = back.map((v, i) => (!v && (distance(i, fit) <= limit || shadow(i, fit)) ? 1 : 0));
+  const piece = back.reduce((n, v) => n + 1 - v, 0);
+  for (const part of areas(shut, w, h)) {
+    // A large part may be a pale piece on a sheet of nearly its colour.
+    if (part.length < size * 0.0002 || part.length > piece * 0.05) continue;
+    const rim = part.filter((i) => !(shut[i - 1] && shut[i + 1] && shut[i - w] && shut[i + w]));
+    if (rim.filter(close).length > rim.length * 0.5) for (const i of part) back[i] = 1;
+  }
   const mask = mainAreas(
     back.map((v) => 1 - v),
     w,
@@ -176,6 +187,100 @@ export function liftBackdrop(rgba: Uint8ClampedArray, w: number, h: number): Lif
     const edge = blurred[i]! / ones[i]!;
     alpha[i] = Math.max(0, Math.min(1, (edge - 0.82) / 0.17)) * 255;
   }
+  // The line is now a few pixels off and rough where the picture is grainy. Draw it again from how
+  // much each pixel there looks like the cloth beside it rather than the backdrop.
+  const inside = blurred.map((v, i) => (v / ones[i]! > 0.999 ? 1 : 0));
+  const weight = blur(inside, w, h, 4);
+  const cloth = [0, 1, 2].map((k) =>
+    blur(
+      inside.map((v, i) => v * raw[k]![i]!),
+      w,
+      h,
+      4,
+    ),
+  );
+  const nearby = near(mask, w, h, 2);
+  const deep = near(
+    mask.map((v) => 1 - v),
+    w,
+    h,
+    2,
+  );
+  const clear = Math.max(limit * 3, 24);
+  const unlike = (i: number) =>
+    Math.hypot(...raw.map((layer, k) => (layer[i]! - at(i, fit[k]!)) * (k ? 1 : 0.8)));
+  for (let i = 0; i < size; i++) {
+    if (!nearby(i) || !deep(i) || weight[i]! < 1e-3) continue;
+    let along = 0;
+    let apart = 0;
+    let length = 0;
+    for (let k = 0; k < 3; k++) {
+      const from = at(i, fit[k]!);
+      const d = cloth[k]![i]! / weight[i]! - from;
+      along += d * (raw[k]![i]! - from);
+      apart += d * d;
+      length += (raw[k]![i]! - from) ** 2;
+    }
+    // Too alike to tell: the line stays as it was.
+    if (apart < clear * clear) continue;
+    // Nor is a stripe or trim of its own colour a mix of the two.
+    if (length - (along * along) / apart > (limit * 2) ** 2 && !shadow(i, fit, true)) continue;
+    alpha[i] = Math.max(0, Math.min(1, (along / apart - 0.6) / 0.25)) * 255;
+  }
+  // A cord or strap that lies out on the backdrop is too thin to come through the blur. It stands
+  // out clearly, is narrow, and leads away from the piece it hangs on.
+  const home = near(inside, w, h, 3);
+  const beside = near(inside, w, h, 4);
+  const shaded = (i: number) => {
+    const darker = at(i, fit[0]!) - raw[0]![i]!;
+    const hue = Math.hypot(raw[1]![i]! - at(i, fit[1]!), raw[2]![i]! - at(i, fit[2]!));
+    return darker > 0 && darker < 45 && hue < 8;
+  };
+  const stands = mask.map((_, i) => (unlike(i) > clear ? 1 : 0));
+  const cords = new Uint8Array(size);
+  for (const part of areas(
+    stands.map((v, i) => (v && !home(i) ? 1 : 0)),
+    w,
+    h,
+  )) {
+    const xs = part.map((i) => i % w);
+    const ys = part.map((i) => Math.floor(i / w));
+    const long = Math.hypot(
+      xs.reduce((a, b) => Math.max(a, b)) - xs.reduce((a, b) => Math.min(a, b)),
+      ys.reduce((a, b) => Math.max(a, b)) - ys.reduce((a, b) => Math.min(a, b)),
+    );
+    if (long < Math.max(w, h) * 0.02 || part.length > long * 12) continue;
+    // A hard shadow is as long and narrow, but has the hue of the backdrop.
+    if (part.filter((i) => !shaded(i)).length < part.length * 0.3) continue;
+    if (part.some(beside)) for (const i of part) cords[i] = 1;
+  }
+  // Follow it back over the last few pixels to the piece.
+  const reach = near(cords, w, h, 4);
+  const joined = mask.map((_, i) => (cords[i] || (stands[i] && reach(i) && !inside[i]) ? 1 : 0));
+  const byCord = near(joined, w, h, 1);
+  for (let i = 3 * w; i < size - 3 * w; i++) {
+    if (alpha[i] === 255 || !byCord(i)) continue;
+    // Keep what is nearly as strong as the middle of the cord.
+    let most = clear;
+    for (let y = -3; y <= 3; y++)
+      for (let x = -3; x <= 3; x++) most = Math.max(most, unlike(i + y * w + x));
+    alpha[i] = Math.max(alpha[i]!, Math.min(1, Math.max(0, unlike(i) / most - 0.5) / 0.3) * 255);
+  }
+  // Close pinholes that grain leaves along the line, and drop crumbs that hang on nothing.
+  const drawn = alpha.slice();
+  for (let i = w; i < size - w; i++)
+    alpha[i] = Math.max(
+      drawn[i]!,
+      Math.min(drawn[i - 1]!, drawn[i + 1]!),
+      Math.min(drawn[i - w]!, drawn[i + w]!),
+    );
+  const shown = areas(
+    alpha.map((v) => (v ? 1 : 0)),
+    w,
+    h,
+  );
+  const largest = shown.reduce((n, part) => Math.max(n, part.length), 0);
+  for (const part of shown) if (part.length < largest * 0.1) for (const i of part) alpha[i] = 0;
   // Shadows and hems around a piece that vanished are narrow. Cloth has a wide middle.
   let left = w;
   let right = 0;
@@ -194,6 +299,36 @@ export function liftBackdrop(rgba: Uint8ClampedArray, w: number, h: number): Lif
   for (let i = 0; i < size; i++) if (inner[i]! > 0.95) core++;
   const solid = n > box * 0.25 && core > n * 0.35;
   return { alpha, plain: fits > 0.8, solid, share: n / size, lab, mask };
+}
+
+/** Whether a pixel lies within a few pixels (three times `reach`) of the marked ones. */
+function near(marked: ArrayLike<number>, w: number, h: number, reach: number) {
+  const grown = blur(Float32Array.from(marked), w, h, reach);
+  return (i: number) => grown[i]! > 1e-4;
+}
+
+/** The connected parts of a mask, corners included. */
+function areas(mask: ArrayLike<number>, w: number, h: number) {
+  const seen = new Uint8Array(mask.length);
+  const found: number[][] = [];
+  for (let start = 0; start < mask.length; start++) {
+    if (!mask[start] || seen[start]) continue;
+    const part = [start];
+    seen[start] = 1;
+    for (let k = 0; k < part.length; k++) {
+      const x = part[k]! % w;
+      const y = Math.floor(part[k]! / w);
+      for (let v = Math.max(0, y - 1); v <= Math.min(h - 1, y + 1); v++)
+        for (let u = Math.max(0, x - 1); u <= Math.min(w - 1, x + 1); u++) {
+          const j = v * w + u;
+          if (!mask[j] || seen[j]) continue;
+          seen[j] = 1;
+          part.push(j);
+        }
+    }
+    found.push(part);
+  }
+  return found;
 }
 
 /** A best guess at what lies there, from its outline. The person can change the type with a tap. */
