@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ImagePlus, Loader2, RotateCcw } from "lucide-react";
+import { ArrowLeft, Eraser, ImagePlus, Loader2, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { PageHeader } from "@/components/AppShell";
@@ -14,25 +14,28 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { cleanPicture, NoCleanPicture } from "@/lib/clean-picture";
-import { findGarments, MAX_FINDER_PHOTOS, prepareFinder } from "@/lib/garment-finder";
+import { cleaningOn, cleanPicture, NoCleanPicture } from "@/lib/clean-picture";
+import { findGarments, MAX_FINDER_PHOTOS } from "@/lib/garment-finder";
 import { settleType } from "@/lib/garment-types";
 import { looksAlike } from "@/lib/garment-pieces";
 import { chosen, type ReviewPiece } from "@/lib/review-piece";
 import { saveSticker, validatePhoto } from "@/lib/stickers";
+import { DEMO } from "@/lib/native";
 import { supabase } from "@/lib/supabase";
 
-const CLEAN_KEY = "dripdock-clean-pictures";
 /** Pieces redrawn at the same time. */
 const AT_ONCE = 2;
 
 type Owned = { category: string; color: string | null; pattern: string | null; name: string };
 
-/** Pick everyday photos, review every piece found in them, then save only the ticked ones. */
+/** Reads the chosen photos, makes a clean picture of each piece, and has the person review every piece found in them, then save only the ticked ones. */
 export function GarmentFinder({
+  start,
   onClose,
   onSaved,
 }: {
+  /** The photos to begin with. */
+  start: File[];
   onClose: () => void;
   onSaved: (count: number) => void;
 }) {
@@ -48,7 +51,7 @@ export function GarmentFinder({
   const [editing, setEditing] = useState<ReviewPiece | null>(null);
   const editedBlob = useRef<(() => Promise<Blob>) | null>(null);
   const [editReady, setEditReady] = useState(false);
-  const [cleaning, setCleaning] = useState(() => localStorage.getItem(CLEAN_KEY) !== "off");
+  const [cleaning, setCleaning] = useState(() => !DEMO && cleaningOn());
   /** Why no more pieces are redrawn today, such as the free limit. */
   const [stopped, setStopped] = useState<string | null>(null);
   // Originals already stored, so several pieces from one photo share one file.
@@ -73,8 +76,6 @@ export function GarmentFinder({
   useEffect(() => {
     const live = urls.current;
     mounted.current = true;
-    // Start the download while the person is choosing. A failure is reported when a photo is read.
-    void prepareFinder().catch(() => {});
     return () => {
       mounted.current = false;
       live.forEach((url) => URL.revokeObjectURL(url));
@@ -109,7 +110,7 @@ export function GarmentFinder({
     change(piece.id, { shop: { state: "working" }, plain: false });
     try {
       const made = await cleanPicture(piece.cutout, {
-        type: piece.category,
+        type: piece.byHand && !piece.named ? "" : piece.category,
         color: piece.color,
         ...(seed ? { seed } : {}),
       });
@@ -126,7 +127,11 @@ export function GarmentFinder({
     } catch (error) {
       if (!mounted.current) return;
       console.error("No clean picture.", error);
-      change(piece.id, { shop: { state: "failed" } });
+      setPieces((all) =>
+        all.map((p) =>
+          p.id === piece.id && p.cutout === piece.cutout ? { ...p, shop: { state: "failed" } } : p,
+        ),
+      );
       if (error instanceof NoCleanPicture && error.stop) setStopped(error.message);
     }
   }
@@ -190,6 +195,41 @@ export function GarmentFinder({
     void scan(files.slice(0, MAX_FINDER_PHOTOS));
   }
 
+  // Runs once: a development build mounts twice, and the second run would read every photo again.
+  const begun = useRef(false);
+  useEffect(() => {
+    // Wait for the wardrobe, so that pieces already in it are recognised.
+    if (begun.current || !user || owned.isLoading) return;
+    begun.current = true;
+    choose(start);
+  });
+
+  /** For a photo the finder can't read: the person rubs out what isn't the garment. */
+  function cutByHand({ file }: { file: File }) {
+    editedBlob.current = null;
+    setEditReady(false);
+    setEditing({
+      id: crypto.randomUUID(),
+      file,
+      cutout: file,
+      url: preview(file),
+      name: "",
+      category: "T-Shirts",
+      color: null,
+      pattern: null,
+      pixels: 0,
+      partial: false,
+      guessed: false,
+      clear: true,
+      patched: false,
+      laidOut: true,
+      small: false,
+      keep: true,
+      alike: null,
+      byHand: true,
+    });
+  }
+
   function retry() {
     const files = failed.map((f) => f.file);
     setFailed([]);
@@ -251,7 +291,12 @@ export function GarmentFinder({
       const cutout = await editedBlob.current();
       drop(editing.url);
       if (editing.shop?.state === "ready") drop(editing.shop.url);
-      change(editing.id, { cutout, url: preview(cutout), tidied: true, shop: undefined });
+      const done = { ...editing, cutout, url: preview(cutout), tidied: true, shop: undefined };
+      if (pieces.some((p) => p.id === editing.id)) change(editing.id, done);
+      else {
+        setPieces((all) => [...all, done]);
+        setFailed((all) => all.filter((f) => f.file !== editing.file));
+      }
       setEditing(null);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not keep this edit.");
@@ -259,10 +304,9 @@ export function GarmentFinder({
   }
 
   const busy = !!progress;
-  const waiting =
-    cleaning && !stopped
-      ? kept.filter((p) => !p.shop || p.shop.state === "working").length
-      : kept.filter((p) => p.shop?.state === "working").length;
+  const waiting = kept.filter(
+    (p) => p.shop?.state === "working" || (cleaning && !stopped && !p.shop),
+  ).length;
   return (
     <div>
       <button
@@ -272,16 +316,16 @@ export function GarmentFinder({
         className="mb-4 inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground"
       >
         <ArrowLeft size={16} />
-        Other ways to add
+        Back
       </button>
       <PageHeader
-        eyebrow="From photos you already have"
-        title="Find my clothes."
-        description="Pick photos of you standing and facing the camera, or of one piece laid on a plain background. You check every piece before it is added."
+        eyebrow="Add to your wardrobe"
+        title="Check your pieces."
+        description={`Each piece is cut out${cleaning ? " and cleaned up" : ""} for you. Untick what you don't want, then add the rest.`}
       />
       <input
         ref={input}
-        aria-label="Choose outfit photos"
+        aria-label="Choose more photos"
         type="file"
         accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
         multiple
@@ -302,31 +346,6 @@ export function GarmentFinder({
             <ImagePlus size={18} />
             Choose photos
           </Button>
-          <p className="mt-5 max-w-md text-xs leading-relaxed text-muted-foreground">
-            Photos are read on this device, for free. The first time downloads about 40 MB, so use
-            Wi-Fi if you can. Google's MediaPipe, which does the reading, sends Google usage
-            statistics but never your photos. When you add a piece, its photo is saved to your
-            private wardrobe.
-          </p>
-          <label className="mt-5 flex max-w-md items-start gap-3 text-sm">
-            <input
-              type="checkbox"
-              checked={cleaning}
-              onChange={(e) => {
-                setCleaning(e.target.checked);
-                localStorage.setItem(CLEAN_KEY, e.target.checked ? "on" : "off");
-              }}
-              className="mt-0.5 size-5 shrink-0 accent-primary"
-            />
-            <span>
-              Make clean shop pictures
-              <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">
-                AI smooths out the creases and fills in hidden parts. For this, the cutout of each
-                piece is sent to Cloudflare, but not the whole photo. You can keep your own picture
-                instead.
-              </span>
-            </span>
-          </label>
         </div>
       )}
       {progress && (
@@ -352,10 +371,20 @@ export function GarmentFinder({
             {failed.length} {failed.length === 1 ? "photo" : "photos"} could not be read.{" "}
             <span className="text-muted-foreground">{failed[0]!.message}</span>
           </p>
-          <Button variant="outline" className="rounded-full" onClick={retry}>
-            <RotateCcw size={16} />
-            Try again
-          </Button>
+          <span className="flex flex-wrap gap-2">
+            <Button variant="outline" className="rounded-full" onClick={retry}>
+              <RotateCcw size={16} />
+              Try again
+            </Button>
+            <Button
+              variant="outline"
+              className="rounded-full"
+              onClick={() => cutByHand(failed[0]!)}
+            >
+              <Eraser size={16} />
+              Cut it out by hand
+            </Button>
+          </span>
         </div>
       )}
       {pieces.length > 0 && (
@@ -399,7 +428,7 @@ export function GarmentFinder({
           )}
           {stopped && (
             <p role="status" className="mt-4 text-sm text-muted-foreground">
-              {stopped} The other pieces keep the picture from your photo.
+              {stopped} You can still add these pieces with the picture from your photo.
             </p>
           )}
           <div className="sticky bottom-24 z-10 mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-3 shadow-sm lg:bottom-4">
@@ -411,6 +440,20 @@ export function GarmentFinder({
             >
               More photos
             </button>
+            {waiting > 0 && !busy && (
+              <button
+                type="button"
+                onClick={() => {
+                  setCleaning(false);
+                  setPieces((all) =>
+                    all.map((p) => (p.shop?.state === "working" ? { ...p, shop: undefined } : p)),
+                  );
+                }}
+                className="min-h-11 px-2 text-sm underline underline-offset-4"
+              >
+                Don't wait
+              </button>
+            )}
             <Button
               className="h-12 rounded-full px-6"
               disabled={busy || saving || !kept.length || waiting > 0}
@@ -429,9 +472,10 @@ export function GarmentFinder({
       <Dialog open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Tidy the edges</DialogTitle>
+            <DialogTitle>{editing?.byHand ? "Cut out this piece" : "Tidy the edges"}</DialogTitle>
             <DialogDescription>
               Tap Erase, then rub out anything that isn't the garment.
+              {cleaning && " What you keep is sent to Cloudflare for the clean picture."}
             </DialogDescription>
           </DialogHeader>
           {editing && (

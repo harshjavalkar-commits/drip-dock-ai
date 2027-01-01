@@ -2,6 +2,18 @@ import { context, decode, encode, makeCanvas } from "@/lib/canvas";
 import { liftGarment } from "@/lib/garment-finder";
 import { supabase } from "@/lib/supabase";
 
+const KEY = "dripdock-clean-pictures";
+/** On unless the person has switched it off on this device. */
+export const cleaningOn = () => localStorage.getItem(KEY) !== "off";
+export const setCleaningOn = (on: boolean) => localStorage.setItem(KEY, on ? "on" : "off");
+
+/** The free units come back at midnight UTC. */
+const refill = () => {
+  const now = new Date();
+  const next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+  return new Date(next).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+};
+
 /** The picture model accepts pictures below 512 pixels. */
 const PAGE = 504;
 const ROOM = 460;
@@ -48,6 +60,11 @@ export async function cleanPicture(
     const response = (error as { context?: unknown }).context;
     const status = response instanceof Response ? response.status : 0;
     const said = response instanceof Response ? await response.json().catch(() => null) : null;
+    if (status === 429)
+      throw new NoCleanPicture(
+        `Today's free clean pictures are used up. New ones come at ${refill()}.`,
+        true,
+      );
     throw new NoCleanPicture(
       typeof said?.error === "string" ? said.error : "Clean pictures can't be reached right now.",
       ![400, 413, 422, 502].includes(status),

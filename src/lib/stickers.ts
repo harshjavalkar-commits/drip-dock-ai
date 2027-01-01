@@ -2,7 +2,6 @@ import { supabase } from "@/lib/supabase";
 import type { ClothingItem } from "@/lib/wardrobe";
 
 export const MAX_IMPORT_BYTES = 15 * 1024 * 1024;
-export const MAX_IMPORT_FILES = 12;
 export function validatePhoto(file: Pick<File, "type" | "size">) {
   if (!["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"].includes(file.type)) {
     throw new Error("Choose a JPG, PNG, WebP or iPhone photo.");

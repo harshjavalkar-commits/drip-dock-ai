@@ -58,9 +58,9 @@ export default defineConfig({
   plugins: [react(), tailwindcss(), demo && oneFile],
   resolve: {
     alias: [
-      // The clothes finder needs downloads that the demo page can't make, so it is left out.
+      // The clothes finder needs downloads that the demo page can't make. One piece at a time does not.
       ...(demo
-        ? [{ find: /^@\/components\/GarmentFinder$/, replacement: at("./phone/demo/no-finder.ts") }]
+        ? [{ find: /^@\/lib\/garment-finder$/, replacement: at("./phone/demo/no-finder.ts") }]
         : []),
       { find: /^@tanstack\/react-start(\/server)?$/, replacement: server },
       { find: /^@\//, replacement: `${at("./src")}/` },

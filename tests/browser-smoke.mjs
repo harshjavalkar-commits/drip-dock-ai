@@ -75,23 +75,30 @@ await page.setViewportSize({width:390,height:844});
 await page.goto(`${base}/upload`);
 await page.getByRole('button',{name:/Choose photos/}).waitFor();
 await page.screenshot({path:`${output}/mobile-import.png`,fullPage:true});
-await page.locator('input[aria-label="Choose garment photos"]').setInputFiles([{name:'shirt.png',mimeType:'image/png',buffer:png},{name:'shirt-2.png',mimeType:'image/png',buffer:png}]);
-await page.getByRole('button',{name:'Add to my wardrobe',exact:true}).waitFor();
-await page.waitForFunction(()=>document.querySelector('canvas')?.width===300);
-const alpha=()=>page.locator('canvas').evaluate(c=>c.getContext('2d').getImageData(0,0,1,1).data[3]);
+// A ready-made cutout needs no models and keeps its see-through background.
+await page.getByLabel('Make clean shop pictures').uncheck();
+await page.getByLabel('Choose garment photos').setInputFiles([{name:'shirt.png',mimeType:'image/png',buffer:png}]);
+await page.getByRole('button',{name:/^Edit /}).click();
+await page.getByLabel('Piece name').fill('My test shirt');
+await page.getByLabel('Piece category').selectOption('Shirts');
+await page.getByRole('button',{name:'Tidy edges',exact:true}).click();
+await page.waitForFunction(()=>document.querySelector('[role=dialog] canvas')?.width>100);
+const alpha=()=>page.locator('[role=dialog] canvas').evaluate(c=>c.getContext('2d').getImageData(0,0,1,1).data[3]);
 assert.equal(await alpha(),0,'transparent input should stay transparent');
-await page.getByRole('button',{name:'Lift plain backdrop',exact:true}).click();
+await page.getByRole('button',{name:'Erase',exact:true}).click();
+const middle=()=>page.locator('[role=dialog] canvas').evaluate(c=>c.getContext('2d').getImageData(c.width>>1,c.height>>1,1,1).data[3]);
+const box=await page.locator('[role=dialog] canvas').boundingBox();
+await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();await page.mouse.move(box.x+box.width/2+4,box.y+box.height/2);await page.mouse.up();
+assert.equal(await middle(),0,'erase should remove what it touches');
 await page.getByRole('button',{name:'Undo image edit',exact:true}).click();
+assert.equal(await middle(),255,'undo should bring it back');
 assert.equal(await alpha(),0,'undo should preserve original transparency');
-await page.getByLabel('Name',{exact:true}).fill('My test shirt');
-await page.getByLabel('Category',{exact:true}).selectOption('Shirts');
-await page.getByRole('button',{name:'Add to my wardrobe',exact:true}).click();
+await page.getByRole('button',{name:'Keep this cutout',exact:true}).click();
+await page.getByRole('button',{name:'Add 1 piece',exact:true}).click();
 await page.getByText('1 piece added. Your next look is waiting.').waitFor();
 assert.equal(uploads,2,'original and sticker stored separately');
 assert.equal(items.at(-1).category,'Shirts');
 assert.notEqual(items.at(-1).original_image_url,items.at(-1).extracted_image_url);
-await page.getByRole('button',{name:'Skip this photo',exact:true}).click();
-await page.getByRole('button',{name:/Choose photos/}).waitFor();
 assert.equal(errors.length,0,errors.join('\n'));
 // Pure selection invariants through Vite's module loader.
 const invariants=await page.evaluate(async()=>{
@@ -103,5 +110,5 @@ const invariants=await page.evaluate(async()=>{
  const items=[{id:'top',category:'Shirts'},{id:'bottom',category:'Jeans'},{id:'shoe',category:'Shoes'}];
  return {remix:remixLook(items,['deleted','top','top'],()=>0),limit:toggleLookItem(['1','2','3','4','5','6'],'7').length,layout:lookLayout(6).length,lightFabric};
 });assert.deepEqual(invariants,{remix:['top','bottom','shoe'],limit:6,layout:6,lightFabric:255});
-console.log('PASS: mobile layout, piece selection, locked shuffle, save persistence, PNG export, batch import, alpha preservation, undo, original separation, selection invariants.');
+console.log('PASS: mobile layout, piece selection, locked shuffle, save persistence, PNG export, import, alpha preservation, undo, original separation, selection invariants.');
 await browser.close();

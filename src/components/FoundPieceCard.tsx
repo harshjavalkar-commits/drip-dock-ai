@@ -23,6 +23,9 @@ export function FoundPieceCard({
   const shop = chosen(piece);
   const note =
     piece.alike ??
+    (!piece.name.trim() && piece.shop?.state !== "working"
+      ? "Tap Edit to give it a name and a type"
+      : null) ??
     (piece.unsure && !piece.named ? "Check the type. It isn't certain" : null) ??
     (shop ? "Redrawn by AI. Check print and details" : null) ??
     (!piece.clear
@@ -96,12 +99,12 @@ export function FoundPieceCard({
         <button
           type="button"
           aria-expanded={open}
-          aria-label={`${open ? "Close" : "Change"} ${piece.name || "this piece"}`}
+          aria-label={`${open ? "Close" : "Edit"} ${piece.name || "this piece"}`}
           disabled={disabled}
           onClick={() => setOpen(!open)}
           className="min-h-11 shrink-0 px-1 text-xs underline underline-offset-4"
         >
-          {open ? "Done" : "Change"}
+          {open ? "Done" : "Edit"}
         </button>
       </div>
       {note && <p className="text-xs leading-snug text-muted-foreground">{note}</p>}

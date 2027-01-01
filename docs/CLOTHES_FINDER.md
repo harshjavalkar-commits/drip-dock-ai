@@ -2,11 +2,11 @@
 
 Adds a wardrobe from everyday outfit photos, so nobody has to photograph each garment. Free: no key, no server, no cost per photo.
 
-Status: built and tested in desktop Chromium. **Not yet tried on a real phone or with the owner's own photos.**
+Status: built and tested in desktop Chromium. It runs on a OnePlus 5T; only one of the owner's own photos has been tried so far.
 
 ## How it works
 
-1. On `/upload`, the person picks up to 40 photos at a time.
+1. On `/upload`, the person takes a photo or picks up to 40. The camera, the library, Google Photos, paste and drag and drop all lead to the same review.
 2. `garment-models.ts` runs two Google MediaPipe models in the browser: one labels clothes, skin and accessories; the other finds body points.
    `garment-finder.ts` runs all of this in a background worker (`garment-worker.ts`), so the page doesn't freeze. It falls back to the page
    where a worker can't start. On a OnePlus 5T a photo took about 10 seconds on the page, and the worker doesn't make the reading itself faster.
@@ -17,10 +17,12 @@ Status: built and tested in desktop Chromium. **Not yet tried on a real phone or
    mostly one-colour top is filled the same way, so part of a print under it is lost. The card says so, and the original photo is kept.
 5. Pieces that would be hard to recognise are set aside as unclear: seated or bent poses, slivers, covered garments, partly seen shoes.
    They sit behind a "Show unclear pieces" button and are never ticked for the person.
+   A picture that is already cut out skips the models (`readyPiece` in `garment-cut.ts`). A photo that can't be read can be tried again or
+   cut out by hand. The demo swaps `garment-finder.ts` for `phone/demo/no-finder.ts`, which needs no downloads and takes one piece at a time.
 6. The person reviews every piece. Only ticked pieces are saved.
 
 - Likely repeats, within the batch or against the wardrobe, are shown but not ticked. This compares category, colour and pattern only.
-- A card shows the picture and the name. **Change** opens the type, name, colour and edges, for the few that need it.
+- A card shows the picture and the name. **Edit** opens the type, name, colour and edges, for the few that need it.
 - The likely types are small pictures, so a wrong type takes one tap. **More** lists every type. The automatic name follows
   the correction; a name the person typed is never changed. The type matters most: it picks the character's 3D shape in Today's fit.
 - **Tidy edges** opens the erase brush for any piece.
@@ -68,7 +70,9 @@ About 1.1 seconds a photo on a desktop processor. Not measured on a phone.
 
 ## Clean shop pictures
 
-Each ticked piece is redrawn as a smooth, front-on picture. The person sees it beside their own cutout and can switch back with one tap. Both are stored with the original photo, so the choice can also be changed later.
+Each ticked piece is redrawn by itself, whichever way the photo came in. "Don't wait" adds the pieces with their own cutouts. When the day's free pictures run out, the page says so and gives the time new ones come. The tick box on `/upload` turns cleaning off on that device.
+
+The result is a smooth, front-on picture. The person sees it beside their own cutout and can switch back with one tap. Both are stored with the original photo, so the choice can also be changed later.
 
 1. `src/lib/clean-picture.ts` sends the cutout (504 px) to the `clean-garment` function on Supabase.
 2. The function checks the sign-in and the day's limits (60 a person, 84 in total), then asks Gemma 4 26B to name and describe the piece, and FLUX.2 klein 4B to redraw it. Both run on Cloudflare Workers AI. One picture takes about 117 of the 10,000 free units a day.
@@ -77,7 +81,7 @@ Each ticked piece is redrawn as a smooth, front-on picture. The person sees it b
 
 To install: run `migrations/clean_pictures.sql`, deploy `supabase/functions/clean-garment` with JWT verification off (it checks the sign-in itself), and set the secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. Until then the finder says that clean pictures can't be reached and keeps the cutouts.
 
-Limits seen on ten test garments: lettering that is cut off or covered comes out wrong, small details can be invented (pockets, buttons), and trouser legs cut off by the photo may come back too short.
+Limits seen on ten test garments: lettering that is cut off or covered comes out wrong, small details can be invented (pockets, buttons), hidden drawstrings or bunched hems can be lost when the describing model misses them, and trouser legs cut off by the photo may come back too short.
 
 ## A model that recognises finer types (tested, not added)
 

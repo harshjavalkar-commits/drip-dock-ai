@@ -10,6 +10,8 @@ export type ReviewPiece = CutPiece & {
   touched?: boolean;
   /** Set once the person has tidied the edges by hand. */
   tidied?: boolean;
+  /** Cut out by the person, so nothing is known about it yet. */
+  byHand?: boolean;
   alike: string | null;
   /** The redrawn shop picture of this piece, once asked for. */
   shop?: { state: "working" | "failed" } | { state: "ready"; cutout: Blob; url: string };

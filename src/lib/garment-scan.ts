@@ -1,8 +1,8 @@
 import { context, decode, encode, makeCanvas, type Canvas } from "@/lib/canvas";
-import { cutFromBackdrop, cutOut } from "@/lib/garment-cut";
+import { cutOut, finishPiece, lonePiece, readyPiece } from "@/lib/garment-cut";
 import { readScene } from "@/lib/garment-models";
 import { matchColours } from "@/lib/garment-match";
-import { isSmall, visibleRect } from "@/lib/garment-pieces";
+import { visibleRect } from "@/lib/garment-pieces";
 import { liftScreen } from "@/lib/garment-screen";
 import { findPieces, type SeenPiece } from "@/lib/garment-vision";
 
@@ -16,6 +16,9 @@ export type CutPiece = Omit<SeenPiece, "alpha" | "slot" | "patch"> & {
   laidOut?: boolean;
   small: boolean;
 };
+
+const NOT_FOUND =
+  "Nothing could be made out. Use a photo of someone wearing the clothes, or of one piece on a plain background in a different colour.";
 
 /** A clean shop picture, cut off its coloured backdrop and given the colours of the own cutout. */
 export async function liftPicture(picture: Blob, own: Blob): Promise<Blob> {
@@ -45,36 +48,19 @@ export async function scanPhoto(file: Blob): Promise<CutPiece[]> {
   } catch {
     throw new Error("This photo could not be opened. Export it as JPG and try again.");
   }
-  const finish = async (canvas: Canvas) => ({
-    cutout: await encode(canvas, "image/png"),
-    pixels: canvas.width * canvas.height,
-    small: isSmall(canvas),
-  });
+  const ready = await readyPiece(photo);
+  if (ready) return [ready];
   const scene = await readScene(photo);
   if (!scene) {
-    const lone = cutFromBackdrop(photo);
-    if (!lone)
-      throw new Error(
-        "Nothing could be made out. Use a photo of someone wearing the clothes, or of one piece on a plain background in a different colour.",
-      );
-    const { canvas, ...piece } = lone;
-    return [
-      {
-        ...piece,
-        partial: false,
-        guessed: false,
-        clear: true,
-        patched: false,
-        laidOut: true,
-        ...(await finish(canvas)),
-      },
-    ];
+    const lone = await lonePiece(photo);
+    if (!lone) throw new Error(NOT_FOUND);
+    return [lone];
   }
   const cut: CutPiece[] = [];
   for (const seen of findPieces(scene)) {
     const { alpha: _alpha, slot: _slot, patch, ...piece } = seen;
     const canvas = cutOut(photo, scene, seen);
-    if (canvas) cut.push({ ...piece, patched: !!patch, ...(await finish(canvas)) });
+    if (canvas) cut.push({ ...piece, patched: !!patch, ...(await finishPiece(canvas)) });
   }
   return cut;
 }

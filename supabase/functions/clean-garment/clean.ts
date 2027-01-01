@@ -47,7 +47,7 @@ export function question({ type, color }: Hint) {
 Answer with JSON only:
 {"name": "2 to 4 word shop name with its colour, like Cream knit sweater",
 "type": the closest of ${JSON.stringify(TYPES)}; a kurta, kurti, saree or sherwani is Ethnic wear,
-"description": "at most 45 words for an illustrator who will redraw this one piece: exact colour, garment type, sleeve length (say sleeveless if the armholes show no sleeve), neckline or waistband, closure, length (full length when the edge of the picture cuts off trouser legs), fabric, pattern or print, colour of trims, and whether its front or its back is seen. Only what is visible. Mention pockets only if you see them. Never mention people, gaps or other clothes, and do not quote any lettering."}`;
+"description": "at most 60 words for an illustrator who will redraw this one piece: exact colour, garment type, sleeve length (say sleeveless if the armholes show no sleeve), neckline or waistband, closure, length (full length when the edge of the picture cuts off trouser legs), how tight or wide the legs or body are, how the hems and cuffs end (plain, turned up, elastic, gathered or bunched), any drawstring or cord, fabric, pattern or print, colour of trims, and whether its front or its back is seen. Only what is visible. Mention pockets only if you see them. Never mention people, gaps or other clothes, and do not quote any lettering."}`;
 }
 
 /** Null when the answer can't be used. Its words go into the next prompt, so they are cleaned. */
@@ -55,7 +55,7 @@ export function readAnswer(text: string): Seen | null {
   try {
     const answer = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
     const name = words(answer.name, 60);
-    const description = words(answer.description, 400);
+    const description = words(answer.description, 500);
     const type = TYPES.includes(answer.type) ? (answer.type as string) : null;
     return name && description ? { name, type, description } : null;
   } catch {
@@ -72,7 +72,7 @@ const backdrop = (text: string) =>
 export const instruction = ({ name, description }: Omit<Seen, "type">) =>
   `Redraw the garment from image 0 as a clean online shop product photo: ${name}. ${description}
 Show this one garment alone, with nothing layered over or under it. Leave out the person, skin, hair, other clothes and bags. Image 0 is only a rough, torn and tilted cutout, so do not copy its outline: straighten the garment into its proper shape, upright, both sides mirroring each other. Straight-on view, laid flat, freshly ironed and completely smooth, centred, the whole garment in frame with space around it. Soft even light, no shadow. The background is ${backdrop(`${name} ${description}`)}, with nothing of that colour on the garment.
-Keep the colour, fabric, print, lettering and trims exactly as in image 0. Complete missing edges in the simplest way, continuing the cloth that is visible. Add no pockets, labels, tags, specks or text.`;
+Keep the colour, fabric, print, lettering and trims exactly as in image 0. Keep its cut as well: the same leg or body width, the same hems and cuffs, and any drawstring or cord that is described. Complete missing edges in the simplest way, continuing the cloth that is visible. Add no pockets, labels, tags, specks or text.`;
 
 export class CleanError extends Error {
   status: number;

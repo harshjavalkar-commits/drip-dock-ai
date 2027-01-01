@@ -1,7 +1,7 @@
-import { context, makeCanvas, type Canvas } from "@/lib/canvas";
+import { context, encode, makeCanvas, type Canvas } from "@/lib/canvas";
 import { BACKDROP_EDGE, describeLaidOut, liftBackdrop } from "@/lib/garment-backdrop";
-import { visibleRect } from "@/lib/garment-pieces";
-import type { Scene, SeenPiece } from "@/lib/garment-vision";
+import { isSmall, visibleRect } from "@/lib/garment-pieces";
+import { toLab, type Scene, type SeenPiece } from "@/lib/garment-vision";
 
 /**
  * Cuts one piece out of the real photo. Pixels are kept or removed; the only thing ever painted is
@@ -53,3 +53,49 @@ export function cutFromBackdrop(photo: Canvas) {
   const canvas = cutOut(photo, { width, height, crop }, { alpha: lifted.alpha, patch: null });
   return canvas && { canvas, ...describeLaidOut(lifted, width, height) };
 }
+
+export const finishPiece = async (canvas: Canvas) => ({
+  cutout: await encode(canvas, "image/png"),
+  pixels: canvas.width * canvas.height,
+  small: isSmall(canvas),
+});
+
+/** A picture that is already cut out, such as one lifted in iPhone Photos. Null for any other. */
+function readyCutout(photo: Canvas) {
+  const scale = Math.min(1, BACKDROP_EDGE / Math.max(photo.width, photo.height));
+  const width = Math.max(1, Math.round(photo.width * scale));
+  const height = Math.max(1, Math.round(photo.height * scale));
+  const small = makeCanvas(width, height);
+  const ctx = context(small);
+  ctx.drawImage(photo, 0, 0, width, height);
+  const { data } = ctx.getImageData(0, 0, width, height);
+  const mask = new Uint8Array(width * height);
+  const lab = new Float32Array(width * height * 3);
+  const alpha = new Uint8ClampedArray(width * height);
+  let solid = 0;
+  for (let i = 0; i < mask.length; i++) {
+    alpha[i] = data[i * 4 + 3]!;
+    if (alpha[i]! < 128) continue;
+    mask[i] = 1;
+    solid++;
+    lab.set(toLab(data[i * 4]!, data[i * 4 + 1]!, data[i * 4 + 2]!), i * 3);
+  }
+  const box = visibleRect(alpha, width, height);
+  if (!box || solid < mask.length * 0.02 || solid > mask.length * 0.95) return null;
+  const canvas = makeCanvas(
+    Math.max(1, Math.round(box.width / scale)),
+    Math.max(1, Math.round(box.height / scale)),
+  );
+  context(canvas).drawImage(photo, -Math.round(box.x / scale), -Math.round(box.y / scale));
+  return { canvas, ...describeLaidOut({ lab, mask }, width, height) };
+}
+
+const asPiece = async (found: ReturnType<typeof readyCutout>) => {
+  if (!found) return null;
+  const { canvas, ...piece } = found;
+  const flags = { partial: false, guessed: false, clear: true, patched: false, laidOut: true };
+  return { ...piece, ...flags, ...(await finishPiece(canvas)) };
+};
+export const readyPiece = (photo: Canvas) => asPiece(readyCutout(photo));
+/** One piece that nobody wears, on a plain backdrop. Needs no models. */
+export const lonePiece = (photo: Canvas) => asPiece(cutFromBackdrop(photo));

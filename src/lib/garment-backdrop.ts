@@ -197,7 +197,7 @@ export function liftBackdrop(rgba: Uint8ClampedArray, w: number, h: number): Lif
 }
 
 /** A best guess at what lies there, from its outline. The person can change the type with a tap. */
-export function describeLaidOut({ lab, mask }: Lifted, w: number, h: number) {
+export function describeLaidOut({ lab, mask }: Pick<Lifted, "lab" | "mask">, w: number, h: number) {
   const rows: { first: number; last: number; runs: number }[] = [];
   for (let y = 0; y < h; y++) {
     let first = -1;

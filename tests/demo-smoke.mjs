@@ -57,10 +57,11 @@ const photo = await page.evaluate(() => {
   return c.toDataURL("image/png").split(",")[1];
 });
 await page.getByLabel(/choose|photos/i).and(page.locator("input[type=file]")).first().setInputFiles({ name: "tee.png", mimeType: "image/png", buffer: Buffer.from(photo, "base64") });
-await page.getByLabel("Name").fill("My red tee");
+await page.getByRole("button", { name: /^Edit / }).tap();
+await page.getByLabel("Piece name").fill("My red tee");
 await shot("upload");
-await page.getByRole("button", { name: "Add to my wardrobe" }).tap();
-await page.getByText("1 piece added").waitFor();
+await page.getByRole("button", { name: "Add 1 piece" }).tap();
+await page.getByText("1 piece added. Your next look is waiting.").waitFor();
 await page.reload();
 await page.getByRole("region", { name: "Today's fit" }).waitFor();
 await tab("Wardrobe");

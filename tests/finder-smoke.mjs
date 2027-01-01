@@ -64,7 +64,6 @@ await context.route("https://**.supabase.co/**", async (route) => {
 
 await page.goto(`${base}/upload`);
 await page.getByRole("button", { name: /Choose photos/ }).waitFor();
-await page.getByRole("button", { name: /Find clothes in my photos/ }).click();
 // Everything up to the last part runs without clean pictures.
 assert.ok(await page.getByLabel("Make clean shop pictures").isChecked());
 await page.getByLabel("Make clean shop pictures").uncheck();
@@ -75,18 +74,19 @@ const empty = Buffer.from(await page.evaluate(() => {
   c.getContext("2d").fillRect(0, 0, 400, 400);
   return c.toDataURL("image/jpeg").split(",")[1];
 }), "base64");
-const picker = page.getByLabel("Choose outfit photos");
-await picker.setInputFiles([{ name: "standing.jpg", mimeType: "image/jpeg", buffer: jpg }]);
+// The first photos go in on the upload page, later ones behind "More photos" on the review page.
+const first = page.getByLabel("Choose garment photos"), picker = page.getByLabel("Choose more photos");
+await first.setInputFiles([{ name: "standing.jpg", mimeType: "image/jpeg", buffer: jpg }]);
 const cards = page.getByRole("checkbox");
 await cards.first().waitFor({ timeout: 60000 });
 await page.getByRole("button", { name: "More photos" }).and(page.locator(":enabled")).waitFor();
 const found = await cards.count();
 const out = process.env.DRIPDOCK_TEST_ARTIFACTS || "/tmp/dripdock-test-artifacts";
 await mkdir(out, { recursive: true });
-// Each card shows a picture and a name. Everything else waits behind Change.
+// Each card shows a picture and a name. Everything else waits behind Edit.
 assert.equal(await page.getByLabel("Piece name").count(), 0);
 await page.screenshot({ path: `${out}/finder-found.png`, fullPage: false });
-const openAll = async () => { const closed = page.getByRole("button", { name: /^Change / }); while (await closed.count()) await closed.first().click(); };
+const openAll = async () => { const closed = page.getByRole("button", { name: /^Edit / }); while (await closed.count()) await closed.first().click(); };
 await openAll();
 const names = await page.getByLabel("Piece name").evaluateAll((all) => all.map((i) => i.value));
 assert.ok(names.includes("Black shirt") && names.some((n) => /jeans/.test(n)), `found ${names}`);
@@ -156,9 +156,7 @@ assert.ok(rows.every((r) => r.category && r.color && r.extracted_image_url !== r
 // The models are kept, so a second visit does not download them again.
 assert.equal(asked.length, 0, "nothing is sent when clean pictures are off");
 await page.reload();
-await page.getByRole("button", { name: /Find clothes in my photos/ }).click();
-await page.waitForTimeout(1500);
-assert.equal(modelDownloads, 2, "models are downloaded once");
+await page.getByRole("button", { name: /Choose photos/ }).waitFor();
 
 // The page keeps drawing while a photo is read, because the work happens in a background worker.
 await page.evaluate(() => {
@@ -166,11 +164,12 @@ await page.evaluate(() => {
   const tick = (now) => { window.gap = Math.max(window.gap, now - last); last = now; requestAnimationFrame(tick); };
   requestAnimationFrame((now) => { last = now; tick(now); });
 });
-await picker.setInputFiles([{ name: "standing.jpg", mimeType: "image/jpeg", buffer: jpg }]);
+await first.setInputFiles([{ name: "standing.jpg", mimeType: "image/jpeg", buffer: jpg }]);
 await cards.first().waitFor({ timeout: 60000 });
 const gap = await page.evaluate(() => window.gap);
 assert.ok(gap < 400, `the page froze for ${Math.round(gap)} ms`);
 assert.equal(page.workers().length, 1);
+assert.equal(modelDownloads, 2, "models are downloaded once");
 
 // One piece lying on an unevenly lit sheet is cut out too, without a person in the photo.
 const flat = Buffer.from(await page.evaluate(() => {
@@ -196,12 +195,11 @@ const drawn = await page.evaluate(() => {
   return c.toDataURL("image/jpeg", 0.95).split(",")[1];
 });
 await page.reload();
-await page.getByRole("button", { name: /Find clothes in my photos/ }).click();
 assert.ok(!(await page.getByLabel("Make clean shop pictures").isChecked()), "the choice is remembered");
 await page.getByLabel("Make clean shop pictures").check();
 let release; const held = new Promise((done) => { release = done; });
 shopAnswer = async (json) => { await held; return json({ image: drawn, name: "Red knit sweater", type: "Sweaters" }); };
-await picker.setInputFiles([{ name: "flat.jpg", mimeType: "image/jpeg", buffer: flat }]);
+await first.setInputFiles([{ name: "flat.jpg", mimeType: "image/jpeg", buffer: flat }]);
 const wait = page.getByRole("button", { name: "Cleaning 1 picture" });
 await wait.waitFor({ timeout: 60000 });
 assert.ok(await wait.isDisabled());
@@ -225,11 +223,34 @@ assert.ok(saved.extracted_image_url.endsWith("/sticker.png") && /original\./.tes
 
 // When the day's free pictures are used up, the piece can still be added as it is.
 await page.reload();
-await page.getByRole("button", { name: /Find clothes in my photos/ }).click();
 shopAnswer = (json) => json({ error: "Today's free clean pictures are used up." }, 429);
-await picker.setInputFiles([{ name: "flat.jpg", mimeType: "image/jpeg", buffer: flat }]);
-await page.getByText("Today's free clean pictures are used up.").waitFor({ timeout: 60000 });
-await page.getByRole("checkbox").first().waitFor();
+await first.setInputFiles([{ name: "flat.jpg", mimeType: "image/jpeg", buffer: flat }]);
+await page.getByText(/^Today's free clean pictures are used up\. New ones come at \d/).waitFor({ timeout: 60000 });
+assert.ok(await page.getByRole("button", { name: "Add 1 piece" }).isEnabled());
+await page.screenshot({ path: `${out}/finder-used-up.png` });
+
+// The camera goes the same way. A photo that can't be read can be cut out by hand, and is then cleaned.
+await page.reload();
+shopAnswer = (json) => json({ image: drawn, name: "Red knit sweater", type: "Sweaters" });
+await page.getByLabel("Take garment photo").setInputFiles([{ name: "empty.jpg", mimeType: "image/jpeg", buffer: empty }]);
+await page.getByRole("button", { name: "Cut it out by hand" }).click({ timeout: 60000 });
+await dialog.getByRole("button", { name: "Erase" }).click();
+const whole = await dialog.locator("canvas").boundingBox();
+await page.mouse.move(whole.x + 5, whole.y + 5);
+await page.mouse.down(); await page.mouse.move(whole.x + 60, whole.y + 5); await page.mouse.up();
+await dialog.getByRole("button", { name: "Keep this cutout" }).click();
+await page.getByText("Red knit sweater", { exact: true }).waitFor();
+assert.equal(asked.at(-1).type, "", "nothing is claimed about a piece cut out by hand");
+assert.equal(await page.getByRole("button", { name: "Cut it out by hand" }).count(), 0);
+
+// Nobody has to wait for a slow picture.
+await page.reload();
+shopAnswer = () => {};
+await first.setInputFiles([{ name: "flat.jpg", mimeType: "image/jpeg", buffer: flat }]);
+await page.getByRole("button", { name: "Don't wait" }).click({ timeout: 60000 });
+await page.getByRole("button", { name: "Add 1 piece" }).click();
+await page.getByText("1 piece added.").waitFor();
+assert.ok(rows.at(-1).image_url.endsWith("/sticker.png"));
 assert.deepEqual(errors, []);
 console.log("other hosts contacted:", [...new Set(outside.map((r) => r.split(" ")[1].split("/")[0]))].join(", "));
 console.log("PASS: finding and cutting with the real models, repeats, empty photo, edge tidy, partial save failure, one download, a responsive page, a piece laid flat, clean pictures with a way back, nothing uploaded before saving.");
