@@ -21,7 +21,7 @@ tested with a real account since the 2026-10-06 check described in `LOOK_STUDIO.
 | Brand fonts never loaded | System fonts replaced Instrument Serif and DM Sans | Fixed |
 | "Log wear" could count twice a day | Inflated wear counts, wrong cost per wear | Fixed, tested in the planner |
 | Landing page description was garbled | Broken text in search results and link previews | Fixed |
-| `mini_you_profiles.style` missing in the live database | Saving a MiniYou style fails | Fixed in `dock_studio.sql`, **not yet run** |
+| `mini_you_profiles.style` missing in the live database | Saving a MiniYou style fails | Fixed by `dock_studio.sql`, run on 2027-01-01 |
 | Deleting a garment leaves its photos in storage | Private files linger | Open |
 | Leaked-password check is off; `handle_new_user` is callable through the API | Supabase security warnings | Open |
 
@@ -46,7 +46,7 @@ Plans saved east of UTC before the fix may sit one day early. They were not chan
 | Dock Studio: drag, resize, rotate, multi-select, group, layers, lock, guides, grid, zoom, undo, text, sizes, backgrounds | Done. Tested, except grid snapping and pinch zoom |
 | Structured and freeform layouts | Done, tested |
 | Smart shuffle with locks, exclusions, selected pieces and alternatives | Done. Tested, except shuffling a selection |
-| Save, rename, duplicate, delete, tag, describe and favourite looks | Done. Tested, except favouriting. **Needs `dock_studio.sql` on the live database** |
+| Save, rename, duplicate, delete, tag, describe and favourite looks | Done. Tested, except favouriting. `dock_studio.sql` is on the live database |
 | Collections of looks | Missing |
 | PNG export at double size, transparent, titled or labelled | Done. Titles and labels not tested |
 | Outfit generator: occasion, season, colour, formality, pattern | Done without AI, tested. Weather is used by Today's fit only. Style input missing |
@@ -58,7 +58,7 @@ Plans saved east of UTC before the fix may sit one day early. They were not chan
 
 ## Roadmap
 
-1. **Ship this.** Run `migrations/dock_studio.sql`, then merge and publish. The order matters: saving in Studio needs the new columns.
+1. **Publish Dock Studio.** `migrations/dock_studio.sql` is on the live database and `claude/dock-studio` is in `main` (2027-01-01). Publishing in Lovable is left.
 2. **Today's fit on the real phone.** Built. Needs a day on the actual device. See [Today's fit](TODAYS_FIT.md).
 3. **Clothes without manual photos.** Find garments in photos the person already has, with category and colour suggested. In progress on its own branch; it replaces the earlier "better cutouts" step.
 4. **Wardrobe at scale.** Thumbnails, bulk edit, sorting, archive, duplicates. Today every grid loads full-size cutouts.
