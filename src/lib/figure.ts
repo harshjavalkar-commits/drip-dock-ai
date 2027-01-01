@@ -596,7 +596,8 @@ const shade = (color: THREE.Color, by: number) => {
   const hsl = { h: 0, s: 0, l: 0 };
   color.getHSL(hsl);
   // Light cloth gets a darker trim and near-black cloth a lighter one, so seams stay visible.
-  const l = hsl.l < 0.16 ? hsl.l + 0.055 : hsl.l * (hsl.l > 0.75 ? (by + 1) / 2 : by);
+  // These are linear values, where 0.015 already looks almost black.
+  const l = hsl.l < 0.015 ? hsl.l + 0.01 : hsl.l * (hsl.l > 0.75 ? (by + 1) / 2 : by);
   return new THREE.Color().setHSL(hsl.h, hsl.s, l);
 };
 

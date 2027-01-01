@@ -179,7 +179,7 @@ export function readFabric(image: ImageBitmap, item: Garment, clean = false): Fa
     (2 * half * 0.85) / (stretch(high) - stretch(low)),
   );
   if (!recipe) return plainFabric(item);
-  const color = `rgb(${recipe.color.join(",")})`;
+  let color = `rgb(${recipe.color.join(",")})`;
   if (!area) return { color, cloth: null, cut: NO_CUT };
   const upper = slot !== "bottom";
   /** Where long sleeves end, in rows from the top. */
@@ -237,6 +237,7 @@ export function readFabric(image: ImageBitmap, item: Garment, clean = false): Fa
   cloth.width = WIDTH * 2;
   cloth.height = HEIGHT;
   const sheet = cloth.getContext("2d")!;
+  if (clean) color = frontColor() ?? color;
   sheet.fillStyle = color;
   sheet.fillRect(0, 0, WIDTH * 2, HEIGHT);
   // A print starts below the neckline, as it does on the real piece.
@@ -249,8 +250,28 @@ export function readFabric(image: ImageBitmap, item: Garment, clean = false): Fa
     sheet.drawImage(front, 0, 0);
   } else sheet.drawImage(toCanvas(recipe.front), 0, skip + down, WIDTH, HEIGHT - skip);
   sheet.fillRect(WIDTH, 0, WIDTH, HEIGHT);
-  sheet.drawImage(toCanvas(recipe.back), WIDTH, skip, WIDTH, HEIGHT - skip);
+  // A plain back is already filled in the same colour as the sleeves and the front.
+  if (!clean || recipe.kind === "stripes" || recipe.kind === "pattern")
+    sheet.drawImage(toCanvas(recipe.back), WIDTH, skip, WIDTH, HEIGHT - skip);
   return { color, cloth, cut };
+
+  /**
+   * The cloth colour as the picture shows it. The recipe's own is measured to undo the shadows of a
+   * photo, which would make sleeves, collar and back brighter than the front here.
+   */
+  function frontColor() {
+    const { data: pixels } = paint.getImageData(0, 0, WIDTH, HEIGHT);
+    const sum = [0, 0, 0];
+    let n = 0;
+    for (let i = 0; i < pixels.length; i += 16) {
+      if (pixels[i + 3]! < 250) continue;
+      const off = [0, 1, 2].reduce((d, k) => d + Math.abs(pixels[i + k]! - recipe!.color[k]!), 0);
+      if (off > 90) continue; // Prints, buttons and trims
+      for (let k = 0; k < 3; k++) sum[k]! += pixels[i + k]!;
+      n++;
+    }
+    return n > 500 ? `rgb(${sum.map((v) => Math.round(v / n)).join(",")})` : null;
+  }
 
   /** Stretches the last part of every column down to the hem, which is straight on the shape. */
   function straightHem() {
