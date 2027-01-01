@@ -37,7 +37,11 @@ await context.route("https://**.supabase.co/**", async (route) => {
   const json = (value, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(value) });
   if (url.pathname.includes("/auth/v1/user")) return json(user);
   const body = request.postData() ? JSON.parse(request.postData()) : null;
-  if (url.pathname.endsWith("/object/list/wardrobe")) return json([...files].filter((f) => f.startsWith(`${body.prefix}/`)).map((f) => ({ name: f.slice(body.prefix.length + 1), id: f })));
+  if (url.pathname.endsWith("/object/list/wardrobe")) {
+    const inside = [...files].filter((f) => f.startsWith(`${body.prefix}/`)).map((f) => f.slice(body.prefix.length + 1));
+    const names = [...new Set(inside.map((f) => f.split("/")[0]))];
+    return json(names.map((name) => ({ name, id: inside.includes(name) ? name : null, created_at: inside.includes(name) ? "2026-12-01T00:00:00Z" : null })));
+  }
   if (url.pathname.endsWith("/object/wardrobe") && method === "DELETE") { body.prefixes.forEach((f) => files.delete(f)); return json([]); }
   if (url.pathname.includes("/object/sign/")) return json({ signedURL: "/object/sign/wardrobe/x.png?token=f" });
   if (url.pathname.includes("/storage/")) return route.fulfill({ contentType: "image/png", body: pixel });
@@ -126,6 +130,20 @@ await remove(3);
 assert.ok(files.has(`${folder(3)}/original.jpg`) && files.has(`${folder(4)}/sticker.png`) && !files.has(`${folder(3)}/sticker.png`));
 await remove(4);
 assert.deepEqual([...files], [`${userId}/old-leftover.png`]);
+
+// What earlier versions left behind is listed in Profile, and goes only after a yes.
+for (const name of ["original.jpg", "sticker.png"]) files.add(`${folder(7)}/${name}`);
+db.clothing_items.forEach((item) => files.add(item.image_url));
+const kept = [...files].filter((f) => !f.startsWith(folder(7)));
+await page.goto(`${base}/profile`);
+await page.getByRole("button", { name: "Unused photos 2 files" }).click();
+await page.getByRole("button", { name: "Cancel" }).click();
+assert.equal(files.size, kept.length + 2);
+await page.getByRole("button", { name: "Unused photos 2 files" }).click();
+await page.getByRole("button", { name: "Delete", exact: true }).click();
+await page.getByText("2 files deleted").waitFor();
+assert.deepEqual([...files], kept);
+await page.getByText("Unused photos").waitFor({ state: "detached" });
 assert.deepEqual(problems, []);
 console.log(`PASS: wears and plans outlive a lost connection (told after ${took} ms), nothing twice, photos go with their piece.`);
 await browser.close();

@@ -4,7 +4,7 @@ import {
   CUT_STEPS,
   LEGS_BY,
   PRINT,
-  SHAPES,
+  shapeOf,
   TRUNK_BY,
   type Fabric,
   type Garment,
@@ -103,6 +103,7 @@ const VERTEX = `
   uniform float uBack;
   uniform float uHead;
   uniform float uLong;
+  uniform float uFlare;
   uniform vec2 uBuild;
   uniform float uLimbs;
   uniform vec3 uLegs;
@@ -181,6 +182,8 @@ const VERTEX = `
     vOpen = shape.w;
     vPoint = point;
     point = built;
+    // A full skirt spreads from the waist to the hem.
+    point.xz *= 1.0 + uFlare * smoothstep(0.88, 0.45, point.y);
     // A lengthened skirt clears the hips, which it now passes higher up.
     point.xz *= 1.0 + 0.16 * uLong * smoothstep(0.87, 0.77, point.y);
     point.y -= max(0.0, 0.84 - point.y) * uLong;
@@ -629,7 +632,7 @@ export async function buildFigure(
 ): Promise<Figure> {
   const slots = new Set(garments.map((g) => slotOf(g.item.category)));
   const wearing = garments.map((g) => {
-    const shape = SHAPES[g.item.category];
+    const shape = shapeOf(g.item);
     const { sleeveless, front, longSleeves } = g.fabric.cut;
     if (longSleeves && shape === "tee") return { ...g, shape: "sweater" };
     if (longSleeves && shape === "dress") return { ...g, shape: "gown" };
@@ -720,7 +723,7 @@ export async function buildFigure(
         uSoft: { value: look.pixel ? 0.001 : 0.012 },
         uCap: { value: isHair && capped ? 1 : 0 },
         uTuck: { value: tucked && slot === "top" ? 0.845 : -1 },
-        uSlim: { value: coat && ["dress", "gown", "skirt"].includes(name) ? 0.3 : 0 },
+        uSlim: { value: coat && ["dress", "slip", "gown", "skirt"].includes(name) ? 0.3 : 0 },
         uTrim: { value: name === "boots" && longLegs ? 0.13 : 9 },
         uOver: { value: under(hem) },
         // Under a jacket only the front of a top is drawn, so the jacket's hem counts behind.
@@ -742,6 +745,7 @@ export async function buildFigure(
         uFront: { value: cut?.front ?? NO_LINE },
         uRear: { value: cut?.back ?? NO_LINE },
         uLong: { value: (cut?.long ?? 0) * (name === "skirt" ? 0.8 : 0.62) },
+        uFlare: { value: coat ? 0 : (cut?.flare ?? 0) },
         uLegs: { value: new THREE.Vector3(...(cut?.legs ?? [1, 1, 1])) },
         // A skirt hangs clear of the legs.
         uLimbs: { value: SKIRTS.includes(name) ? 0 : 1 },

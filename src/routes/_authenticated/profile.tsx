@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useCurrency, useCurrencyChoice } from "@/hooks/useCurrency";
+import { UnusedPhotos } from "@/components/UnusedPhotos";
 import { CURRENCIES, symbolOf } from "@/lib/currency";
 
 export const Route = createFileRoute("/_authenticated/profile")({
@@ -171,6 +172,7 @@ function Profile() {
                 ))}
               </select>
             </label>
+            {user && <UnusedPhotos userId={user.id} />}
           </div>
         </div>
         {!DEMO && (

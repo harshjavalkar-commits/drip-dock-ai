@@ -22,6 +22,8 @@ export type Cut = {
   sleeve: number | null;
   /** Width of the trouser legs at thigh, knee and hem, compared with the shape's own. */
   legs?: [thigh: number, knee: number, hem: number];
+  /** How much wider the skirt falls than the shape's own, 0 for not at all. */
+  flare?: number;
   /** 0 is the shape's own length and 1 reaches the floor. */
   long: number;
 };
@@ -88,6 +90,11 @@ export const SHAPES: Record<string, string> = {
   Belts: "belt",
 };
 
+/** The app has no category of its own for scarves, so there the name decides. */
+export const shapeOf = (item: Garment): string | undefined =>
+  SHAPES[item.category] ??
+  (/\b(scarf|muffler|stole|dupatta|shawl)\b/i.test(item.name ?? "") ? "scarf" : undefined);
+
 /** Where the garment photo sits on each shape: half-width, bottom and top. */
 export const PRINT: Record<string, [half: number, bottom: number, top: number]> = {
   tank: [0.19, 0.67, 1.25],
@@ -143,7 +150,7 @@ const smooth = (values: number[], reach: number) =>
   });
 
 export function readFabric(image: ImageBitmap, item: Garment, clean = false): Fabric {
-  const base = SHAPES[item.category] ?? "";
+  const base = shapeOf(item) ?? "";
   const area = PRINT[base];
   // Shoes and accessories only take a colour from the photo, so a small copy is enough.
   const scale = Math.min(1, (area ? 512 : 128) / Math.max(image.width, image.height));
@@ -219,8 +226,12 @@ export function readFabric(image: ImageBitmap, item: Garment, clean = false): Fa
   if (LEG_WIDTHS[base]) cut.legs = readLegs(LEG_WIDTHS[base]);
   if (base === "skirt") cut.long = ramp(1.9, 2.7, tall / Math.max(1, waist));
 
-  // A bodice no taller than it is wide starts at the bust, not at the shoulder.
-  const bust = cut.sleeveless && base === "dress" && bodice() < 1.2;
+  if (base === "dress" || base === "skirt") cut.flare = readFlare();
+
+  // A bodice no taller than it is wide starts at the bust, not at the shoulder,
+  // unless straps lead up from it.
+  const straps = cut.sleeveless && base === "dress" && strapped();
+  const bust = cut.sleeveless && base === "dress" && !straps && bodice() < 1.2;
   const reach = bust ? 1.14 : high;
   const skip = Math.round(((high - reach) / (high - low)) * HEIGHT);
 
@@ -269,6 +280,13 @@ export function readFabric(image: ImageBitmap, item: Garment, clean = false): Fa
   // A plain back is already filled in the same colour as the sleeves and the front.
   if (!clean || recipe.kind === "stripes" || recipe.kind === "pattern")
     sheet.drawImage(toCanvas(recipe.back), WIDTH, skip, WIDTH, HEIGHT - skip);
+  const sash = slot === "full" && recipe.kind !== "pattern" ? readSash() : null;
+  if (sash) {
+    // All the way round, because a belt doesn't stop at the sides.
+    const at = (row: number) => skip + (row / tall) * (HEIGHT - skip);
+    sheet.fillStyle = sash.color;
+    sheet.fillRect(0, at(sash.from), WIDTH * 2, at(sash.to + 1) - at(sash.from));
+  }
   return { color, cloth, cut };
 
   /**
@@ -361,6 +379,57 @@ export function readFabric(image: ImageBitmap, item: Garment, clean = false): Fa
     return [upper, middling, end];
   }
 
+  /** Two strips of cloth at the top with nothing between them */
+  function strapped() {
+    const open = range(0.01, 0.1).filter((i) => {
+      const [a, b] = rows[i]!;
+      const at = (part: number) => solid(Math.round(a + (b - a) * part), top + i);
+      return !at(0.5) && !at(0.42) && !at(0.58) && wide(i) > waist * 0.3;
+    });
+    return open.length > tall * 0.04;
+  }
+
+  /** How far the hem of a dress or skirt spreads, next to the shape's own. */
+  function readFlare() {
+    const narrow = Math.min(...(base === "skirt" ? range(0, 0.15) : range(0.08, 0.5)).map(wide));
+    const spread = middle(range(0.9, 0.97).map(wide)) / Math.max(1, narrow);
+    // Never narrower than the shape's own, which already lies close to the legs.
+    return clamp(spread / (base === "skirt" ? 1.53 : 1.78) - 1, 0, 0.32);
+  }
+
+  /** A belt or sash: a narrow stripe of another colour, from side to side around the waist. */
+  function readSash(): { from: number; to: number; color: string } | null {
+    const usual = recipe!.color;
+    const stripe = (i: number): number[] | null => {
+      const [a, b] = rows[i]!;
+      const sum = [0, 0, 0];
+      let other = 0;
+      let all = 0;
+      for (let x = Math.round(a + (b - a) * 0.12); x < b - (b - a) * 0.12; x++) {
+        const at = ((top + i) * w + x) * 4;
+        all++;
+        if ([0, 1, 2].reduce((d, k) => d + Math.abs(data[at + k]! - usual[k]!), 0) < 100) continue;
+        for (let k = 0; k < 3; k++) sum[k]! += data[at + k]!;
+        other++;
+      }
+      return other > all * 0.85 ? sum.map((v) => v / other) : null;
+    };
+    let run: number[][] = [];
+    for (const i of range(0.2, 0.6)) {
+      const color = stripe(i);
+      if (color) {
+        run.push(color);
+        continue;
+      }
+      if (run.length >= Math.max(3, tall * 0.012) && run.length <= tall * 0.12) {
+        const mid = run[run.length >> 1]!;
+        return { from: i - run.length, to: i - 1, color: `rgb(${mid.map(Math.round).join(",")})` };
+      }
+      run = [];
+    }
+    return null;
+  }
+
   /** Height of a dress above its waist, compared with its width there. */
   function bodice() {
     const narrow = Math.min(...range(0.04, 0.4).map(wide));
@@ -447,6 +516,8 @@ export function readFabric(image: ImageBitmap, item: Garment, clean = false): Fa
   function readNeck() {
     if (!["tee", "dress"].includes(base)) return;
     const pixels = paint.getImageData(0, 0, WIDTH, HEIGHT).data;
+    // The picture is as wide as the skirt. Straps run over the shoulders, inside the armholes.
+    const across = straps ? 0.135 : half;
     const begins = (x: number) => {
       for (let y = 0; y < HEIGHT; y++) if (pixels[(y * WIDTH + x) * 4 + 3]! > 128) return y;
       return HEIGHT;
@@ -456,7 +527,7 @@ export function readFabric(image: ImageBitmap, item: Garment, clean = false): Fa
       // Both sides count, and the higher one wins: a hole in the cutout is not a neckline.
       const at = [-2, 0, 2].flatMap((d) =>
         [-1, 1].map((s) =>
-          begins(clamp(Math.round(WIDTH / 2 + ((s * out) / half) * (WIDTH / 2) + d), 0, WIDTH - 1)),
+          begins(clamp(Math.round(WIDTH / 2 + ((s * out) / across) * (WIDTH / 2) + d), 0, WIDTH - 1)),
         ),
       );
       return high - (Math.min(...at) / HEIGHT) * (high - low);

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { filesToRemove, photosOf } from "../../src/lib/piece-photos.ts";
+import { filesToRemove, photosOf, unusedPhotos } from "../../src/lib/piece-photos.ts";
 
 const me = "11111111-1111-4111-8111-111111111111";
 const a = `${me}/22222222-2222-4222-8222-222222222222`;
@@ -42,4 +42,24 @@ test("web addresses and other accounts' files are never touched, nor whole accou
   );
   const loose = await filesToRemove([`${me}/old.jpg`], [], async () => ["everything.jpg"]);
   assert.deepEqual(loose, [`${me}/old.jpg`]);
+});
+
+test("unused photos: only ours, only old ones, and never one that a piece uses", () => {
+  const old = "2027-01-01T10:00:00Z";
+  const now = Date.parse("2027-01-01T18:00:00Z");
+  const files = [
+    { folder: a, name: "original.jpg", createdAt: old }, // The second piece came from it.
+    { folder: a, name: "sticker.png", createdAt: old },
+    { folder: a, name: "refined-2.jpg", createdAt: old },
+    { folder: b, name: "sticker.png", createdAt: old },
+    {
+      folder: `${me}/44444444-4444-4444-8444-444444444444`,
+      name: "clean.png",
+      createdAt: "2027-01-01T17:30:00Z",
+    },
+    { folder: a, name: "something-else.txt", createdAt: old },
+    { folder: `${me}/mini-you`, name: "original.jpg", createdAt: old },
+    { folder: a, name: "clean.png", createdAt: "" },
+  ];
+  assert.deepEqual(unusedPhotos(files, [second], now), [`${a}/sticker.png`, `${a}/refined-2.jpg`]);
 });

@@ -11,6 +11,28 @@ type Photos = { [field in (typeof PHOTO_FIELDS)[number]]?: string | null };
 const OWN_FOLDER = /^[0-9a-f-]{36}\/[0-9a-f]{8}-[0-9a-f-]{27}$/i;
 const folderOf = (path: string) => path.slice(0, path.lastIndexOf("/"));
 
+/** What the app writes into a piece's folder. Anything else there isn't ours to remove. */
+const OWN_FILE = /^(original|sticker|clean|extracted|refined(-\d+)?)\.\w+$/;
+const HOUR = 3_600_000;
+export type Stored = { folder: string; name: string; createdAt: string };
+
+/**
+ * Photos that no piece uses any more, from pieces deleted before their photos went with them.
+ * Fresh files are left alone: their piece may still be on its way to the wardrobe.
+ */
+export const unusedPhotos = (stored: Stored[], pieces: Photos[], now = Date.now()): string[] => {
+  const used = new Set(pieces.flatMap((item) => PHOTO_FIELDS.map((field) => item[field])));
+  return stored
+    .filter(
+      (file) =>
+        OWN_FOLDER.test(file.folder) &&
+        OWN_FILE.test(file.name) &&
+        now - Date.parse(file.createdAt) > HOUR,
+    )
+    .map((file) => `${file.folder}/${file.name}`)
+    .filter((path) => !used.has(path));
+};
+
 /** The stored photos of a piece, leaving out anything that isn't a file in this account's folder. */
 export function photosOf(item: Photos, userId: string): string[] {
   const paths = PHOTO_FIELDS.map((field) => item[field]).filter((path) => !!path) as string[];

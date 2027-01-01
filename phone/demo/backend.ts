@@ -288,6 +288,14 @@ export async function start() {
       await keep(state);
       return { data: { path }, error: null };
     },
+    list: async (folder = "") => ({
+      data: [...state.files.keys()]
+        .filter(
+          (path) => path.startsWith(`${folder}/`) && !path.slice(folder.length + 1).includes("/"),
+        )
+        .map((path) => ({ id: path, name: path.slice(folder.length + 1) })),
+      error: null,
+    }),
     remove: async (paths: string[]) => {
       paths.forEach((path) => state.files.delete(path));
       await keep(state);

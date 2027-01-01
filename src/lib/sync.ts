@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { createOutbox, Refused, type Entry, type PlanRow, type Send } from "@/lib/outbox";
-import { filesToRemove, PHOTO_FIELDS } from "@/lib/piece-photos";
+import { filesToRemove, PHOTO_FIELDS, unusedPhotos, type Stored } from "@/lib/piece-photos";
 import { supabase } from "@/lib/supabase";
 import type { CalendarPlan, ClothingItem } from "@/lib/wardrobe";
 
@@ -74,24 +74,67 @@ async function sendWear(
   return rows.length;
 }
 
+/** The database answers with 1000 rows at most. A piece missed here would lose its photos. */
+async function everyPiecesPhotos(): Promise<Partial<ClothingItem>[]> {
+  const pieces: Partial<ClothingItem>[] = [];
+  for (let from = 0; ; from += 500) {
+    const { data, error } = await supabase
+      .from("clothing_items")
+      .select(PHOTO_FIELDS.join(","))
+      .order("id")
+      .range(from, from + 499);
+    check(error);
+    if (!data) throw new Error("No answer");
+    pieces.push(...(data as unknown as Partial<ClothingItem>[]));
+    if (data.length < 500) return pieces;
+  }
+}
+
 async function removePhotos(entry: Extract<Entry, { kind: "photos" }>): Promise<number> {
-  const { data: others, error } = await supabase
-    .from("clothing_items")
-    .select(PHOTO_FIELDS.join(","));
-  check(error);
+  const others = await everyPiecesPhotos();
   const bucket = supabase.storage.from("wardrobe");
-  const files = await filesToRemove(
-    entry.paths,
-    (others ?? []) as unknown as Partial<ClothingItem>[],
-    async (folder) => {
-      const { data, error: listError } = await bucket.list(folder);
-      if (listError) throw new Error(listError.message);
-      return data.map((file) => file.name);
-    },
-  );
+  const files = await filesToRemove(entry.paths, others, async (folder) => {
+    const { data, error: listError } = await bucket.list(folder);
+    if (listError) throw new Error(listError.message);
+    return data.map((file) => file.name);
+  });
   if (!files.length) return 0;
   const { error: removeError } = await bucket.remove(files);
   if (removeError) throw new Error(removeError.message);
+  return files.length;
+}
+
+/** Reads the account's folders and the wardrobe as they are now, and names what no piece uses. */
+export async function findUnusedPhotos(userId: string): Promise<string[]> {
+  const bucket = supabase.storage.from("wardrobe");
+  const all = async (folder: string) => {
+    const found = [];
+    for (let offset = 0; ; offset += 100) {
+      const { data, error } = await bucket.list(folder, { limit: 100, offset });
+      if (error) throw new Error(error.message);
+      found.push(...data);
+      if (data.length < 100) return found;
+    }
+  };
+  const stored: Stored[] = [];
+  // Folders come back without an id.
+  const folders = (await all(userId)).filter((entry) => !entry.id).map((entry) => entry.name);
+  for (let at = 0; at < folders.length; at += 8)
+    await Promise.all(
+      folders.slice(at, at + 8).map(async (name) => {
+        const folder = `${userId}/${name}`;
+        for (const file of await all(folder))
+          if (file.id) stored.push({ folder, name: file.name, createdAt: file.created_at ?? "" });
+      }),
+    );
+  // Read last, so a piece added in the meantime counts.
+  return unusedPhotos(stored, await everyPiecesPhotos());
+}
+export async function removeUnusedPhotos(userId: string): Promise<number> {
+  const files = await findUnusedPhotos(userId);
+  if (!files.length) return 0;
+  const { error } = await supabase.storage.from("wardrobe").remove(files);
+  if (error) throw new Error(error.message);
   return files.length;
 }
 
@@ -128,7 +171,7 @@ const outbox =
             }
           : {}),
       });
-const patience = () => (navigator.onLine ? 6000 : 400);
+const patience = () => (navigator.onLine ? 4000 : 400);
 
 export const WAITING = "Saved on this device. It syncs when you're back online.";
 

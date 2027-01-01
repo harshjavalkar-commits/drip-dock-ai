@@ -562,6 +562,28 @@ const dressBody: Sdf = (x, y, z) => {
 const dressTop = below(above(grow(torso, 0.011), 1.0), 1.4);
 const dressShape = soft(0.026, dressBody, sleeve(0.066, 0.064, 0.06, 0, -0.105, 0.005), dressTop);
 const gownShape = soft(0.026, dressBody, sleeve(0.066, 0.06, 0.052, 0.005, CUFF - 0.004), dressTop);
+/** A scarf: a soft roll around the neck, a little lower in front, and two ends hanging from it. */
+const scarfLoop: Sdf = (x, y, z) => {
+  const zz = z + 0.002;
+  const a = Math.atan2(x, zz);
+  const front = step(1.7, 0, Math.abs(a));
+  const out = Math.hypot(x, zz) - (0.092 + front * 0.026);
+  const up = y - (1.232 - front * 0.03);
+  const folds = 0.004 * Math.sin(a * 5 + up * 60);
+  return (Math.hypot(out / 0.031, up / 0.041) - 1) * 0.031 - folds;
+};
+/** Lies on whatever is worn, so it is thick enough to show over a coat. */
+const scarfEnd = (middle: number, end: number, lift: number): Sdf => {
+  const on = grow(torso, 0.05 + lift);
+  const under = grow(torso, 0.006);
+  return (x, y, z) => {
+    const side = Math.abs(x - middle - (1.15 - y) * middle * 0.35) - 0.036;
+    const fringe = 0.006 * Math.sin(x * 420) * step(end + 0.03, end, y);
+    const flat = smax(side, Math.max(y - 1.2, end - y + fringe), 0.01);
+    const ridge = 0.0025 * Math.sin((x - middle) * 190);
+    return smax(smax(on(x, y, z) - ridge, flat, 0.012), Math.max(-under(x, y, z), 0.03 - z), 0.006);
+  };
+};
 const slipShape = hem(hem(soft(0.026, dressBody, dressTop), armhole, 0.005), floorAt(0.36), 0.005);
 const slip = neckline(slipShape, 0.108, 0.026);
 const gown = neckline(hem(gownShape, floorAt(0.36), 0.005), 0.092, 0.026);
@@ -1041,6 +1063,11 @@ export const PARTS: Record<string, Part[]> = {
       ],
       0.004,
     ),
+  ],
+  scarf: [
+    part("main", scarfLoop, TOP, 0.0065),
+    part("main", scarfEnd(0.05, 0.9, 0.012), TOP, 0.0065),
+    part("main", scarfEnd(-0.04, 0.97, 0), TOP, 0.0065),
   ],
   necklace: [
     part(
