@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { Camera, Check, Loader2, RotateCw, Sparkles, Undo2, Upload as UploadIcon } from "lucide-react";
+import {
+  Camera,
+  Check,
+  Loader2,
+  RotateCw,
+  Sparkles,
+  Undo2,
+  Upload as UploadIcon,
+} from "lucide-react";
 import { toast } from "sonner";
 import { useSignedUrl } from "@/components/ItemImage";
 import { Button } from "@/components/ui/button";
@@ -125,10 +133,7 @@ function Compare({ before, after }: { before: string | null; after: string | nul
             style={{ width: ref.current?.clientWidth ?? "100%", maxWidth: "none" }}
           />
         </div>
-        <div
-          className="absolute inset-y-0 w-px bg-walnut/70"
-          style={{ left: `${pos}%` }}
-        >
+        <div className="absolute inset-y-0 w-px bg-walnut/70" style={{ left: `${pos}%` }}>
           <span className="absolute left-1/2 top-1/2 grid h-9 w-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-walnut/40 bg-background shadow-[var(--shadow-lift)]">
             <RotateCw className="h-4 w-4 text-walnut" strokeWidth={1.5} />
           </span>
@@ -178,7 +183,6 @@ function StageRail({ stage }: { stage: ProcessingStage | null }) {
     </ol>
   );
 }
-
 
 function StatusCard({
   label,
@@ -240,11 +244,7 @@ function StatusCards({ images }: { images: AtelierImages }) {
       <StatusCard
         label="Refined"
         state={REFINEMENT_LABELS[status]}
-        detail={
-          hasRefined
-            ? "Catalogue version stored"
-            : "Tap Refine garment to make one"
-        }
+        detail={hasRefined ? "Catalogue version stored" : "Tap Refine garment to make one"}
         done={hasRefined}
       />
       <StatusCard

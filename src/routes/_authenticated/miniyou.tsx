@@ -40,8 +40,14 @@ export const Route = createFileRoute("/_authenticated/miniyou")({
 });
 
 const STEPS = [
-  { title: "Take a selfie", body: "One clear, well-lit photo. Face visible, plain wall behind you." },
-  { title: "Copy the DripDock prompt", body: "One tap below — it already includes your chosen style." },
+  {
+    title: "Take a selfie",
+    body: "One clear, well-lit photo. Face visible, plain wall behind you.",
+  },
+  {
+    title: "Copy the DripDock prompt",
+    body: "One tap below — it already includes your chosen style.",
+  },
   { title: "Open ChatGPT", body: "Any image-capable chat works. Start a fresh conversation." },
   { title: "Upload selfie and prompt", body: "Attach the selfie, paste the prompt, send." },
   { title: "Generate MiniYou", body: "Save the full-body image it returns." },
@@ -159,7 +165,7 @@ function MiniYouPage() {
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start">
         <div className="rise lg:sticky lg:top-24">
           <MiniYouCard
-            path={replacing ? null : mini?.image_url ?? null}
+            path={replacing ? null : (mini?.image_url ?? null)}
             fallback={!completeness.complete}
             caption={
               hasMiniYou && !completeness.complete
@@ -199,11 +205,15 @@ function MiniYouPage() {
               <div className="min-w-0">
                 <h2 className="text-xl">MiniYou is set</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Style:{" "}
-                  {MINI_YOU_STYLES.find((s) => s.id === mini?.style)?.label ?? "Minimal 3D"}. You can
-                  replace it any time — replacements follow the same guided flow.
+                  Style: {MINI_YOU_STYLES.find((s) => s.id === mini?.style)?.label ?? "Minimal 3D"}.
+                  You can replace it any time — replacements follow the same guided flow.
                 </p>
-                <Button variant="outline" size="sm" className="mt-4" onClick={() => setReplacing(true)}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mt-4"
+                  onClick={() => setReplacing(true)}
+                >
                   Replace MiniYou
                 </Button>
               </div>

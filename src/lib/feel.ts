@@ -1,0 +1,41 @@
+import type { AnyRouter } from "@tanstack/react-router";
+import { native } from "@/lib/native";
+
+/** A light tick under the finger, on the phones and browsers that can do it. */
+export function tick() {
+  if (native?.tick) native.tick();
+  else if (typeof navigator !== "undefined" && navigator.userActivation?.hasBeenActive)
+    navigator.vibrate?.(8);
+}
+
+/** The five places in the dock. Switching between them isn't a step forward or back. */
+export const PLACES = ["/home", "/dock", "/studio", "/stylist", "/calendar"];
+
+export const PIECE = "vt-piece";
+let opened: string | null = null;
+/** Whether this tile's piece was the last one opened, so that the piece can return to it. */
+export const wasOpened = (tile: string) => opened === tile;
+/** Call when a tile is tapped: only that tile may carry the name that the browser animates. */
+export function openPiece(tile: Element) {
+  const picture = tile.querySelector("[data-tile]");
+  document.querySelectorAll(`.${PIECE}`).forEach((other) => other.classList.remove(PIECE));
+  picture?.classList.add(PIECE);
+  opened = picture?.getAttribute("data-tile") ?? null;
+}
+
+type Step = { pathname: string; state: { __TSR_index?: number } };
+/** Chooses how one page gives way to the next. See "Going from page to page" in styles.css. */
+export const pageTransition: Exclude<
+  AnyRouter["options"]["defaultViewTransition"],
+  boolean | undefined
+> = {
+  types: ({ fromLocation, toLocation, pathChanged }) => {
+    if (!fromLocation || !pathChanged) return false;
+    const from = fromLocation as Step;
+    const to = toLocation as Step;
+    if (from.pathname === "/today" || to.pathname === "/today") return ["fade"];
+    if (from.pathname.startsWith("/item/") || to.pathname.startsWith("/item/")) return ["piece"];
+    if (PLACES.includes(from.pathname) && PLACES.includes(to.pathname)) return ["place"];
+    return [(to.state.__TSR_index ?? 0) < (from.state.__TSR_index ?? 0) ? "pop" : "push"];
+  },
+};

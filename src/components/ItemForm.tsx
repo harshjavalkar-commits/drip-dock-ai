@@ -71,7 +71,8 @@ export function toFormValues(item: ClothingItem): ItemFormValues {
     image_processing_status: item.image_processing_status ?? "idle",
     image_processing_stage: item.image_processing_stage ?? null,
     image_processed_at: item.image_processed_at ?? null,
-    refinement_status: item.refinement_status ?? (item.refined_image_url ? "refined" : "not_started"),
+    refinement_status:
+      item.refinement_status ?? (item.refined_image_url ? "refined" : "not_started"),
     category: item.category,
     brand: item.brand ?? "",
     color: item.color ?? "",
@@ -220,7 +221,7 @@ export function ItemForm({
           image_processing_status: values.image_processing_status,
           image_processing_stage: values.image_processing_stage,
           image_processed_at: values.image_processed_at,
-    refinement_status: values.refinement_status,
+          refinement_status: values.refinement_status,
         }}
         onChange={(next) => onChange({ ...values, ...next })}
         userId={userId}
@@ -339,7 +340,12 @@ export function ItemForm({
         </div>
       </div>
 
-      <Button type="submit" size="lg" disabled={submitting || values.image_processing_status === "processing"} className="w-full rounded-full sm:w-auto">
+      <Button
+        type="submit"
+        size="lg"
+        disabled={submitting || values.image_processing_status === "processing"}
+        className="w-full rounded-full sm:w-auto"
+      >
         {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
         {submitLabel}
       </Button>

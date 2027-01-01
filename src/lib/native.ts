@@ -6,6 +6,8 @@ type Native = {
   openScreenSaver: () => void;
   /** Opens the real DripDock from the sample app. False when it isn't installed. */
   openDripDock?: () => boolean;
+  /** A short, light vibration, if the phone has touch feedback turned on. */
+  tick?: () => void;
 };
 declare global {
   interface ImportMetaEnv {
@@ -14,6 +16,8 @@ declare global {
   }
   interface Window {
     DripDockApp?: Native;
+    /** Called by the Android app for the back button. True when the page used it. */
+    dripdockBack?: (() => boolean) | undefined;
   }
 }
 export const native = typeof window === "undefined" ? undefined : window.DripDockApp;

@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { SERVERLESS } from "@/lib/native";
 import { useServerFn } from "@tanstack/react-start";
 import { Bookmark, Layers3, Loader2, Shuffle, Sparkles } from "lucide-react";
 import { toast } from "sonner";
+import { primaryImagePath } from "@/lib/atelier";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/hooks/useAuth";
 import { useItems, useOutfits } from "@/lib/queries";
@@ -43,6 +44,14 @@ function Stylist() {
   const [occasion, setOccasion] = useState<string>("Smart Casual");
   const [notes, setNotes] = useState("");
   const [results, setResults] = useState<GeneratedOutfit[]>([]);
+
+  // New looks land below the fold on a phone, so go to them.
+  const found = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!results.length) return;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    found.current?.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
+  }, [results]);
 
   // Works offline and without AI credits, from the details recorded on each piece.
   function matchLocally() {
@@ -115,41 +124,41 @@ function Stylist() {
     onSave?: () => void;
   }) {
     return (
-      <article className="surface rise overflow-hidden p-5 sm:p-6">
+      <article className="surface overflow-hidden p-5 sm:p-6">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
           <div className="min-w-0">
-            <h3 className="truncate text-2xl">{title}</h3>
+            <h3 className="truncate text-xl">{title}</h3>
             {score != null ? (
-              <p className="mt-1 text-xs text-muted-foreground">Compatibility {score}/100</p>
+              <p className="mt-1 text-xs text-muted-foreground">{score} out of 100 match</p>
             ) : null}
           </div>
           {onSave ? (
-            <Button variant="outline" className="shrink-0 rounded-full bg-card" onClick={onSave}>
-              <Bookmark className="mr-1.5 h-4 w-4" strokeWidth={1.5} />
+            <Button variant="outline" className="shrink-0" onClick={onSave}>
+              <Bookmark />
               Save
             </Button>
           ) : null}
         </div>
 
         {score != null ? (
-          <div className="mt-4 h-1 w-full overflow-hidden rounded-full bg-muted">
-            <div className="h-full rounded-full bg-clay" style={{ width: `${score}%` }} />
+          <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+            <div className="h-full rounded-full bg-primary" style={{ width: `${score}%` }} />
           </div>
         ) : null}
 
-        <div className="mt-5 flex gap-3 overflow-x-auto pb-1">
+        <div className="-mx-5 mt-5 flex snap-x scroll-px-5 gap-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none]">
           {itemIds.map((id) => {
             const item = byId.get(id);
             if (!item) return null;
             return (
-              <div key={id} className="w-28 shrink-0">
+              <div key={id} className="w-28 shrink-0 snap-start">
                 <ItemImage
-                  path={item.image_url}
+                  path={primaryImagePath(item)}
                   alt={item.name}
-                  className="aspect-[3/4] rounded-lg border border-border"
+                  className="aspect-[5/6] rounded-2xl"
                 />
-                <p className="mt-1.5 truncate text-xs">{item.name}</p>
-                <p className="truncate text-[11px] text-muted-foreground">{item.category}</p>
+                <p className="mt-2 truncate text-[0.8125rem] font-medium">{item.name}</p>
+                <p className="truncate text-xs text-muted-foreground">{item.category}</p>
               </div>
             );
           })}
@@ -158,13 +167,13 @@ function Stylist() {
         <Link
           to="/studio"
           search={outfitId ? { outfit: outfitId } : { items: itemIds.join(",") }}
-          className="mt-4 inline-flex min-h-10 items-center gap-2 text-sm underline underline-offset-4"
+          className="press mt-3 inline-flex min-h-11 items-center gap-2 text-[0.9375rem] font-semibold text-primary"
         >
-          <Layers3 size={15} strokeWidth={1.5} /> Edit in Studio
+          <Layers3 size={17} /> Edit in Studio
         </Link>
 
         {explanation ? (
-          <p className="mt-5 border-t border-border pt-4 text-sm leading-relaxed text-muted-foreground">
+          <p className="mt-2 border-t pt-4 text-[0.9375rem] leading-relaxed text-muted-foreground">
             {explanation}
           </p>
         ) : null}
@@ -174,25 +183,17 @@ function Stylist() {
 
   return (
     <>
-      <PageHeader
-        eyebrow="Stylist"
-        title="What should I wear?"
-        description="Outfits composed strictly from pieces already in your dock."
-      />
+      <PageHeader title="What should I wear?" description="Only from clothes you own." />
 
       <section className="surface mb-10 p-5 sm:p-6">
         <span className="eyebrow">Occasion</span>
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="-mx-5 mt-2.5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
           {OCCASIONS.map((option) => (
             <button
               key={option}
+              aria-pressed={occasion === option}
               onClick={() => setOccasion(option)}
-              className={cn(
-                "rounded-full border px-3.5 py-1.5 text-xs transition-colors",
-                occasion === option
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border bg-card text-muted-foreground hover:text-foreground",
-              )}
+              className="chip"
             >
               {option}
             </button>
@@ -202,13 +203,14 @@ function Stylist() {
           value={notes}
           maxLength={300}
           onChange={(e) => setNotes(e.target.value)}
-          placeholder="Optional: dinner outdoors, chilly evening, want to look sharp but relaxed."
-          className="mt-5 min-h-20 rounded-lg bg-card"
+          aria-label="Anything else"
+          placeholder="Anything else? Dinner outdoors, chilly evening…"
+          className="mt-4 min-h-20"
         />
         {!SERVERLESS && (
           <Button
             size="lg"
-            className="mt-5 w-full rounded-full sm:w-auto"
+            className="mt-4 w-full sm:w-auto"
             disabled={run.isPending || items.length < 2}
             onClick={() => run.mutate()}
           >
@@ -222,13 +224,12 @@ function Stylist() {
         )}
         <Button
           size="lg"
-          variant="outline"
-          className="mt-3 w-full rounded-full bg-card sm:ml-2 sm:mt-5 sm:w-auto"
+          variant={SERVERLESS ? "default" : "outline"}
+          className={cn("w-full sm:w-auto", SERVERLESS ? "mt-4" : "mt-2.5 sm:ml-2 sm:mt-4")}
           disabled={run.isPending || items.length < 2}
           onClick={matchLocally}
         >
-          <Shuffle className="mr-2 h-4 w-4" strokeWidth={1.5} />
-          Quick match, no AI
+          <Shuffle /> Quick match, no AI
         </Button>
         {items.length < 2 ? (
           <p className="mt-3 text-xs text-muted-foreground">
@@ -238,8 +239,8 @@ function Stylist() {
       </section>
 
       {results.length > 0 ? (
-        <section className="mb-12 space-y-5">
-          <h2 className="text-2xl">Suggestions</h2>
+        <section ref={found} className="stagger mb-10 scroll-mt-(--bar) space-y-4">
+          <h2 className="text-[1.375rem]">Suggestions</h2>
           {results.map((outfit, index) => (
             <OutfitCard
               key={`${outfit.title}-${index}`}
@@ -254,8 +255,8 @@ function Stylist() {
       ) : null}
 
       {saved.length > 0 ? (
-        <section className="space-y-5">
-          <h2 className="text-2xl">Saved outfits</h2>
+        <section className="space-y-4">
+          <h2 className="text-[1.375rem]">Saved outfits</h2>
           {saved.map((outfit) => (
             <OutfitCard
               key={outfit.id}

@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { LogOut } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { toast } from "sonner";
+import { DEMO } from "@/lib/native";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/hooks/useAuth";
 import { useItems } from "@/lib/queries";
@@ -73,6 +74,7 @@ function Profile() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["profile"] });
+      queryClient.invalidateQueries({ queryKey: ["profile-name"] });
       toast.success("Profile saved");
     },
     onError: (error: Error) => toast.error("Couldn't save", { description: error.message }),
@@ -85,84 +87,78 @@ function Profile() {
     navigate({ to: "/auth", replace: true });
   }
 
+  const changed =
+    displayName.trim() !== (profile?.display_name ?? "") ||
+    styleNotes.trim() !== (profile?.style_notes ?? "");
   const value = items.reduce((sum, item) => sum + Number(item.purchase_price ?? 0), 0);
 
   return (
     <>
-      <PageHeader
-        eyebrow="Profile"
-        title="Your account"
-        description={user?.email ?? ""}
-        action={
-          <Button variant="outline" className="rounded-full bg-card" onClick={signOut}>
-            <LogOut className="mr-1.5 h-4 w-4" strokeWidth={1.5} />
-            Sign out
-          </Button>
-        }
-      />
+      <PageHeader title={displayName || "Your account"} description={user?.email ?? ""} />
 
-      <nav aria-label="More wardrobe tools" className="mb-6 flex flex-wrap gap-2 lg:hidden">
+      <nav aria-label="More wardrobe tools" className="rows mb-6 lg:hidden">
         {MORE_NAV.map((item) => (
-          <Link
-            key={item.to}
-            to={item.to}
-            className="rounded-full border bg-card px-4 py-3 text-sm"
-          >
-            {item.label}
+          <Link key={item.to} to={item.to} className="row font-medium">
+            <item.icon className="size-5.5 text-primary" strokeWidth={1.7} />
+            <span className="flex-1">{item.label}</span>
+            <ChevronRight className="size-5 text-muted-foreground/70" aria-hidden />
           </Link>
         ))}
       </nav>
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:items-start">
         <section className="surface space-y-4 p-5 sm:p-6">
-          <div className="space-y-1.5">
-            <Label>Display name</Label>
+          <div className="space-y-2">
+            <Label htmlFor="display-name">Display name</Label>
             <Input
+              id="display-name"
               value={displayName}
               maxLength={80}
+              autoComplete="given-name"
               onChange={(e) => setDisplayName(e.target.value)}
-              className="bg-card"
             />
           </div>
-          <div className="space-y-1.5">
-            <Label>Style notes</Label>
+          <div className="space-y-2">
+            <Label htmlFor="style-notes">Style notes</Label>
             <Textarea
+              id="style-notes"
               value={styleNotes}
               maxLength={500}
               onChange={(e) => setStyleNotes(e.target.value)}
               placeholder="Neutral palette, relaxed tailoring, no logos."
-              className="min-h-28 bg-card"
+              className="min-h-28"
             />
           </div>
           <Button
-            className="w-full rounded-full sm:w-auto"
-            disabled={save.isPending}
+            className="h-12 w-full sm:w-auto"
+            disabled={save.isPending || !changed}
             onClick={() => save.mutate()}
           >
             Save profile
           </Button>
         </section>
 
-        <section className="surface p-5 sm:p-6">
-          <span className="eyebrow">At a glance</span>
-          <dl className="mt-4 space-y-3 text-sm">
-            <div className="flex items-center justify-between">
-              <dt className="text-muted-foreground">Pieces owned</dt>
-              <dd>{items.length}</dd>
+        <dl className="rows">
+          {(
+            [
+              ["Pieces owned", items.length],
+              ["Wardrobe value", currency(value)],
+              ["Favourites", items.filter((item) => item.favorite).length],
+              ["Total wears", items.reduce((sum, item) => sum + item.wear_count, 0)],
+            ] as const
+          ).map(([label, count]) => (
+            <div key={label} className="flex justify-between px-4 py-3.5 text-[0.9375rem]">
+              <dt className="text-muted-foreground">{label}</dt>
+              <dd className="font-semibold tabular-nums">{count}</dd>
             </div>
-            <div className="flex items-center justify-between">
-              <dt className="text-muted-foreground">Wardrobe value</dt>
-              <dd>{currency(value)}</dd>
-            </div>
-            <div className="flex items-center justify-between">
-              <dt className="text-muted-foreground">Favorites</dt>
-              <dd>{items.filter((item) => item.favorite).length}</dd>
-            </div>
-            <div className="flex items-center justify-between">
-              <dt className="text-muted-foreground">Total wears</dt>
-              <dd>{items.reduce((sum, item) => sum + item.wear_count, 0)}</dd>
-            </div>
-          </dl>
-        </section>
+          ))}
+        </dl>
+        {!DEMO && (
+          <div className="rows lg:hidden">
+            <button className="row justify-center font-medium text-destructive" onClick={signOut}>
+              Sign out
+            </button>
+          </div>
+        )}
       </div>
     </>
   );

@@ -783,6 +783,11 @@ const HEAD = 1;
 /** The bare feet are the fourth piece of the body file. */
 const FOOT = 3;
 
+/** How long a flick takes to lose about two thirds of its speed, in milliseconds. */
+const SETTLE = 420;
+/** Faster than this the figure is only a blur. */
+const MAX_SPIN = 0.022;
+
 /** Runs the figure on a canvas. Slow turning, capped frame rate, still while hidden. */
 export class FigureStage {
   private renderer: THREE.WebGLRenderer;
@@ -796,6 +801,10 @@ export class FigureStage {
   private observer: ResizeObserver;
   private held = false;
   private angle = 0.42;
+  /** Radians per millisecond left from a flick, on top of the slow turn. */
+  private spin = 0;
+  private seen = true;
+  private watch: IntersectionObserver;
   private readonly still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   constructor(
@@ -809,10 +818,13 @@ export class FigureStage {
     canvas.addEventListener("webglcontextlost", onFail);
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(canvas.parentElement!);
+    // Nothing is drawn while the figure is scrolled away. That keeps scrolling light on old phones.
+    this.watch = new IntersectionObserver(([entry]) => (this.seen = entry!.isIntersecting));
+    this.watch.observe(canvas.parentElement!);
     this.frame = requestAnimationFrame(this.tick);
   }
 
-  async dress(garments: { item: Garment; fabric: Fabric }[], look: FigureLook) {
+  async dress(garments: { item: Garment; fabric: Fabric }[], look: FigureLook, twirl = false) {
     const request = ++this.request;
     try {
       const next = await buildFigure(garments, look);
@@ -821,6 +833,8 @@ export class FigureStage {
       if (this.figure) {
         this.scene.remove(this.figure.root);
         this.figure.dispose();
+        // A new outfit arrives with a twirl, which ends about one turn further on.
+        if (twirl && !this.still && !this.held) this.spin = (Math.PI * 2) / SETTLE;
       }
       this.figure = next;
       this.scene.add(next.root);
@@ -834,8 +848,10 @@ export class FigureStage {
     this.angle += radians;
     if (this.still) this.draw();
   }
-  hold(held: boolean) {
+  /** While held, the figure follows the finger alone. Let go, it keeps the speed it was given. */
+  hold(held: boolean, speed = 0) {
     this.held = held;
+    this.spin = held || this.still ? 0 : Math.max(-MAX_SPIN, Math.min(MAX_SPIN, speed));
   }
 
   private resize() {
@@ -855,12 +871,20 @@ export class FigureStage {
   private tick = (now: number) => {
     this.frame = requestAnimationFrame(this.tick);
     const elapsed = now - this.last;
-    if (this.still || elapsed < 32) return;
+    // Half the frames are enough for the slow turn. A finger or a flick gets all of them.
+    const lively = this.held || Math.abs(this.spin) > 0.0006;
+    if (this.still || !this.seen || (!lively && elapsed < 32)) return;
     this.last = now;
     this.clock += Math.min(elapsed, 100);
     // Lingers a little on the front, where the clothes are.
-    if (!this.held)
-      this.angle += Math.min(elapsed, 100) * (0.00046 - 0.00016 * Math.cos(this.angle));
+    if (!this.held) {
+      const step = Math.min(elapsed, 100);
+      this.angle += step * (0.00046 - 0.00016 * Math.cos(this.angle));
+      // Speed fades evenly with time, whatever the frame rate.
+      const left = this.spin * Math.exp(-step / SETTLE);
+      this.angle += (this.spin - left) * SETTLE;
+      this.spin = Math.abs(left) < 0.00002 ? 0 : left;
+    }
     this.draw();
   };
 
@@ -876,6 +900,7 @@ export class FigureStage {
     this.request++;
     cancelAnimationFrame(this.frame);
     this.observer.disconnect();
+    this.watch.disconnect();
     this.figure?.dispose();
     this.renderer.dispose();
   }

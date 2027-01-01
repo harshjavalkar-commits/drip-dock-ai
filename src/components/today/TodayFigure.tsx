@@ -44,6 +44,9 @@ export default function TodayFigure({
   const canvas = useRef<HTMLCanvasElement>(null);
   const stage = useRef<FigureStage | null>(null);
   const [failed, setFailed] = useState(false);
+  const [drawn, setDrawn] = useState(false);
+  const worn = useRef(items);
+  const drag = useRef({ x: 0, at: 0, speed: 0 });
   const { data: fabrics } = useQuery({
     queryKey: ["fabrics", items.map((i) => [i.id, stickerPath(i), i.color, i.category])],
     staleTime: Infinity,
@@ -63,10 +66,15 @@ export default function TodayFigure({
   }, [look.pixel]);
   useEffect(() => {
     if (fabrics)
-      void stage.current?.dress(
-        items.map((item, i) => ({ item, fabric: fabrics[i]! })),
-        look,
-      );
+      void stage.current
+        ?.dress(
+          items.map((item, i) => ({ item, fabric: fabrics[i]! })),
+          look,
+          worn.current !== items,
+        )
+        .then(() => setDrawn(true));
+    // A new look for the same outfit, such as another hair colour, comes without the twirl.
+    worn.current = items;
   }, [items, fabrics, look]);
 
   if (failed)
@@ -85,20 +93,31 @@ export default function TodayFigure({
       role="img"
       aria-label={`Character wearing ${items.map((i) => i.name).join(", ")}`}
       onPointerDown={(e) => {
+        if (!e.isPrimary) return; // A second finger would make it jump.
         e.currentTarget.setPointerCapture(e.pointerId);
+        drag.current = { x: e.clientX, at: e.timeStamp, speed: 0 };
         stage.current?.hold(true);
       }}
       onPointerMove={(e) => {
-        if (e.currentTarget.hasPointerCapture(e.pointerId))
-          stage.current?.turn(e.movementX * 0.012);
+        if (!e.isPrimary || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
+        const last = drag.current;
+        const turned = (e.clientX - last.x) * 0.012;
+        const now = turned / Math.max(e.timeStamp - last.at, 4);
+        // Averaged over the last few moves, because a single one is jumpy.
+        drag.current = { x: e.clientX, at: e.timeStamp, speed: last.speed * 0.6 + now * 0.4 };
+        stage.current?.turn(turned);
       }}
-      onLostPointerCapture={() => stage.current?.hold(false)}
+      onLostPointerCapture={(e) => {
+        // A finger that rested before lifting throws nothing.
+        const rested = e.timeStamp - drag.current.at > 60;
+        stage.current?.hold(false, rested ? 0 : drag.current.speed);
+      }}
     >
       <canvas
         key={String(look.pixel)} // Edge smoothing is fixed when a canvas is created.
         ref={canvas}
-        className="absolute inset-0"
-        style={{ imageRendering: look.pixel ? "pixelated" : "auto" }}
+        className="absolute inset-0 transition-opacity duration-300"
+        style={{ imageRendering: look.pixel ? "pixelated" : "auto", opacity: drawn ? 1 : 0 }}
       />
     </div>
   );

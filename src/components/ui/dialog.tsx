@@ -3,78 +3,130 @@
 import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
+import { Drawer } from "vaul";
 
+import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 
-const Dialog = DialogPrimitive.Root;
+/**
+ * A centred window on a large screen. On a phone it is a sheet that comes up from the bottom, and
+ * that a finger can hold, pull down or throw away. Both are the same Radix dialog underneath, so
+ * titles, triggers, focus and Escape work alike.
+ */
+const Sheet = React.createContext(false);
+
+function Dialog({
+  children,
+  ...props
+}: Pick<
+  React.ComponentProps<typeof DialogPrimitive.Root>,
+  "open" | "defaultOpen" | "onOpenChange" | "children"
+>) {
+  const phone = useIsMobile();
+  return (
+    <Sheet.Provider value={phone}>
+      {phone ? (
+        <Drawer.Root {...props} shouldScaleBackground={false}>
+          {children}
+        </Drawer.Root>
+      ) : (
+        <DialogPrimitive.Root {...props}>{children}</DialogPrimitive.Root>
+      )}
+    </Sheet.Provider>
+  );
+}
 
 const DialogTrigger = DialogPrimitive.Trigger;
-
 const DialogPortal = DialogPrimitive.Portal;
-
 const DialogClose = DialogPrimitive.Close;
 
-const DialogOverlay = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Overlay>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay>
->(({ className, ...props }, ref) => (
+const SHADE = "fixed inset-0 z-50 bg-[oklch(0.2_0.02_165/0.4)]";
+const DialogOverlay = ({ className }: { className?: string }) => (
   <DialogPrimitive.Overlay
-    ref={ref}
     className={cn(
-      "fixed inset-0 z-50 bg-black/80  data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
+      SHADE,
+      "duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
       className,
     )}
-    {...props}
   />
-));
-DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
+);
+
+const CloseButton = () => (
+  <DialogPrimitive.Close
+    data-vaul-no-drag
+    className="press absolute right-3.5 top-3.5 z-10 grid size-9 cursor-pointer place-items-center rounded-full bg-muted text-muted-foreground before:absolute before:-inset-1.5"
+  >
+    <X className="size-4.5" strokeWidth={2.25} />
+    <span className="sr-only">Close</span>
+  </DialogPrimitive.Close>
+);
 
 const DialogContent = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Content>,
+  HTMLDivElement,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, ...props }, ref) => (
-  <DialogPortal>
-    <DialogOverlay />
-    <DialogPrimitive.Content
-      ref={ref}
-      className={cn(
-        "fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 border bg-background p-6 shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:rounded-lg",
-        className,
-      )}
-      {...props}
-    >
-      {children}
-      <DialogPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background cursor-pointer transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground">
-        <X className="h-4 w-4" />
-        <span className="sr-only">Close</span>
-      </DialogPrimitive.Close>
-    </DialogPrimitive.Content>
-  </DialogPortal>
-));
-DialogContent.displayName = DialogPrimitive.Content.displayName;
+>(({ className, children, ...props }, ref) => {
+  if (React.useContext(Sheet))
+    return (
+      <Drawer.Portal>
+        <Drawer.Overlay className={SHADE} />
+        <Drawer.Content
+          ref={ref}
+          className="fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col rounded-t-[1.75rem] bg-card outline-none"
+          {...props}
+        >
+          <div
+            aria-hidden
+            className="mx-auto mt-2.5 h-[5px] w-9 shrink-0 rounded-full bg-foreground/15"
+          />
+          <CloseButton />
+          <div
+            className={cn(
+              "grid min-h-0 flex-1 gap-5 overflow-y-auto overscroll-contain px-5 pt-3",
+              className,
+              // The sheet sets the height itself; a second limit inside it would cut the end off.
+              "max-h-none max-w-none pb-[calc(var(--inset-bottom)+1.5rem)]",
+            )}
+          >
+            {children}
+          </div>
+        </Drawer.Content>
+      </Drawer.Portal>
+    );
+  return (
+    <DialogPortal>
+      <DialogOverlay />
+      <DialogPrimitive.Content
+        ref={ref}
+        className={cn(
+          "fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-5 rounded-3xl bg-card p-7 shadow-[var(--shadow-lift)] outline-none duration-250 ease-out data-[state=closed]:duration-150 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-[0.96] data-[state=open]:zoom-in-[0.96]",
+          className,
+        )}
+        {...props}
+      >
+        {children}
+        <CloseButton />
+      </DialogPrimitive.Content>
+    </DialogPortal>
+  );
+});
+DialogContent.displayName = "DialogContent";
 
 const DialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div className={cn("flex flex-col space-y-1.5 text-center sm:text-left", className)} {...props} />
+  <div className={cn("flex flex-col gap-1.5", className)} {...props} />
 );
-DialogHeader.displayName = "DialogHeader";
 
 const DialogFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
-    className={cn("flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2", className)}
+    className={cn("flex flex-col-reverse gap-2 sm:flex-row sm:justify-end", className)}
     {...props}
   />
 );
-DialogFooter.displayName = "DialogFooter";
 
 const DialogTitle = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Title>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title>
 >(({ className, ...props }, ref) => (
-  <DialogPrimitive.Title
-    ref={ref}
-    className={cn("text-lg font-semibold leading-none tracking-tight", className)}
-    {...props}
-  />
+  <DialogPrimitive.Title ref={ref} className={cn("pr-12 text-2xl", className)} {...props} />
 ));
 DialogTitle.displayName = DialogPrimitive.Title.displayName;
 
@@ -84,7 +136,7 @@ const DialogDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Description
     ref={ref}
-    className={cn("text-sm text-muted-foreground", className)}
+    className={cn("text-[0.9375rem] leading-normal text-muted-foreground", className)}
     {...props}
   />
 ));

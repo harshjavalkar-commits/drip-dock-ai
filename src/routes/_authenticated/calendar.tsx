@@ -1,25 +1,21 @@
 import { useMemo, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { primaryImagePath } from "@/lib/atelier";
+import { tick } from "@/lib/feel";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/hooks/useAuth";
 import { localDate } from "@/lib/lookbook";
 import { logWears } from "@/lib/outfits";
 import { useItems, useOutfits, usePlans } from "@/lib/queries";
 import { PageHeader } from "@/components/AppShell";
+import { GarmentSticker } from "@/components/LookBoard";
 import { ItemImage } from "@/components/ItemImage";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { OCCASIONS } from "@/lib/wardrobe";
 import { cn } from "@/lib/utils";
 
@@ -49,6 +45,8 @@ function monthMatrix(anchor: Date) {
   return days;
 }
 
+const monthOf = (date: Date) => date.getFullYear() * 12 + date.getMonth();
+
 function CalendarPage() {
   const { user } = useAuth();
   const { data: plans = [] } = usePlans();
@@ -61,6 +59,14 @@ function CalendarPage() {
   const [title, setTitle] = useState("");
   const [occasion, setOccasion] = useState("Casual");
   const [outfitId, setOutfitId] = useState("none");
+
+  // Which way the month went, so that the new one comes in from that side.
+  const [way, setWay] = useState(0);
+  const month = monthOf(anchor);
+  const turn = (to: Date) => {
+    setWay(Math.sign(monthOf(to) - month));
+    setAnchor(to);
+  };
 
   const byId = new Map(items.map((item) => [item.id, item]));
   const days = useMemo(() => monthMatrix(anchor), [anchor]);
@@ -86,6 +92,7 @@ function CalendarPage() {
     onSuccess: () => {
       invalidate();
       setTitle("");
+      setOutfitId("none");
       toast.success("Day planned");
     },
     onError: (error: Error) => toast.error("Couldn't plan", { description: error.message }),
@@ -122,46 +129,59 @@ function CalendarPage() {
 
   return (
     <>
-      <PageHeader
-        eyebrow="Planner"
-        title="Plan the week"
-        description="Assign saved outfits to dates so mornings stay effortless."
-      />
+      <PageHeader title="Planner" />
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         <section className="surface p-4 sm:p-6">
           <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4">
-            <h2 className="truncate text-2xl">
+            <h2 key={month} className="fade truncate text-xl">
               {anchor.toLocaleDateString(undefined, { month: "long", year: "numeric" })}
             </h2>
-            <div className="flex shrink-0 gap-1">
+            <div className="-mr-2 flex shrink-0 items-center">
+              {(month !== monthOf(new Date()) || selected !== localDate()) && (
+                <Button
+                  variant="ghost"
+                  className="fade px-3 text-primary"
+                  onClick={() => {
+                    turn(new Date());
+                    setSelected(localDate());
+                  }}
+                >
+                  Today
+                </Button>
+              )}
               <Button
-                variant="outline"
+                variant="ghost"
                 size="icon"
-                className="rounded-full bg-card"
                 aria-label="Previous month"
-                onClick={() => setAnchor(new Date(anchor.getFullYear(), anchor.getMonth() - 1, 1))}
+                onClick={() => turn(new Date(anchor.getFullYear(), anchor.getMonth() - 1, 1))}
               >
-                <ChevronLeft className="h-4 w-4" strokeWidth={1.5} />
+                <ChevronLeft className="size-5!" strokeWidth={2} />
               </Button>
               <Button
-                variant="outline"
+                variant="ghost"
                 size="icon"
-                className="rounded-full bg-card"
                 aria-label="Next month"
-                onClick={() => setAnchor(new Date(anchor.getFullYear(), anchor.getMonth() + 1, 1))}
+                onClick={() => turn(new Date(anchor.getFullYear(), anchor.getMonth() + 1, 1))}
               >
-                <ChevronRight className="h-4 w-4" strokeWidth={1.5} />
+                <ChevronRight className="size-5!" strokeWidth={2} />
               </Button>
             </div>
           </header>
 
-          <div className="mt-6 grid grid-cols-7 gap-1 text-center text-[10px] tracking-wide text-muted-foreground uppercase">
+          <div className="mt-4 grid grid-cols-7 gap-1 text-center text-xs font-medium text-muted-foreground">
             {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
               <span key={day}>{day}</span>
             ))}
           </div>
-          <div className="mt-2 grid grid-cols-7 gap-1">
+          <div
+            key={month}
+            className={cn(
+              "mt-1.5 grid grid-cols-7 gap-1 duration-250 ease-out animate-in fade-in-0",
+              way > 0 && "slide-in-from-right-6",
+              way < 0 && "slide-in-from-left-6",
+            )}
+          >
             {days.map((day, index) => {
               if (!day) return <span key={`empty-${index}`} />;
               const key = localDate(day);
@@ -169,18 +189,25 @@ function CalendarPage() {
               return (
                 <button
                   key={key}
-                  onClick={() => setSelected(key)}
+                  onClick={() => {
+                    tick();
+                    setSelected(key);
+                  }}
+                  aria-pressed={key === selected}
+                  aria-current={key === localDate() ? "date" : undefined}
                   className={cn(
-                    "flex aspect-square flex-col items-center justify-center rounded-lg border text-sm transition-colors",
+                    "press relative flex aspect-square max-h-13 items-center justify-center justify-self-stretch rounded-2xl text-base font-medium tabular-nums",
                     key === selected
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : "border-transparent hover:bg-accent",
+                      ? "bg-primary text-primary-foreground"
+                      : key === localDate()
+                        ? "bg-sun text-sun-foreground"
+                        : "hover:bg-accent",
                   )}
                 >
                   {day.getDate()}
                   <span
                     className={cn(
-                      "mt-1 h-1 w-1 rounded-full",
+                      "absolute bottom-1.5 size-1.5 rounded-full",
                       planned ? "bg-clay" : "bg-transparent",
                     )}
                   />
@@ -190,110 +217,134 @@ function CalendarPage() {
           </div>
         </section>
 
-        <section className="surface p-5 sm:p-6">
-          <span className="eyebrow">
+        <section key={selected} className="fade">
+          <h2 className="text-xl">
             {new Date(`${selected}T00:00:00`).toLocaleDateString(undefined, {
               weekday: "long",
               day: "numeric",
               month: "long",
             })}
-          </span>
+          </h2>
 
           {selectedPlan ? (
-            <div className="mt-4 rounded-lg border border-border p-4">
+            <div className="surface mt-3 p-5">
               <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
                 <div className="min-w-0">
-                  <h3 className="truncate text-lg">{selectedPlan.title}</h3>
-                  <p className="text-xs text-muted-foreground">{selectedPlan.occasion}</p>
+                  <h3 className="truncate text-lg font-semibold">{selectedPlan.title}</h3>
+                  <p className="text-sm text-muted-foreground">{selectedPlan.occasion}</p>
                 </div>
                 <button
                   onClick={() => remove.mutate(selectedPlan.id)}
-                  className="shrink-0 rounded-full p-2 text-muted-foreground transition-colors hover:text-destructive"
+                  className="press -mr-2 -mt-2 grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground hover:text-destructive"
                   aria-label="Remove plan"
                 >
-                  <Trash2 className="h-4 w-4" strokeWidth={1.5} />
+                  <Trash2 className="size-5" strokeWidth={1.7} />
                 </button>
               </div>
-              <div className="mt-3 flex gap-2 overflow-x-auto">
+              <div className="mt-4 flex gap-2.5 overflow-x-auto [scrollbar-width:none]">
                 {selectedPlan.item_ids.map((id) => {
                   const item = byId.get(id);
                   if (!item) return null;
                   return (
                     <ItemImage
                       key={id}
-                      path={item.image_url}
+                      path={primaryImagePath(item)}
                       alt={item.name}
-                      className="h-20 w-16 shrink-0 rounded-md border border-border"
+                      className="h-26 w-22 shrink-0 rounded-2xl"
                     />
                   );
                 })}
               </div>
               {selectedPlan.item_ids.length > 0 && selected <= localDate() ? (
                 <Button
-                  variant="outline"
-                  className="mt-4 w-full rounded-full bg-card"
+                  className="mt-5 h-12 w-full"
                   disabled={wore.isPending}
                   onClick={() => wore.mutate(selectedPlan.item_ids)}
                 >
-                  <Check className="mr-1.5 h-4 w-4" strokeWidth={1.5} />I wore this
+                  <Check /> I wore this
                 </Button>
               ) : null}
             </div>
           ) : (
-            <div className="mt-4 space-y-4">
-              <div className="space-y-1.5">
-                <Label>Label</Label>
+            <div className="surface mt-3 space-y-5 p-5">
+              {outfits.length > 0 ? (
+                <div role="radiogroup" aria-label="Saved look">
+                  <span className="eyebrow">Wear a saved look</span>
+                  <div className="-mx-5 mt-2.5 flex snap-x scroll-px-5 gap-2.5 overflow-x-auto px-5 pb-1 [scrollbar-width:none]">
+                    {outfits.map((outfit) => {
+                      const on = outfit.id === outfitId;
+                      return (
+                        <button
+                          key={outfit.id}
+                          role="radio"
+                          aria-checked={on}
+                          aria-label={outfit.title}
+                          onClick={() => setOutfitId(on ? "none" : outfit.id)}
+                          className={cn(
+                            "press w-34 shrink-0 snap-start rounded-2xl bg-muted p-2.5 text-left ring-2 ring-inset",
+                            on ? "bg-accent ring-primary" : "ring-transparent",
+                          )}
+                        >
+                          <span className="flex h-22 gap-1">
+                            {outfit.item_ids.slice(0, 3).map((id) => {
+                              const item = byId.get(id);
+                              return item ? (
+                                <span key={id} className="min-w-0 flex-1">
+                                  <GarmentSticker item={item} />
+                                </span>
+                              ) : null;
+                            })}
+                          </span>
+                          <span className="mt-2 flex items-center gap-1 text-[0.8125rem] font-medium">
+                            <span className="min-w-0 flex-1 truncate">{outfit.title}</span>
+                            {on && <Check size={15} className="pop shrink-0 text-primary" />}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : (
+                <p className="text-[0.9375rem] leading-relaxed text-muted-foreground">
+                  Looks you save in the{" "}
+                  <Link to="/studio" className="font-medium text-primary underline">
+                    Studio
+                  </Link>{" "}
+                  show up here, ready for a day.
+                </p>
+              )}
+              <div>
+                <span className="eyebrow">Occasion</span>
+                <div className="-mx-5 mt-2.5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none]">
+                  {OCCASIONS.map((option) => (
+                    <button
+                      key={option}
+                      aria-pressed={occasion === option}
+                      onClick={() => setOccasion(option)}
+                      className="chip"
+                    >
+                      {option}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="plan-name">What is it for? (optional)</Label>
                 <Input
+                  id="plan-name"
                   value={title}
                   maxLength={80}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="Client meeting"
-                  className="bg-card"
                 />
               </div>
-              <div className="space-y-1.5">
-                <Label>Occasion</Label>
-                <Select value={occasion} onValueChange={setOccasion}>
-                  <SelectTrigger className="bg-card">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {OCCASIONS.map((option) => (
-                      <SelectItem key={option} value={option}>
-                        {option}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label>Saved outfit</Label>
-                <Select value={outfitId} onValueChange={setOutfitId}>
-                  <SelectTrigger className="bg-card">
-                    <SelectValue placeholder="None" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">None</SelectItem>
-                    {outfits.map((outfit) => (
-                      <SelectItem key={outfit.id} value={outfit.id}>
-                        {outfit.title}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
               <Button
-                className="w-full rounded-full"
+                className="h-12 w-full"
                 disabled={save.isPending}
                 onClick={() => save.mutate()}
               >
                 Plan this day
               </Button>
-              {outfits.length === 0 ? (
-                <p className="text-xs text-muted-foreground">
-                  Save a look in the Studio to attach the actual pieces.
-                </p>
-              ) : null}
             </div>
           )}
         </section>

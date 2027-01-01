@@ -1,15 +1,22 @@
 import { QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
+import { pageTransition } from "./lib/feel";
 import { routeTree } from "./routeTree.gen";
 
 export const getRouter = () => {
-  const queryClient = new QueryClient();
+  const queryClient = new QueryClient({
+    // Going back and forth must not ask the server for the same wardrobe each time. Every change
+    // made in the app refreshes what it touched, whatever its age.
+    defaultOptions: { queries: { staleTime: 20_000 } },
+  });
 
   const router = createRouter({
     routeTree,
     context: { queryClient },
     scrollRestoration: true,
+    defaultPreload: "intent",
     defaultPreloadStaleTime: 0,
+    defaultViewTransition: pageTransition,
   });
 
   return router;
