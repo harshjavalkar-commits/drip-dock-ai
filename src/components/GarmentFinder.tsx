@@ -34,8 +34,9 @@ import { saveSticker, validatePhoto } from "@/lib/stickers";
 import { DEMO } from "@/lib/native";
 import { supabase } from "@/lib/supabase";
 
-/** Pieces redrawn at the same time. */
+/** Pieces redrawn at the same time. Naming one is quick, so more of those go together. */
 const AT_ONCE = 2;
+const LOOKS_AT_ONCE = 5;
 
 type Owned = { category: string; color: string | null; pattern: string | null; name: string };
 
@@ -132,9 +133,12 @@ export function GarmentFinder({
     !p.look &&
     !toClean(p) &&
     p.shop?.state !== "working";
-  const working = pieces.filter((p) => p.shop?.state === "working" || p.look === "working").length;
-  const next =
-    !saving && working < AT_ONCE ? pieces.find((p) => toClean(p) || toName(p)) : undefined;
+  const working = pieces.filter((p) => p.shop?.state === "working").length;
+  const looking = pieces.filter((p) => p.look === "working").length;
+  const next = saving
+    ? undefined
+    : ((looking < LOOKS_AT_ONCE ? pieces.find(toName) : undefined) ??
+      (working < AT_ONCE ? pieces.find(toClean) : undefined));
   useEffect(() => {
     if (next) void (toClean(next) ? clean(next) : look(next));
   });

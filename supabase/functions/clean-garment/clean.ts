@@ -36,6 +36,7 @@ export const TYPES = [
   "Caps",
   "Bags",
   "Belts",
+  "Other accessories",
 ];
 
 export type Hint = { type: string; color: string | null };
@@ -50,13 +51,30 @@ const words = (value: unknown, most: number) =>
         .slice(0, most)
     : "";
 
-export function question({ type, color }: Hint) {
+const RULES = [
+  "a kurta, kurti, saree or sherwani is Ethnic wear",
+  "one piece that reaches over the thighs is Dresses",
+  "an open-front layer that ends at or below mid-thigh is Coats, and a shorter one is Jackets",
+  "a piece with a waistband but no neckline or armholes is a skirt, shorts or trousers, and trousers show two legs",
+  "open footwear made of straps, or that shows where the toes go, is Sandals",
+  "a hoop with a stone or setting is Rings, and a plain or wide hoop, cuff or chain for the wrist is Bracelets",
+  "earrings are Jewellery",
+  "any hat is Caps",
+  "a scarf, shawl, tie or pair of gloves is Other accessories: a long strip of cloth, often with fringed ends, is a scarf",
+];
+
+/** `brief` leaves the description out, which is what takes the time. */
+export function question({ type, color }: Hint, brief = false) {
   const piece = `${words(color, 20)} ${words(type, 30)}`.trim();
-  return `This is a rough cutout of one garment, taken from a photo of a person. Hands, hair or bags may have left gaps in it, and bits of other clothes may show. The garment to describe is the ${piece || "largest piece"}. The type and colour were guessed by a simple program: correct them if the picture shows otherwise, but never switch to another garment that is also visible.
+  const what = words(type, 30)
+    ? `This is a rough cutout of one garment, taken from a photo of a person. Hands, hair or bags may have left gaps in it, and bits of other clothes may show. The garment to describe is the ${piece}. The type and colour were guessed by a simple program: correct them if the picture shows otherwise, but never switch to another garment that is also visible.`
+    : "This is a cutout of one thing to wear: clothing, footwear, jewellery or another accessory. It may be a photo or a simple drawing, and its real size is unknown. Describe the largest piece.";
+  const description = `,
+"description": "at most 60 words for an illustrator who will redraw this one piece: exact colour, garment type, sleeve length (say sleeveless if the armholes show no sleeve), neckline or waistband, closure, length (full length when the edge of the picture cuts off trouser legs), how tight or wide the legs or body are, how the hems and cuffs end (plain, turned up, elastic, gathered or bunched), any drawstring or cord, fabric, pattern or print, colour of trims, and whether its front or its back is seen. Only what is visible. Mention pockets only if you see them. Never mention people, gaps or other clothes, and do not quote any lettering."`;
+  return `${what}
 Answer with JSON only:
-{"name": "2 to 4 word shop name with its colour, like Cream knit sweater",
-"type": the closest of ${JSON.stringify(TYPES)}; a kurta, kurti, saree or sherwani is Ethnic wear, earrings are Jewellery and any hat is Caps, one piece that reaches over the thighs is Dresses, a piece with a waistband but no neckline or armholes is a skirt, shorts or trousers, and the type is null when you cannot tell,
-"description": "at most 60 words for an illustrator who will redraw this one piece: exact colour, garment type, sleeve length (say sleeveless if the armholes show no sleeve), neckline or waistband, closure, length (full length when the edge of the picture cuts off trouser legs), how tight or wide the legs or body are, how the hems and cuffs end (plain, turned up, elastic, gathered or bunched), any drawstring or cord, fabric, pattern or print, colour of trims, and whether its front or its back is seen. Only what is visible. Mention pockets only if you see them. Never mention people, gaps or other clothes, and do not quote any lettering."}`;
+{"type": the closest of ${JSON.stringify(TYPES)}, or null when you cannot tell. ${RULES.join("; ")},
+"name": "2 to 4 word shop name with its colour that fits the type, like Cream knit sweater"${brief ? "" : description}}`;
 }
 
 /** Null when the answer can't be used. Its words go into the next prompt, so they are cleaned. */
@@ -66,7 +84,7 @@ export function readAnswer(text: string): Seen | null {
     const name = words(answer.name, 60);
     const description = words(answer.description, 500);
     const type = TYPES.includes(answer.type) ? (answer.type as string) : null;
-    return name && description ? { name, type, description } : null;
+    return name ? { name, type, description } : null;
   } catch {
     return null;
   }
@@ -110,12 +128,13 @@ async function call(base: string, token: string, model: string, init: RequestIni
 type Keys = { account: string; token: string };
 const home = (account: string) => `https://api.cloudflare.com/client/v4/accounts/${account}`;
 
-/** Names and describes the piece. Takes about 6 units, against 110 for the picture. */
+/** Names the piece, and describes it unless `brief`. A few units, against 110 for the picture. */
 export async function lookAt(
   image: Uint8Array<ArrayBuffer>,
   mime: string,
   hint: Hint,
   { account, token }: Keys,
+  brief = false,
 ): Promise<Seen> {
   let binary = "";
   for (let i = 0; i < image.length; i += 8192)
@@ -131,7 +150,7 @@ export async function lookAt(
           {
             role: "user",
             content: [
-              { type: "text", text: question(hint) },
+              { type: "text", text: question(hint, brief) },
               { type: "image_url", image_url: { url: `data:${mime};base64,${btoa(binary)}` } },
             ],
           },
@@ -144,7 +163,8 @@ export async function lookAt(
     25_000,
   );
   const seen = readAnswer(answer.choices?.[0]?.message?.content ?? "");
-  if (!seen) throw new CleanError("This piece could not be made out.", 422);
+  if (!seen || !(brief || seen.description))
+    throw new CleanError("This piece could not be made out.", 422);
   return seen;
 }
 
