@@ -26,6 +26,7 @@ import {
   HAIR_COLORS,
   HAIR_STYLES,
   SKIN_TONES,
+  withoutLikeness,
   type FigureLook,
 } from "@/lib/figure-look";
 
@@ -282,10 +283,7 @@ function LookLikeMe({ look, onLook }: { look: FigureLook; onLook: (look: FigureL
           <Camera /> Selfie
         </Button>
         {look.face && !read.isPending && (
-          <Button
-            variant="outline"
-            onClick={() => onLook({ ...look, face: null, beard: "none", glasses: "none" })}
-          >
+          <Button variant="outline" onClick={() => onLook(withoutLikeness(look))}>
             Standard face
           </Button>
         )}

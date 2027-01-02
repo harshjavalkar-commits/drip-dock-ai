@@ -75,3 +75,10 @@ export const DEFAULT_LOOK: FigureLook = {
   hairColor: HAIR_COLORS[0]!,
   pixel: false,
 };
+/** The standard face. Beard and glasses can be chosen without a likeness, so they are fields of their own. */
+export const withoutLikeness = (look: FigureLook): FigureLook => ({
+  ...look,
+  face: null,
+  beard: "none",
+  glasses: "none",
+});
