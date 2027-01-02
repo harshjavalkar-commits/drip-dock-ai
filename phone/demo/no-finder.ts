@@ -12,3 +12,5 @@ export async function findGarments(file: File): Promise<CutPiece[]> {
 }
 /** Clean pictures are off in the demo, so this is never reached. */
 export const liftGarment = () => Promise.reject(new Error("Not in the sample"));
+/** The character can't be made from a selfie there either, and the button isn't shown. */
+export const readFace = () => Promise.reject(new Error("Not in the sample"));

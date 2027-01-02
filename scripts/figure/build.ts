@@ -3,7 +3,7 @@
  * Only needed after changing the shapes: npm run figure [part ...]
  */
 import { mkdir, writeFile } from "node:fs/promises";
-import { lockMesh } from "./locks.ts";
+import { lockMesh, STYLES, type Style } from "./locks.ts";
 import { mesh, type Mesh } from "./mesh.ts";
 import { smin, type Sdf } from "./sdf.ts";
 import { fullBody, PARTS, scalp } from "./shapes.ts";
@@ -70,15 +70,16 @@ function pack(pieces: { paint: string; mesh: Mesh; ao: Uint8Array }[]) {
 }
 
 const wanted = process.argv.slice(2);
-const names = [...Object.keys(PARTS), "hair-short", "hair-long"];
+const names = [...Object.keys(PARTS), ...Object.keys(STYLES).map((style) => `hair-${style}`)];
 for (const name of names) {
   if (wanted.length && !wanted.includes(name)) continue;
   const started = Date.now();
   const pieces = [];
+  const style = PARTS[name] ? null : (name.slice(5) as Style);
   const parts = PARTS[name] ?? [
     {
       paint: "main",
-      sdf: scalp(0.016, name === "hair-short" ? 1.45 : 1.395, 0.05),
+      sdf: scalp(...STYLES[style!].scalp),
       lo: [-0.3, 1.3, -0.3] as [number, number, number],
       hi: [0.3, 1.85, 0.3] as [number, number, number],
       cell: 0.012,
@@ -94,10 +95,17 @@ for (const name of names) {
   for (const p of parts) {
     const m = await mesh(p.sdf, p.lo, p.hi, p.cell ?? 0.0105);
     if (!m.index.length) throw new Error(`${name}: an empty ${p.paint} piece`);
-    pieces.push({ paint: p.paint, mesh: m, ao: occlusion(m, own) });
+    pieces.push({
+      paint: p.paint,
+      mesh: m,
+      // A beard would be one black patch under the chin.
+      ao: name.startsWith("beard")
+        ? new Uint8Array(m.position.length / 3).fill(255)
+        : occlusion(m, own),
+    });
   }
-  if (name === "hair-short" || name === "hair-long") {
-    const m = lockMesh(name === "hair-short" ? "short" : "long");
+  if (style) {
+    const m = lockMesh(style);
     pieces.push({ paint: "main", mesh: m, ao: new Uint8Array(m.position.length / 3).fill(255) });
   }
   const file = pack(pieces);
