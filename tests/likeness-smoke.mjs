@@ -46,6 +46,9 @@ await choose(fileURLToPath(new URL("../public/icon-512.png", import.meta.url)));
 await page.getByText("No face found").waitFor({ timeout: 40_000 });
 assert.equal((await look()).face, undefined);
 
+await button("Buzz cut").click();
+await button("Skin 2").click();
+const before = await look();
 await choose(face("short-beard"));
 await page.getByText("Not quite you?").waitFor();
 let now = await look();
@@ -69,6 +72,7 @@ await button("Standard face").click();
 await button("Look like me").waitFor();
 now = await look();
 assert.deepEqual([now.face, now.beard, now.glasses], [null, "none", "none"]);
+assert.deepEqual([now.skin, now.hair, now.hairColor], [before.skin, before.hair, before.hairColor], "the character from before the photos is back");
 assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 assert.deepEqual(errors, []);
 console.log("PASS: a picture without a face, two people, photo not sent or kept, options changed by hand, standard face.");

@@ -78,7 +78,7 @@ function Packing() {
   const { user } = useAuth();
   const wardrobe = useItems();
   const items = wardrobe.data ?? [];
-  const { data: lists = [], isError, refetch } = usePackingLists();
+  const { data: lists = [], isLoadingError, refetch } = usePackingLists();
   const queryClient = useQueryClient();
 
   const [destination, setDestination] = useState("");
@@ -271,7 +271,7 @@ function Packing() {
         )}
       </form>
 
-      {isError && (
+      {isLoadingError && (
         <p className="text-[0.9375rem] text-muted-foreground" role="alert">
           Your lists didn&apos;t load.{" "}
           <button className="font-medium text-primary underline" onClick={() => void refetch()}>

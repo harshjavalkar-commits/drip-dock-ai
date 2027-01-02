@@ -226,6 +226,8 @@ export const removePiecePhotos = (userId: string, paths: string[]) =>
     ? outbox!.add({ kind: "photos", userId, paths }, patience())
     : Promise.resolve(0 as const);
 
+let flushing = false;
+
 /** Sends what waited: when the app opens, when it's looked at again, and when the network returns. */
 export function useSync(userId: string | undefined) {
   const queryClient = useQueryClient();
@@ -233,8 +235,9 @@ export function useSync(userId: string | undefined) {
     if (!userId || !outbox) return;
     const flush = async () => {
       const waiting = outbox.waiting(userId);
-      if (!waiting.length) return;
-      await outbox.flush(userId);
+      if (!waiting.length || flushing) return;
+      flushing = true; // Two at once would both report the same success.
+      await outbox.flush(userId).finally(() => (flushing = false));
       const left = new Set(outbox.waiting(userId).map((entry) => entry.id));
       const gone = waiting.filter((entry) => !left.has(entry.id) && entry.kind !== "photos");
       if (!gone.length) return;

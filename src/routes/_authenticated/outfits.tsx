@@ -22,15 +22,17 @@ import { ShareOutfit } from "@/components/ShareOutfit";
 import { LooksShelf } from "@/components/outfits/LooksShelf";
 import { ShufflePanel } from "@/components/outfits/ShufflePanel";
 import { WardrobeTray } from "@/components/outfits/WardrobeTray";
-import { Scene } from "@/components/today/Scene";
+import { isNight, Scene } from "@/components/today/Scene";
 import { LazyFigure } from "@/components/today/TodayCard";
 import { useFigureLook } from "@/components/today/TodaySettings";
 import { Button } from "@/components/ui/button";
 import { Segments } from "@/components/ui/segments";
 import { useAuth } from "@/hooks/useAuth";
+import { useHomeWeather, useMinute } from "@/hooks/useToday";
 import { tick } from "@/lib/feel";
 import type { FigureLook } from "@/lib/figure-look";
 import { followsClothes, lookFor } from "@/lib/made-for";
+import { localDate } from "@/lib/lookbook";
 import { saveStudioLook } from "@/lib/outfits";
 import { useItems, useOutfits } from "@/lib/queries";
 import * as studio from "@/lib/studio";
@@ -51,6 +53,9 @@ export const Route = createFileRoute("/_authenticated/outfits")({
   component: OutfitsPage,
 });
 
+/** A note about one look, which goes when another comes. */
+const GONE = "look-gone";
+
 /** Studio kept its draft here, so an open one carries over. */
 const draftKey = (userId: string) => `dripdock:studio-draft:${userId}`;
 
@@ -58,7 +63,7 @@ function OutfitsPage() {
   const { user } = useAuth();
   const wardrobe = useItems();
   const outfits = useOutfits();
-  if (wardrobe.isError || outfits.isError)
+  if (wardrobe.isLoadingError || outfits.isLoadingError)
     return (
       <div className="surface m-auto p-8 max-lg:mx-5" role="alert">
         <h2 className="text-xl">Your wardrobe could not load.</h2>
@@ -114,6 +119,8 @@ function Outfits({
   const items = useMemo(() => new Map(wardrobe.map((item) => [item.id, item])), [wardrobe]);
   const lookup = useCallback((id: string) => items.get(id), [items]);
   const [own] = useFigureLook();
+  const now = useMinute();
+  const weather = useHomeWeather(localDate(now)).weather.data ?? null;
 
   const [history, setHistory] = useState(() => {
     let draft: StudioDoc | null = null;
@@ -167,6 +174,7 @@ function Outfits({
   useEffect(() => {
     if (!search.outfit && !search.items) return;
     const outfit = search.outfit ? outfits.find((o) => o.id === search.outfit) : undefined;
+    toast.dismiss(GONE);
     if (outfit) edit(() => docFromOutfit(outfit, lookup));
     else if (search.items) {
       const given = search.items.split(",");
@@ -236,7 +244,10 @@ function Outfits({
   useEffect(() => {
     const listen = (event: KeyboardEvent) => keys.current(event);
     window.addEventListener("keydown", listen);
-    return () => window.removeEventListener("keydown", listen);
+    return () => {
+      window.removeEventListener("keydown", listen);
+      toast.dismiss(GONE);
+    };
   }, []);
 
   return (
@@ -251,7 +262,14 @@ function Outfits({
           onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
           className="h-11 min-w-0 flex-1 truncate rounded-xl bg-transparent px-2 text-lg font-semibold tracking-tight focus:bg-card"
         />
-        <Tool icon={FilePlus2} label="New look" onClick={() => edit(() => studio.newDoc())} />
+        <Tool
+          icon={FilePlus2}
+          label="New look"
+          onClick={() => {
+            toast.dismiss(GONE);
+            edit(() => studio.newDoc());
+          }}
+        />
         <Tool icon={FolderOpen} label="Saved looks" onClick={() => setShelf(true)} />
         <Button
           aria-busy={saving}
@@ -273,9 +291,14 @@ function Outfits({
         <div
           ref={stage}
           data-testid="outfit-stage"
-          className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-[#a9d6dc] max-lg:mx-3 max-lg:rounded-3xl"
+          className={cn(
+            "relative min-h-0 min-w-0 flex-1 overflow-hidden max-lg:mx-3 max-lg:rounded-3xl",
+            isNight(now.getHours()) ? "bg-[#1b1f45]" : "bg-[#a9d6dc]",
+          )}
         >
-          <Scene weather={null} hour={11} />
+          <div key={weather?.sky ?? ""} className="fade absolute inset-0">
+            <Scene weather={weather} hour={now.getHours()} />
+          </div>
           <Suspense>
             <LazyFigure
               items={wearing}
@@ -322,7 +345,7 @@ function Outfits({
             />
           </div>
           {wearing.length > 0 && (
-            <ShareOutfit title={doc.title}>
+            <ShareOutfit title={doc.title} weather={weather} hour={now.getHours()}>
               <Button className="absolute bottom-2.5 right-2.5 h-11 bg-sun px-4 text-sun-foreground hover:bg-sun/90">
                 <Share2 /> Share
               </Button>
@@ -373,11 +396,13 @@ function Outfits({
             )}
             {panel === "shuffle" && (
               <ShufflePanel
+                key={doc.draftId}
                 doc={doc}
                 items={items}
                 mixed={!followsClothes(own)}
-                onApply={(given) => edit((d) => studio.applyOutfit(d, given, lookup))}
-                onOccasion={(occasion) => tweak((d) => ({ ...d, occasion }))}
+                onApply={(given, occasion) =>
+                  edit((d) => ({ ...studio.applyOutfit(d, given, lookup), occasion }))
+                }
               />
             )}
           </div>
@@ -390,6 +415,7 @@ function Outfits({
         items={items}
         userId={userId}
         onOpenLook={(outfit) => {
+          toast.dismiss(GONE);
           const next = docFromOutfit(outfit, lookup);
           edit(() => next);
           setSavedDoc(outfit.canvas ? next : null);
@@ -398,6 +424,7 @@ function Outfits({
           if (gone)
             toast(
               `${gone === 1 ? "One piece" : `${gone} pieces`} in this look left your wardrobe.`,
+              { id: GONE },
             );
         }}
         onDeleted={(id) => {

@@ -145,6 +145,15 @@ for (let i = 0; i < 4; i++) {
   assert.deepEqual(all.find((o) => o.itemId === "piece-2"), locked, "locked piece untouched");
   assert.ok(!all.some((o) => ["piece-3", "piece-8"].includes(o.itemId)), "nothing else on the legs");
 }
+// An occasion belongs to the shuffle it was chosen for, so undo takes it off the look again
+const occasion = async () => { await page.waitForTimeout(450); return page.evaluate((u) => JSON.parse(localStorage.getItem(`dripdock:studio-draft:${u}`)).occasion, userId); };
+await page.getByLabel("Occasion").selectOption("Formal");
+assert.equal(await occasion(), null);
+await page.getByRole("button", { name: /^Shuffle around 1 locked/ }).click();
+assert.equal(await occasion(), "Formal");
+await button("Undo").click();
+assert.equal(await occasion(), null);
+await page.getByLabel("Occasion").selectOption("");
 await page.getByRole("list", { name: "Alternatives" }).waitFor();
 await page.waitForTimeout(900);
 await page.screenshot({ path: `${output}/desktop-outfits.png` });

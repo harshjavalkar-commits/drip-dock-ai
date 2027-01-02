@@ -154,7 +154,7 @@ function Looks() {
         title="Quick cards"
         description="Pick a few pieces and share them as a picture."
       />
-      {wardrobe.isError ? (
+      {wardrobe.isLoadingError ? (
         <div className="surface p-8" role="alert">
           <h2 className="text-xl">Your wardrobe could not load.</h2>
           <Button className="mt-4" onClick={() => void wardrobe.refetch()}>
@@ -389,7 +389,7 @@ function Looks() {
           </div>
           <section className="mt-12">
             <h2 className="mb-4 text-[1.375rem]">Saved looks</h2>
-            {outfits.isError ? (
+            {outfits.isLoadingError ? (
               <p role="alert" className="text-sm">
                 Saved looks could not load.{" "}
                 <button className="underline" onClick={() => void outfits.refetch()}>

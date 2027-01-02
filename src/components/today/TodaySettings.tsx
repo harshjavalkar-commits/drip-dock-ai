@@ -26,7 +26,8 @@ import {
   HAIR_COLORS,
   HAIR_STYLES,
   SKIN_TONES,
-  withoutLikeness,
+  beforeLikeness,
+  rememberLook,
   type FigureLook,
 } from "@/lib/figure-look";
 
@@ -248,7 +249,12 @@ function LookLikeMe({ look, onLook }: { look: FigureLook; onLook: (look: FigureL
       const { body } = current.current;
       // A shadow on the upper lip is easily taken for stubble. On this model that is the likelier one.
       const beard = body === "female" && likeness.beard === "stubble" ? "none" : likeness.beard;
-      onLook({ ...current.current, ...likeness, beard });
+      onLook({
+        ...current.current,
+        ...likeness,
+        beard,
+        before: rememberLook(current.current),
+      });
     },
   });
   return (
@@ -283,7 +289,7 @@ function LookLikeMe({ look, onLook }: { look: FigureLook; onLook: (look: FigureL
           <Camera /> Selfie
         </Button>
         {look.face && !read.isPending && (
-          <Button variant="outline" onClick={() => onLook(withoutLikeness(look))}>
+          <Button variant="outline" onClick={() => onLook(beforeLikeness(look))}>
             Standard face
           </Button>
         )}

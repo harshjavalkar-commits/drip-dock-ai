@@ -77,7 +77,7 @@ const kept = {
 };
 
 function Dock() {
-  const { data: items = [], isLoading, isError, refetch } = useItems();
+  const { data: items = [], isLoading, isLoadingError, refetch } = useItems();
   const queryClient = useQueryClient();
   const [view, setView] = useState(kept);
   const change = (next: Partial<typeof kept>) => setView({ ...Object.assign(kept, next) });
@@ -151,7 +151,7 @@ function Dock() {
             ))}
           </div>
         </div>
-      ) : isError ? (
+      ) : isLoadingError ? (
         <div className="surface p-6" role="alert">
           <h2 className="text-xl">Your wardrobe could not load.</h2>
           <Button className="mt-4" onClick={() => void refetch()}>

@@ -67,7 +67,22 @@ export type FigureLook = {
   /** The hair's colour when it isn't given. */
   beardColor?: string;
   glasses?: keyof typeof GLASSES;
+  /** What the photo replaced, for going back to it. */
+  before?: Partial<Pick<FigureLook, (typeof PHOTO_SETS)[number]>>;
 };
+/** What a photo decides besides the face. */
+const PHOTO_SETS = ["skin", "hair", "hairColor", "beard", "beardColor", "glasses"] as const;
+/** The character as it was before the first photo, and the standard one where that isn't known. */
+export function beforeLikeness(look: FigureLook): FigureLook {
+  const { beardColor: _photo, before, ...rest } = withoutLikeness(look);
+  const { skin, hair, hairColor } = DEFAULT_LOOK;
+  return { ...rest, skin, hair, hairColor, ...before };
+}
+/** To be kept when a photo is read. Another photo doesn't change what came before the first. */
+export const rememberLook = (look: FigureLook): FigureLook["before"] =>
+  look.face
+    ? look.before
+    : Object.fromEntries(PHOTO_SETS.filter((k) => look[k]).map((k) => [k, look[k]]));
 export const DEFAULT_LOOK: FigureLook = {
   body: "male",
   skin: SKIN_TONES[2]!,

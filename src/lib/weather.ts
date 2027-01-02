@@ -87,11 +87,32 @@ export async function findPlaces(query: string): Promise<Place[]> {
   }));
 }
 
-/** `city` is a label from findPlaces, as saved in profiles.home_city. */
-export async function getWeather(city: string): Promise<Weather> {
+/** Where the city lies never changes, so the device remembers it and opening the app asks once less. */
+async function placeOf(city: string): Promise<Place> {
+  try {
+    const saved = JSON.parse(localStorage.getItem("dripdock:place") ?? "null");
+    if (saved?.city === city)
+      return placeSchema
+        .extend({ name: z.string().optional() })
+        .transform((p) => ({ ...p, label: city }))
+        .parse(saved);
+  } catch {
+    // Looked up again.
+  }
   const places = await findPlaces(city.split(",")[0]!);
   const place = places.find((p) => p.label === city) ?? places[0];
   if (!place) throw new Error("City not found");
+  try {
+    localStorage.setItem("dripdock:place", JSON.stringify({ ...place, city }));
+  } catch {
+    // Storage is full or blocked.
+  }
+  return place;
+}
+
+/** `city` is a label from findPlaces, as saved in profiles.home_city. */
+export async function getWeather(city: string): Promise<Weather> {
+  const place = await placeOf(city);
   const url = new URL("https://api.open-meteo.com/v1/forecast");
   url.search = new URLSearchParams({
     latitude: String(place.latitude),

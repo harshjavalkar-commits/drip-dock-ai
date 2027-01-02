@@ -169,7 +169,7 @@ function TodayDisplay() {
               <p className="mt-1 text-[0.9375rem] text-foreground/80">
                 {weather
                   ? `Feels like ${degrees(weather.now)}. ${umbrella(weather)}. ${degrees(weather.low)} to ${degrees(weather.high)} today.`
-                  : today.weatherFailed
+                  : today.noWeather === "failed"
                     ? "The weather isn't available right now."
                     : fit.reasons[0]}
               </p>

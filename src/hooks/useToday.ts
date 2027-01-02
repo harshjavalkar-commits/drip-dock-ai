@@ -148,13 +148,18 @@ export function useToday({
 
   const items = useMemo(() => wardrobe.data ?? [], [wardrobe.data]);
   const plan = plans.data?.find((p) => p.plan_date === date && p.item_ids.length);
+  // A forecast that takes long arrives later. Until then the season decides.
+  const waits = !!city.data && !pickWeather && !weather.isError;
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    setLate(false);
+    if (!waits) return;
+    const timer = setTimeout(() => setLate(true), 4000);
+    return () => clearTimeout(timer);
+  }, [waits]);
   // Hold the pick until plans, city and weather have answered, or the outfit would change on screen.
   const settled =
-    !!wardrobe.data &&
-    !plans.isLoading &&
-    !city.isLoading &&
-    !!user &&
-    (!city.data || !!pickWeather || weather.isError);
+    !!wardrobe.data && !plans.isLoading && !city.isLoading && !!user && (!waits || late);
   const picked = useMemo(
     () => (settled ? pickToday({ items, date, weather: pickWeather, plan, swaps, mixed }) : null),
     [settled, items, date, pickWeather, plan, swaps, mixed],
@@ -227,7 +232,7 @@ export function useToday({
     now,
     date,
     ready,
-    failed: wardrobe.isError,
+    failed: wardrobe.isLoadingError,
     empty: wardrobe.data?.length === 0,
     fit,
     pieces,
@@ -237,7 +242,13 @@ export function useToday({
     next: fit ? nextToAdd(fit.missing, items) : null,
     city: city.data ?? null,
     weather: weather.data ?? null,
-    weatherFailed: weather.isError,
+    /** Why there is no weather, when there is none. */
+    noWeather:
+      weather.isError || city.isLoadingError
+        ? ("failed" as const)
+        : city.data === null
+          ? ("no-city" as const)
+          : ("coming" as const),
     worn: pieces.length > 0 && pieces.every((p) => p.last_worn_at?.slice(0, 10) === date),
     swap: () => setSwap({ date, count: swaps + 1 }),
     saveCity,

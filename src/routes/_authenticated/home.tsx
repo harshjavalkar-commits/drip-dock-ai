@@ -62,7 +62,7 @@ function Home() {
   const favourites = outfits.filter((o) => o.favorite);
   const slots = new Set(items.map((i) => slotOf(i.category)));
 
-  if (wardrobe.isError)
+  if (wardrobe.isLoadingError)
     return (
       <div className="surface mt-4 p-6" role="alert">
         <h1 className="text-2xl">Your wardrobe could not load.</h1>

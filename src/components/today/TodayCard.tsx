@@ -126,9 +126,13 @@ export function TodayCard({ hello }: { hello: string }) {
               </p>
             ) : (
               <p className="mt-2 text-[0.9375rem] text-muted-foreground">
-                {today.weatherFailed
-                  ? "The weather isn't available, so this goes by the season."
-                  : "Add your city in Settings to dress for the weather."}
+                {
+                  {
+                    failed: "The weather isn't available, so this goes by the season.",
+                    "no-city": "Add your city in Settings to dress for the weather.",
+                    coming: "Checking the weather.",
+                  }[today.noWeather]
+                }
               </p>
             )}
             {/* A new outfit brings its own list in, one piece after the other. */}

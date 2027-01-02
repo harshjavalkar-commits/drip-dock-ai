@@ -8,6 +8,7 @@ export function useSignedUrl(path: string | null | undefined) {
   return useQuery({
     queryKey: ["signed-url", path],
     enabled: !!path,
+    retry: 1,
     staleTime: 1000 * 60 * 30,
     gcTime: 1000 * 60 * 55,
     queryFn: async () => {
@@ -16,7 +17,8 @@ export function useSignedUrl(path: string | null | undefined) {
       const { data, error } = await supabase.storage
         .from("wardrobe")
         .createSignedUrl(path, 60 * 60);
-      if (error) return null;
+      // Asked again when the connection is back.
+      if (error) throw error;
       return data.signedUrl;
     },
   });

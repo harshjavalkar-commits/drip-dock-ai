@@ -22,7 +22,7 @@ const db = {
   calendar_plans: [], wear_logs: [], outfits: [], profiles: [{ id: userId, display_name: "Preview", home_city: null }],
 };
 const files = new Set([`${folder(3)}/original.jpg`, `${folder(3)}/sticker.png`, `${folder(3)}/refined-1.jpg`, `${folder(4)}/sticker.png`, `${userId}/old-leftover.png`]);
-const net = { down: false, loseAnswers: false };
+const net = { down: false, loseAnswers: false, slow: 0, noRenewal: false };
 const pixel = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 
 const context = await browser.newContext({ viewport: { width: 400, height: 860 } });
@@ -31,11 +31,17 @@ await context.addInitScript(({ user, token }) => {
 }, { user, token });
 await context.route("https://**.supabase.co/**", async (route) => {
   if (net.down) return route.abort("internetdisconnected");
+  if (net.slow) await new Promise((done) => setTimeout(done, net.slow));
   const request = route.request();
   const url = new URL(request.url());
+  if (url.pathname.includes("/auth/v1/token") && net.noRenewal) return route.fulfill({ status: 503, body: "{}" });
+  // As the real database does: a stranger sees nothing.
+  if (url.pathname.includes("/rest/") && !request.headers()["authorization"]?.includes(token)) return route.fulfill({ contentType: "application/json", body: "[]" });
   const method = request.method();
   const json = (value, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(value) });
   if (url.pathname.includes("/auth/v1/user")) return json(user);
+  if (url.pathname.includes("/auth/v1/token")) return json({ access_token: token, refresh_token: "t", expires_at: 4102444800, expires_in: 3600, token_type: "bearer", user });
+  if (url.pathname.includes("/auth/v1/logout")) return route.fulfill({ status: 204 });
   const body = request.postData() ? JSON.parse(request.postData()) : null;
   if (url.pathname.endsWith("/object/list/wardrobe")) {
     const inside = [...files].filter((f) => f.startsWith(`${body.prefix}/`)).map((f) => f.slice(body.prefix.length + 1));
@@ -144,6 +150,46 @@ await page.getByRole("button", { name: "Delete", exact: true }).click();
 await page.getByText("2 files deleted").waitFor();
 assert.deepEqual([...files], kept);
 await page.getByText("Unused photos").waitFor({ state: "detached" });
+
+// Opening with a slow connection or none shows the wardrobe as it was, also once the sign-in has run out.
+const figure = page.getByRole("img", { name: /Character wearing/ });
+await page.goto(`${base}/home`);
+await figure.waitFor();
+await page.waitForTimeout(700);
+const opens = async () => { const from = Date.now(); await page.reload(); await figure.waitFor(); return Date.now() - from; };
+await opens(); // Fills the browser's own cache.
+net.slow = 6000;
+const slow = await opens();
+assert.ok(slow < 5000, `waited ${slow} ms for a slow server`);
+net.slow = 0;
+await context.addInitScript(() => {
+  const key = "sb-sdkkoovlyrcwtuagftnj-auth-token";
+  const saved = JSON.parse(localStorage.getItem(key) ?? "null");
+  if (saved && sessionStorage.getItem("expired")) localStorage.setItem(key, JSON.stringify({ ...saved, expires_at: 1000000000 }));
+});
+await page.evaluate(() => sessionStorage.setItem("expired", "1"));
+for (const problem of ["down", "noRenewal"]) {
+  net[problem] = true;
+  await opens();
+  await page.waitForTimeout(9000); // The questions to the server have given up by now.
+  assert.ok(await figure.isVisible(), `${problem}: the character stays`);
+  await page.getByRole("link", { name: "Wardrobe" }).last().click();
+  await page.getByText("Camel coat").first().waitFor();
+  await page.getByRole("link", { name: "Outfits" }).last().click();
+  await page.getByTestId("outfit-stage").waitFor();
+  assert.ok(!page.url().includes("/auth"));
+  await page.getByRole("link", { name: "Home" }).last().click();
+  await figure.waitFor();
+  net[problem] = false;
+}
+await page.evaluate(() => sessionStorage.removeItem("expired"));
+await page.reload();
+await figure.waitFor();
+// Signing out takes the copy along.
+await page.goto(`${base}/profile`);
+await page.getByRole("button", { name: "Sign out" }).last().click();
+await page.waitForURL(/\/auth/);
+assert.equal(await page.evaluate(() => localStorage.getItem("dripdock:kept")), null);
 assert.deepEqual(problems, []);
-console.log(`PASS: wears and plans outlive a lost connection (told after ${took} ms), nothing twice, photos go with their piece.`);
+console.log(`PASS: wears and plans outlive a lost connection (told after ${took} ms), nothing twice, photos go with their piece. Opens with a slow server in ${slow} ms, offline, and with an expired sign-in.`);
 await browser.close();

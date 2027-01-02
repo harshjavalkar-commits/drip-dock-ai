@@ -168,7 +168,11 @@ function Analytics() {
                 ))}
                 {stats.withCpw.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
-                    {priced ? noWears : "Add purchase prices to see this."}
+                    {!priced
+                      ? "Add purchase prices to see this."
+                      : stats.totalWears
+                        ? "None of the pieces you've worn has a price yet."
+                        : noWears}
                   </p>
                 ) : null}
               </div>

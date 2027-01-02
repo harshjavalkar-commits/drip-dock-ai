@@ -25,22 +25,22 @@ export function ShufflePanel({
   items,
   mixed,
   onApply,
-  onOccasion,
 }: {
   doc: StudioDoc;
   items: Map<string, ClothingItem>;
   /** Whether men's and women's pieces may share an outfit. */
   mixed: boolean;
-  onApply: (itemIds: string[]) => void;
-  onOccasion: (occasion: string | null) => void;
+  /** The occasion goes on the look together with the clothes, so that undo takes both back. */
+  onApply: (itemIds: string[], occasion: string | null) => void;
 }) {
   const today = localDate();
   const { pickWeather } = useHomeWeather(today);
+  const [chosenOccasion, setOccasion] = useState<string | null>();
+  const occasion = chosenOccasion === undefined ? doc.occasion : chosenOccasion;
   // Until one is chosen, the season follows the occasion and the weather at home.
   const [chosenSeason, setSeason] = useState<string | null>(null);
   const season =
-    chosenSeason ??
-    climateFor([], { date: today, occasion: doc.occasion, weather: pickWeather }).season;
+    chosenSeason ?? climateFor([], { date: today, occasion, weather: pickWeather }).season;
   const [excluded, setExcluded] = useState<Slot[]>([]);
   const [options, setOptions] = useState<StyledOutfit[]>([]);
   const [seen, setSeen] = useState<string[]>([]);
@@ -56,13 +56,13 @@ export function ShufflePanel({
         : climateFor([...items.values()], {
             date: today,
             season: chosenSeason,
-            occasion: doc.occasion,
+            occasion,
             weather: pickWeather,
           });
     const input = {
       items: [...items.values()],
       locked,
-      occasion: doc.occasion,
+      occasion,
       season: season === "All Season" ? null : season,
       count: 4,
       mixed,
@@ -83,7 +83,7 @@ export function ShufflePanel({
     setOptions(results);
     setSeen((keys) => [...keys, ...results.map((r) => outfitKey(r.ids))].slice(-200));
     tick();
-    onApply(results[0]!.ids);
+    onApply(results[0]!.ids, occasion);
   }
 
   const showing = outfitKey(garmentIds(doc));
@@ -101,7 +101,7 @@ export function ShufflePanel({
               <li key={outfitKey(option.ids)}>
                 <button
                   aria-pressed={active}
-                  onClick={() => onApply(option.ids)}
+                  onClick={() => onApply(option.ids, occasion)}
                   className={cn(
                     "press w-full rounded-2xl bg-muted p-3 text-left ring-2 ring-inset",
                     active ? "bg-accent ring-primary" : "ring-transparent",
@@ -133,8 +133,8 @@ export function ShufflePanel({
         <label className="text-[0.8125rem] font-medium text-muted-foreground">
           Occasion
           <select
-            value={doc.occasion ?? ""}
-            onChange={(event) => onOccasion(event.target.value || null)}
+            value={occasion ?? ""}
+            onChange={(event) => setOccasion(event.target.value || null)}
             className="mt-1 h-11 w-full rounded-xl border border-input bg-card px-2.5 text-base text-foreground"
           >
             <option value="">Any</option>
