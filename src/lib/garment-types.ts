@@ -63,17 +63,18 @@ const NOUNS: [RegExp, string][] = [
   [/\b(kurta|kurti|saree|sari|sherwani|salwar|lehenga)\b/gi, "Ethnic wear"],
   [/\b(sneakers|trainers)\b/gi, "Sneakers"],
   [/\bboots\b/gi, "Boots"],
-  [/\bsandals\b/gi, "Sandals"],
+  [/\b(sandals|slides|flip[- ]flops|chappals)\b/gi, "Sandals"],
   [/\b(loafers|oxfords|brogues)\b/gi, "Formal shoes"],
   [/\bwatch(es)?\b/gi, "Watches"],
   [/\brings?\b/gi, "Rings"],
-  [/\bbracelets?\b/gi, "Bracelets"],
+  [/\b(bracelet|bangle)s?\b/gi, "Bracelets"],
   [/\bnecklaces?\b/gi, "Necklaces"],
   [/\bearrings?\b/gi, "Jewellery"],
   [/\bsunglasses\b/gi, "Sunglasses"],
   [/\b(caps?|hats?|beanies?)$/gi, "Caps"],
   [/\b(bag|tote|handbag|backpack|purse)s?\b/gi, "Bags"],
   [/\bbelts?$/gi, "Belts"],
+  [/\b(scar(f|ves)|shawls?|stoles?|dupattas?|mufflers?|ties?|gloves)$/gi, "Other accessories"],
 ];
 /** The type that a name states. The last word counts: a "shirt dress" is a dress. */
 export function typeInName(name: string): string | null {

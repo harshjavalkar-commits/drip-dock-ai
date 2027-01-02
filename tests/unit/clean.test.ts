@@ -165,3 +165,14 @@ test("nothing is claimed about a cutout whose outline says too little", () => {
   assert.equal(typeInName("Canvas tote bag"), "Bags");
   assert.equal(typeInName("Hat print dress"), "Dresses");
 });
+
+test("a scarf keeps its name and is filed with the accessories", () => {
+  const piece = { name: "Red trousers", category: "Trousers", color: "Red", laidOut: true };
+  const settled = settleType(piece, { name: "Red fringed scarf", type: "Other accessories" });
+  assert.equal(settled.category, "Other accessories");
+  assert.equal(settled.name, "Red fringed scarf");
+  assert.equal(typeInName("Silver bangle"), "Bracelets");
+  assert.equal(typeInName("White tie dye T-shirt"), "T-Shirts");
+  // A quick look has no description.
+  assert.equal(readAnswer('{"type":"Rings","name":"Gold ring"}')?.type, "Rings");
+});

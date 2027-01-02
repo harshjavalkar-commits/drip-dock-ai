@@ -93,7 +93,14 @@ function readyCutout(photo: Canvas, most = 0.95) {
 const asPiece = async (found: ReturnType<typeof readyCutout>) => {
   if (!found) return null;
   const { canvas, ...piece } = found;
-  const flags = { partial: false, guessed: false, clear: true, patched: false, laidOut: true };
+  const flags = {
+    partial: false,
+    guessed: false,
+    clear: true,
+    patched: false,
+    laidOut: true,
+    unsure: true, // Only its outline is known
+  };
   return { ...piece, ...flags, ...(await finishPiece(canvas)) };
 };
 export const readyPiece = async (photo: Canvas) => {

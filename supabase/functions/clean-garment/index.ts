@@ -83,7 +83,7 @@ Deno.serve(async (request) => {
       if (uses.error) throw uses.error;
       if (uses.data.reduce((n, row) => n + row.used, 0) >= WITH_LOOKS) return over();
       if (Math.random() * LOOKS_PER_COUNT < 1) await counts(WITH_LOOKS);
-      const { name, type } = await lookAt(image, mime, hint, { account, token });
+      const { name, type } = await lookAt(image, mime, hint, { account, token }, true);
       return json({ name, type });
     }
 
