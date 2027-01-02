@@ -88,10 +88,13 @@ export function question({ type, color }: Hint, brief = false) {
     : "This is a cutout of one thing to wear: clothing, footwear, jewellery or another accessory. It may be a photo or a simple drawing, and its real size is unknown. Describe the largest piece.";
   const description = `,
 "description": "at most 60 words for an illustrator who will redraw this one piece: exact colour, garment type, sleeve length (say sleeveless if the armholes show no sleeve), neckline or waistband, closure, length (full length when the edge of the picture cuts off trouser legs), how tight or wide the legs or body are, how the hems and cuffs end (plain, turned up, elastic, gathered or bunched), any drawstring or cord, fabric, pattern or print, colour of trims, and whether its front or its back is seen. Only what is visible. Mention pockets only if you see them. Never mention people, gaps or other clothes, and do not quote any lettering."`;
+  // Looking before naming settles simple drawings. With a guess to go by, it only led astray.
+  const shape = words(type, 30)
+    ? ""
+    : `"shape": "at most 15 words on the bare shapes before you name it: one or two parts, hoop, strip or body, what crosses or hangs from it, where the hem ends against the sleeves",\n`;
   return `${what}
 Answer with JSON only:
-{"shape": "at most 15 words on the bare shapes before you name it: one or two parts, hoop, strip or body, what crosses or hangs from it, where the hem ends against the sleeves",
-"type": the closest of ${JSON.stringify(TYPES)}, or null when you cannot tell. ${RULES.join("; ")},
+{${shape}"type": the closest of ${JSON.stringify(TYPES)}, or null when you cannot tell. ${RULES.join("; ")},
 "second": the next most likely type from the same list, such as Bracelets for a ring of unclear size or Coats for a jacket of unclear length,
 "sure": true only if the picture rules the second type out,
 "name": "2 to 4 word shop name with its colour, ending in the everyday word for the type you chose, like Cream knit sweater. Coats are called coat and Sandals are called sandals"${brief ? "" : description}}`;
