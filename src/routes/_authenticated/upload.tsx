@@ -184,7 +184,7 @@ function UploadPage() {
             {saved} {saved === 1 ? "piece" : "pieces"} added. Your next look is waiting.
           </p>
           <Button asChild>
-            <Link to="/studio">
+            <Link to="/outfits">
               Style a look
               <ArrowRight size={16} />
             </Link>

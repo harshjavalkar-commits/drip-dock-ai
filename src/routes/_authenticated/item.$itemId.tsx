@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Layers3, Pencil, Trash2 } from "lucide-react";
+import { Check, Pencil, Shirt, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { primaryImagePath } from "@/lib/atelier";
 import { PIECE, tick } from "@/lib/feel";
@@ -206,8 +206,8 @@ function ItemDetail() {
               {wornToday ? "Worn today" : "Log wear"}
             </Button>
             <Button asChild variant="outline" className="h-13 px-5">
-              <Link to="/studio" search={{ items: item.id }}>
-                <Layers3 /> Style it
+              <Link to="/outfits" search={{ items: item.id }}>
+                <Shirt /> Style it
               </Link>
             </Button>
           </div>

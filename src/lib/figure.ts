@@ -932,6 +932,11 @@ export class FigureStage {
     // Setting a size clears the picture, even when it is the same size.
     if (this.size === `${w} ${h}`) return void (this.still && this.draw());
     this.size = `${w} ${h}`;
+    this.fit(w, h);
+    this.draw();
+  }
+
+  private fit(w: number, h: number) {
     this.renderer.setPixelRatio(this.pixel ? 260 / h : 2);
     this.renderer.setSize(w, h);
     this.camera.aspect = w / h;
@@ -940,7 +945,26 @@ export class FigureStage {
     this.camera.position.set(0, 1.36, distance);
     this.camera.lookAt(0, 0.995, 0);
     this.camera.updateProjectionMatrix();
+  }
+
+  /** The character as a picture with a clear background, turned to `angle`. Null before it is drawn. */
+  picture(width: number, height: number, angle: number): HTMLCanvasElement | null {
+    if (!this.figure || this.lost) return null;
+    const copy = document.createElement("canvas");
+    Object.assign(copy, { width, height });
+    const context = copy.getContext("2d")!;
+    context.imageSmoothingEnabled = !this.pixel;
+    context.imageSmoothingQuality = "high";
+    const before = { angle: this.angle, clock: this.clock };
+    Object.assign(this, { angle, clock: 0 }); // Eyes open.
+    this.fit(width, height);
     this.draw();
+    // Read at once: the drawing is gone after this task.
+    context.drawImage(this.canvas, 0, 0, width, height);
+    Object.assign(this, before);
+    this.size = "";
+    this.resize();
+    return copy;
   }
 
   private tick = (now: number) => {

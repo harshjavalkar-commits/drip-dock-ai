@@ -19,6 +19,7 @@ import { Route as AuthenticatedDockRouteImport } from './routes/_authenticated/d
 import { Route as AuthenticatedHomeRouteImport } from './routes/_authenticated/home'
 import { Route as AuthenticatedLooksRouteImport } from './routes/_authenticated/looks'
 import { Route as AuthenticatedMiniyouRouteImport } from './routes/_authenticated/miniyou'
+import { Route as AuthenticatedOutfitsRouteImport } from './routes/_authenticated/outfits'
 import { Route as AuthenticatedPackingRouteImport } from './routes/_authenticated/packing'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as AuthenticatedStudioRouteImport } from './routes/_authenticated/studio'
@@ -77,6 +78,11 @@ const AuthenticatedMiniyouRoute = AuthenticatedMiniyouRouteImport.update({
   path: '/miniyou',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedOutfitsRoute = AuthenticatedOutfitsRouteImport.update({
+  id: '/outfits',
+  path: '/outfits',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedPackingRoute = AuthenticatedPackingRouteImport.update({
   id: '/packing',
   path: '/packing',
@@ -128,6 +134,7 @@ export interface FileRoutesByFullPath {
   '/home': typeof AuthenticatedHomeRoute
   '/looks': typeof AuthenticatedLooksRoute
   '/miniyou': typeof AuthenticatedMiniyouRoute
+  '/outfits': typeof AuthenticatedOutfitsRoute
   '/packing': typeof AuthenticatedPackingRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/studio': typeof AuthenticatedStudioRoute
@@ -147,6 +154,7 @@ export interface FileRoutesByTo {
   '/home': typeof AuthenticatedHomeRoute
   '/looks': typeof AuthenticatedLooksRoute
   '/miniyou': typeof AuthenticatedMiniyouRoute
+  '/outfits': typeof AuthenticatedOutfitsRoute
   '/packing': typeof AuthenticatedPackingRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/studio': typeof AuthenticatedStudioRoute
@@ -168,6 +176,7 @@ export interface FileRoutesById {
   '/_authenticated/home': typeof AuthenticatedHomeRoute
   '/_authenticated/looks': typeof AuthenticatedLooksRoute
   '/_authenticated/miniyou': typeof AuthenticatedMiniyouRoute
+  '/_authenticated/outfits': typeof AuthenticatedOutfitsRoute
   '/_authenticated/packing': typeof AuthenticatedPackingRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/_authenticated/studio': typeof AuthenticatedStudioRoute
@@ -189,6 +198,7 @@ export interface FileRouteTypes {
     | '/home'
     | '/looks'
     | '/miniyou'
+    | '/outfits'
     | '/packing'
     | '/profile'
     | '/studio'
@@ -208,6 +218,7 @@ export interface FileRouteTypes {
     | '/home'
     | '/looks'
     | '/miniyou'
+    | '/outfits'
     | '/packing'
     | '/profile'
     | '/studio'
@@ -228,6 +239,7 @@ export interface FileRouteTypes {
     | '/_authenticated/home'
     | '/_authenticated/looks'
     | '/_authenticated/miniyou'
+    | '/_authenticated/outfits'
     | '/_authenticated/packing'
     | '/_authenticated/profile'
     | '/_authenticated/studio'
@@ -317,6 +329,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMiniyouRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/outfits': {
+      id: '/_authenticated/outfits'
+      path: '/outfits'
+      fullPath: '/outfits'
+      preLoaderRoute: typeof AuthenticatedOutfitsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/packing': {
       id: '/_authenticated/packing'
       path: '/packing'
@@ -383,6 +402,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedHomeRoute: typeof AuthenticatedHomeRoute
   AuthenticatedLooksRoute: typeof AuthenticatedLooksRoute
   AuthenticatedMiniyouRoute: typeof AuthenticatedMiniyouRoute
+  AuthenticatedOutfitsRoute: typeof AuthenticatedOutfitsRoute
   AuthenticatedPackingRoute: typeof AuthenticatedPackingRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
   AuthenticatedStudioRoute: typeof AuthenticatedStudioRoute
@@ -400,6 +420,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedHomeRoute: AuthenticatedHomeRoute,
   AuthenticatedLooksRoute: AuthenticatedLooksRoute,
   AuthenticatedMiniyouRoute: AuthenticatedMiniyouRoute,
+  AuthenticatedOutfitsRoute: AuthenticatedOutfitsRoute,
   AuthenticatedPackingRoute: AuthenticatedPackingRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
   AuthenticatedStudioRoute: AuthenticatedStudioRoute,

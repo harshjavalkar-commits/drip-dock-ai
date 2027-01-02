@@ -59,6 +59,7 @@ export function weatherObjection(
   if (wet && item.category === "Sandals") return "wet";
   if (wet && item.material === "Suede") return "wet";
   if (weather.dressFor < 14 && ["Shorts", "Sandals"].includes(item.category)) return "cold";
+  if (weather.dressFor < 9 && item.category === "Skirts") return "cold";
   if (weather.dressFor > 24 && WARM_PIECES.includes(item.category)) return "hot";
   if (weather.dressFor > 24 && ["Wool", "Cashmere"].includes(item.material ?? "")) return "hot";
   return null;
@@ -152,6 +153,8 @@ export function pickToday(input: {
   plan?: { title: string | null; item_ids: string[] } | null;
   /** How many times the person asked for another pick today. */
   swaps?: number;
+  /** Lets men's and women's pieces share an outfit. */
+  mixed?: boolean;
 }): TodayFit {
   const { items, date, weather, plan, swaps = 0 } = input;
   const owned = new Set(items.map((item) => item.id));
@@ -185,6 +188,7 @@ export function pickToday(input: {
         excludedSlots,
         avoid,
         count: 1,
+        mixed: input.mixed ?? false,
         random: seededRandom(`${date}:${turn}`),
       })[0];
     let next = generate();

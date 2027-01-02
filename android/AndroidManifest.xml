@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="app.dripdock.phone"
-    android:versionCode="14"
-    android:versionName="0.14">
+    android:versionCode="15"
+    android:versionName="0.15">
 
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
     <uses-permission android:name="android.permission.INTERNET" />
@@ -43,5 +43,12 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </service>
+
+        <!-- Lends the picture being shared to the app that was chosen for it, and nothing else. -->
+        <provider
+            android:name=".SharedPicture"
+            android:authorities="app.dripdock.phone.shared"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

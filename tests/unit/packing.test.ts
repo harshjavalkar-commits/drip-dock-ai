@@ -111,3 +111,13 @@ test("the stylist's notes count, and only what was understood is claimed", () =>
   });
   assert.deepEqual(readNotes("What is the dress code?", wardrobe).used, []);
 });
+test("a ski trip in the snow doesn't pack a skirt", () => {
+  const items = [...wardrobe, piece("Black skirt", "Skirts", "Black")];
+  const { checklist } = packLocally(items, {
+    weather: "Snowy",
+    trip_type: "Ski",
+    duration_days: 5,
+  });
+  assert.ok(!checklist.some((entry) => entry.item_id === "Black skirt"));
+  assert.ok(checklist.some((entry) => entry.item_id === "Blue jeans"));
+});

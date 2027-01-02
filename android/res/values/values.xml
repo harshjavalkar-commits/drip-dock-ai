@@ -6,6 +6,7 @@
     <string name="no_screen_saver">This phone has no screen saver setting. Keep the phone display open instead.</string>
     <string name="saved">Saved to Downloads</string>
     <string name="not_saved">Couldn\'t save the picture</string>
+    <string name="not_shared">The picture could not be shared.</string>
     <color name="paper">#f1f5f2</color>
     <style name="App" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/paper</item>

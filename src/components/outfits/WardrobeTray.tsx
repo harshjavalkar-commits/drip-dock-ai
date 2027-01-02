@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 
 const PAGE = 60;
 
-/** Tap to add, or drag a piece onto the canvas (upwards on touch, any way with a mouse). */
+/** Tap to put on or take off, or drag a piece onto the character (upwards on touch). */
 export function WardrobeTray({
   items,
   used,
@@ -98,7 +98,8 @@ export function WardrobeTray({
           <button
             key={item.id}
             title={item.name}
-            aria-label={`Add ${item.name}`}
+            aria-label={`${used.has(item.id) ? "Take off" : "Put on"} ${item.name}`}
+            aria-pressed={used.has(item.id)}
             className={cn(
               "relative aspect-[3/4] w-20 shrink-0 touch-pan-x select-none rounded-2xl bg-muted p-1.5 ring-2 ring-inset ring-transparent transition-[scale,background-color] duration-200 ease-out active:scale-[0.95] lg:w-auto lg:touch-pan-y",
               used.has(item.id) && "bg-accent ring-primary/70",

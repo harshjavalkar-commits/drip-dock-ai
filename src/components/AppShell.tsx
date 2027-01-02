@@ -19,10 +19,10 @@ import {
   Heart,
   House,
   LayoutGrid,
-  Layers3,
   Luggage,
   MonitorSmartphone,
   Plus,
+  Shirt,
   Smile,
   Sparkles,
   UserRound,
@@ -38,7 +38,7 @@ import { cn } from "@/lib/utils";
 export const NAV = [
   { to: "/home", label: "Home", icon: House },
   { to: "/dock", label: "Wardrobe", icon: LayoutGrid },
-  { to: "/studio", label: "Studio", icon: Layers3 },
+  { to: "/outfits", label: "Outfits", icon: Shirt },
   { to: "/stylist", label: "Stylist", icon: Sparkles },
   { to: "/calendar", label: "Planner", icon: CalendarDays },
 ] as const;
@@ -91,7 +91,7 @@ function useSystemBack() {
 export function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  // The studio is a workspace: it fills the screen instead of sitting in a page column.
+  // Outfits is a workspace: it fills the screen instead of sitting in a page column.
   const path = useRouterState({ select: (s) => s.location.pathname });
   // The page on the screen. The dock follows the finger at once, a page needs a moment to come.
   const page = useRouterState({ select: (s) => s.matches.at(-1)?.pathname ?? path });
@@ -105,7 +105,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const main = coming ? null : children;
   const arrive = arrived.fade && !coming && "arrive";
   const [title, setTitle] = useState<string | null>(null);
-  const workspace = page === "/studio";
+  const workspace = page === "/outfits";
   useSystemBack();
   useSync(useAuth().user?.id);
   const router = useRouter();

@@ -6,7 +6,7 @@ import type { Outfit } from "@/lib/wardrobe";
 function explain(error: { code?: string; message: string }) {
   if (error.code === "PGRST204" || error.code === "42703")
     return new Error(
-      "Dock Studio's database update (migrations/dock_studio.sql) hasn't been run yet. Your draft is kept on this device.",
+      "The database update for saved looks (migrations/dock_studio.sql) hasn't been run yet. Your draft is kept on this device.",
     );
   return new Error(error.message);
 }

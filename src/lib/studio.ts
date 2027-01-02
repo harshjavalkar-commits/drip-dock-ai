@@ -2,7 +2,9 @@ import { z } from "zod";
 import { slotOf, type Slot } from "./styling.ts";
 
 /**
- * Dock Studio document model. Pure functions only: no React, no Supabase.
+ * A look: the pieces of an outfit, which are locked, and where they lay on the canvas that Studio
+ * once had. Positions are kept up to date, so looks made in Studio stay whole.
+ * Pure functions only: no React, no Supabase.
  * x and y are the CENTRE of an object, in canvas units; array order is layer order.
  */
 
@@ -34,28 +36,11 @@ const docSchema = z.object({
   texture: z.enum(["none", "dots", "grid", "linen"]),
   mode: z.enum(["freeform", "structured"]),
   objects: z.array(objectSchema).max(200),
+  /** The character chosen for this outfit. Left out, it follows the clothes. */
+  model: z.enum(["male", "female"]).optional(),
 });
 export type StudioObject = z.infer<typeof objectSchema>;
 export type StudioDoc = z.infer<typeof docSchema>;
-export type Texture = StudioDoc["texture"];
-
-export const CANVAS_SIZES = [
-  { key: "portrait", label: "Portrait 4:5", width: 1080, height: 1350 },
-  { key: "square", label: "Square 1:1", width: 1080, height: 1080 },
-  { key: "story", label: "Story 9:16", width: 1080, height: 1920 },
-  { key: "landscape", label: "Landscape 5:4", width: 1350, height: 1080 },
-] as const;
-export const BACKGROUNDS = [
-  { label: "Paper", value: "#f3eee5" },
-  { label: "White", value: "#ffffff" },
-  { label: "Stone", value: "#d9d4ca" },
-  { label: "Blush", value: "#efdce0" },
-  { label: "Olive", value: "#dce0cf" },
-  { label: "Sky", value: "#d8e1e8" },
-  { label: "Clay", value: "#b9846a" },
-  { label: "Charcoal", value: "#2b2926" },
-] as const;
-export const TEXTURES: Texture[] = ["none", "dots", "grid", "linen"];
 
 const uid = () => crypto.randomUUID();
 
@@ -158,7 +143,7 @@ export function contain(box: { w: number; h: number }, aspect: number) {
   return { w, h: w / aspect };
 }
 
-/** What the canvas needs to know about a garment. */
+/** What a look needs to know about a garment. */
 export type GarmentInfo = { id: string; category: string; aspect?: number };
 type Lookup = (itemId: string) => GarmentInfo | undefined;
 /** Until an image has loaded its box is the whole space; the canvas trims it afterwards. */
@@ -174,7 +159,6 @@ export function addGarment(
   doc: StudioDoc,
   item: GarmentInfo,
   lookup: Lookup,
-  at?: { x: number; y: number },
 ): { doc: StudioDoc; id: string } {
   const slot = slotOf(item.category);
   const same = doc.objects.filter((object) => slotOfObject(object, lookup) === slot);
@@ -195,66 +179,18 @@ export function addGarment(
   const zone = zoneFor(doc, slot, index);
   const size = sizeIn(zone, item.aspect);
   const nudge = doc.mode === "freeform" && slot !== "accessory" ? (same.length % 6) * 36 : 0;
-  const free = doc.mode === "freeform" && at;
   const object: StudioObject = {
     id: uid(),
     kind: "garment",
     itemId: item.id,
-    x: free ? at.x : zone.x + nudge,
-    y: free ? at.y : zone.y + nudge,
+    x: zone.x + nudge,
+    y: zone.y + nudge,
     ...size,
     rotation: 0,
     locked: false,
   };
   return { doc: { ...doc, objects: [...objects, object] }, id: object.id };
 }
-
-export function addText(doc: StudioDoc, text: string): { doc: StudioDoc; id: string } {
-  const object: StudioObject = {
-    id: uid(),
-    kind: "text",
-    text,
-    font: "display",
-    color: isDark(doc.background) ? "#f7f3ec" : "#282723",
-    x: doc.width / 2,
-    y: doc.height * 0.07,
-    w: doc.width * 0.7,
-    h: 90,
-    rotation: 0,
-    locked: false,
-  };
-  return { doc: { ...doc, objects: [...doc.objects, object] }, id: object.id };
-}
-
-export function isDark(hex: string) {
-  const n = Number.parseInt(hex.slice(1), 16);
-  return ((n >> 16) & 255) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114 < 128;
-}
-
-/** Puts every unlocked garment in its outfit position. Locked pieces never move. */
-export function arrange(doc: StudioDoc, lookup: Lookup): StudioDoc {
-  const seen: Partial<Record<Slot, number>> = {};
-  const objects = doc.objects.map((object) => {
-    const slot = slotOfObject(object, lookup);
-    if (!slot) return object;
-    const index = seen[slot] ?? 0;
-    seen[slot] = index + 1;
-    if (object.locked) return object;
-    const zone = zoneFor(doc, slot, index);
-    const extra = slot === "accessory" ? 0 : index * 40;
-    return {
-      ...object,
-      x: zone.x + extra,
-      y: zone.y + extra,
-      ...contain(zone, object.w / object.h),
-      rotation: 0,
-    };
-  });
-  return { ...doc, objects };
-}
-
-export const setMode = (doc: StudioDoc, mode: StudioDoc["mode"], lookup: Lookup): StudioDoc =>
-  mode === "structured" ? arrange({ ...doc, mode }, lookup) : { ...doc, mode };
 
 /**
  * Swaps the outfit on the canvas for another. Locked objects and text are returned
@@ -300,203 +236,66 @@ export function applyOutfit(doc: StudioDoc, itemIds: string[], lookup: Lookup): 
   return next;
 }
 
-export function resizeCanvas(doc: StudioDoc, width: number, height: number): StudioDoc {
-  if (width === doc.width && height === doc.height) return doc;
-  const sx = width / doc.width;
-  const sy = height / doc.height;
-  const scale = Math.min(sx, sy);
-  return {
-    ...doc,
-    width,
-    height,
-    objects: doc.objects.map((o) => ({
-      ...o,
-      x: o.x * sx,
-      y: o.y * sy,
-      w: o.w * scale,
-      h: o.h * scale,
-    })),
-  };
-}
-
 /* --------------------------------------------------------------- Editing */
 
-export function updateObjects(
-  doc: StudioDoc,
-  ids: Iterable<string>,
-  change: (object: StudioObject) => StudioObject,
-): StudioDoc {
-  const set = new Set(ids);
-  if (!doc.objects.some((object) => set.has(object.id))) return doc;
-  return { ...doc, objects: doc.objects.map((o) => (set.has(o.id) ? change(o) : o)) };
-}
 const unlockedIds = (doc: StudioDoc, ids: Iterable<string>) => {
   const set = new Set(ids);
   return new Set(doc.objects.filter((o) => set.has(o.id) && !o.locked).map((o) => o.id));
 };
-
-export const moveObjects = (doc: StudioDoc, ids: Iterable<string>, dx: number, dy: number) =>
-  updateObjects(doc, unlockedIds(doc, ids), (o) => ({ ...o, x: o.x + dx, y: o.y + dy }));
 
 export function removeObjects(doc: StudioDoc, ids: Iterable<string>): StudioDoc {
   const gone = unlockedIds(doc, ids);
   return gone.size ? { ...doc, objects: doc.objects.filter((o) => !gone.has(o.id)) } : doc;
 }
 
-/** Copies objects, giving copied groups their own identity. */
-export function pasteObjects(doc: StudioDoc, source: StudioObject[], offset = 40) {
-  const groups = new Map<string, string>();
-  const copies = source.map((object) => {
-    let groupId = object.groupId;
-    if (groupId) {
-      if (!groups.has(groupId)) groups.set(groupId, uid());
-      groupId = groups.get(groupId);
-    }
-    return {
-      ...object,
-      id: uid(),
-      groupId,
-      locked: false,
-      x: object.x + offset,
-      y: object.y + offset,
-    };
-  });
-  return {
-    doc: copies.length ? { ...doc, objects: [...doc.objects, ...copies] } : doc,
-    ids: copies.map((copy) => copy.id),
-  };
-}
-
-/** Lock state is set for the whole selection: lock all unless all are locked already. */
-export function toggleLock(doc: StudioDoc, ids: string[]): StudioDoc {
-  const chosen = doc.objects.filter((object) => ids.includes(object.id));
-  const locked = !chosen.every((object) => object.locked);
-  return updateObjects(doc, ids, (object) => ({ ...object, locked }));
-}
-export function groupObjects(doc: StudioDoc, ids: string[]): StudioDoc {
-  if (ids.length < 2) return doc;
-  const groupId = uid();
-  return updateObjects(doc, ids, (object) => ({ ...object, groupId }));
-}
-export const ungroupObjects = (doc: StudioDoc, ids: string[]) =>
-  updateObjects(doc, ids, (object) => ({ ...object, groupId: undefined }));
-
-export function expandGroups(doc: StudioDoc, ids: Iterable<string>): string[] {
-  const set = new Set(ids);
-  const groups = new Set(
-    doc.objects.filter((o) => set.has(o.id) && o.groupId).map((o) => o.groupId!),
-  );
-  return doc.objects
-    .filter((o) => set.has(o.id) || (o.groupId && groups.has(o.groupId)))
-    .map((o) => o.id);
-}
-
-export type LayerMove = "forward" | "backward" | "front" | "back";
-export function reorder(doc: StudioDoc, ids: string[], move: LayerMove): StudioDoc {
-  const set = new Set(ids);
-  const moving = doc.objects.filter((o) => set.has(o.id));
-  if (!moving.length) return doc;
-  const rest = doc.objects.filter((o) => !set.has(o.id));
-  if (move === "front") return { ...doc, objects: [...rest, ...moving] };
-  if (move === "back") return { ...doc, objects: [...moving, ...rest] };
-  const objects = [...doc.objects];
-  if (move === "forward") {
-    for (let i = objects.length - 2; i >= 0; i--)
-      if (set.has(objects[i]!.id) && !set.has(objects[i + 1]!.id))
-        [objects[i], objects[i + 1]] = [objects[i + 1]!, objects[i]!];
-  } else {
-    for (let i = 1; i < objects.length; i++)
-      if (set.has(objects[i]!.id) && !set.has(objects[i - 1]!.id))
-        [objects[i], objects[i - 1]] = [objects[i - 1]!, objects[i]!];
-  }
-  return { ...doc, objects };
-}
-
-/** Clears the canvas but keeps locked pieces, as a lock promises. */
-export const resetCanvas = (doc: StudioDoc): StudioDoc =>
-  doc.objects.every((o) => o.locked)
-    ? doc
-    : { ...doc, objects: doc.objects.filter((o) => o.locked) };
-
+/** The ids of the pieces in a look, each once. */
 export const garmentIds = (doc: StudioDoc): string[] =>
   [...new Set(doc.objects.map((object) => object.itemId).filter((id) => !!id))] as string[];
 
-/* -------------------------------------------------------------- Snapping */
+/** Toggles the lock of one piece of the outfit. */
+export const toggleLock = (doc: StudioDoc, itemId: string): StudioDoc => ({
+  ...doc,
+  objects: doc.objects.map((o) => (o.itemId === itemId ? { ...o, locked: !o.locked } : o)),
+});
 
-/** Axis-aligned bounds of rotated objects. */
-export function boundsOf(objects: StudioObject[]) {
-  let left = Infinity;
-  let top = Infinity;
-  let right = -Infinity;
-  let bottom = -Infinity;
-  for (const o of objects) {
-    const angle = (o.rotation * Math.PI) / 180;
-    const cos = Math.abs(Math.cos(angle));
-    const sin = Math.abs(Math.sin(angle));
-    const w = (o.w * cos + o.h * sin) / 2;
-    const h = (o.w * sin + o.h * cos) / 2;
-    left = Math.min(left, o.x - w);
-    right = Math.max(right, o.x + w);
-    top = Math.min(top, o.y - h);
-    bottom = Math.max(bottom, o.y + h);
-  }
-  return { left, top, right, bottom };
+/** Takes a piece off. A locked one stays. */
+export const takeOff = (doc: StudioDoc, itemId: string): StudioDoc =>
+  removeObjects(
+    doc,
+    doc.objects.filter((o) => o.itemId === itemId).map((o) => o.id),
+  );
+
+/** Two pieces that one body can't wear together. */
+function clash(a: GarmentInfo, b: GarmentInfo) {
+  const [one, two] = [slotOf(a.category), slotOf(b.category)];
+  if (one === "accessory" && two === "accessory") return a.category === b.category;
+  const whole = (x: Slot, y: Slot) => x === "full" && (y === "top" || y === "bottom");
+  return one === two || whole(one, two) || whole(two, one);
 }
 
-export type Guide = { axis: "x" | "y"; at: number };
-export const GRID = 30;
-
-/** Adjusts a drag so edges and centres line up. Alignment beats the grid. */
-export function snapMove(
+/**
+ * Puts a piece on and takes off what it replaces: a dress for the top and bottom, one pair of shoes
+ * for another. With a locked piece in the way nothing changes, and `held` names it.
+ */
+export function wear(
   doc: StudioDoc,
-  ids: string[],
-  dx: number,
-  dy: number,
-  options: { grid: boolean; guides: boolean; threshold: number },
-): { dx: number; dy: number; guides: Guide[] } {
-  const set = unlockedIds(doc, ids);
-  const moving = doc.objects.filter((o) => set.has(o.id));
-  if (!moving.length) return { dx: 0, dy: 0, guides: [] };
-  const start = boundsOf(moving);
-  const others = doc.objects.filter((o) => !set.has(o.id)).map((o) => boundsOf([o]));
-  const guides: Guide[] = [];
-
-  const solve = (axis: "x" | "y", low: number, high: number, delta: number, size: number) => {
-    if (options.guides) {
-      const targets = [0, size / 2, size];
-      for (const b of others)
-        targets.push(
-          ...(axis === "x"
-            ? [b.left, (b.left + b.right) / 2, b.right]
-            : [b.top, (b.top + b.bottom) / 2, b.bottom]),
-        );
-      let best: { shift: number; at: number } | null = null;
-      for (const edge of [low, (low + high) / 2, high])
-        for (const at of targets) {
-          const shift = at - (edge + delta);
-          if (
-            Math.abs(shift) <= options.threshold &&
-            (!best || Math.abs(shift) < Math.abs(best.shift))
-          )
-            best = { shift, at };
-        }
-      if (best) {
-        guides.push({ axis, at: best.at });
-        return delta + best.shift;
-      }
-    }
-    if (options.grid) return Math.round((low + delta) / GRID) * GRID - low;
-    return delta;
-  };
-  return {
-    dx: solve("x", start.left, start.right, dx, doc.width),
-    dy: solve("y", start.top, start.bottom, dy, doc.height),
-    guides,
-  };
+  itemId: string,
+  lookup: Lookup,
+): { doc: StudioDoc; held?: string } {
+  const item = lookup(itemId);
+  if (!item || garmentIds(doc).includes(itemId)) return { doc };
+  const inTheWay = doc.objects.filter((o) => {
+    const other = o.itemId && lookup(o.itemId);
+    return other && clash(item, other);
+  });
+  const held = inTheWay.find((o) => o.locked);
+  if (held) return { doc, held: held.itemId! };
+  const gone = new Set(inTheWay.map((o) => o.itemId));
+  const rest = garmentIds(doc).filter((id) => !gone.has(id));
+  return { doc: applyOutfit(doc, [...rest, itemId], lookup) };
 }
 
-export const snapAngle = (degrees: number, threshold = 4) => {
-  const normal = ((((degrees + 180) % 360) + 360) % 360) - 180;
-  const nearest = Math.round(normal / 45) * 45;
-  return Math.abs(normal - nearest) <= threshold ? nearest : normal;
-};
+/** What the character can have on at once. A look from Studio may hold two tops: the last counts. */
+export function wearable<T extends GarmentInfo>(pieces: T[]): T[] {
+  return pieces.filter((piece, i) => !pieces.slice(i + 1).some((later) => clash(piece, later)));
+}

@@ -4,19 +4,21 @@ import {
   Check,
   ChevronRight,
   CloudSun,
-  Layers3,
   MonitorSmartphone,
   RefreshCw,
+  Share2,
   Shirt,
   SlidersHorizontal,
 } from "lucide-react";
 import { GarmentSticker } from "@/components/LookBoard";
 import { Button } from "@/components/ui/button";
+import { ShareOutfit } from "@/components/ShareOutfit";
 import { PieceTile } from "@/components/PieceTile";
 import { isNight, Scene } from "@/components/today/Scene";
 import { TodaySettings, useFigureLook } from "@/components/today/TodaySettings";
 import { useToday } from "@/hooks/useToday";
 import { openPiece, STAGE_AT_TOP, tick, underStatusBar } from "@/lib/feel";
+import { followsClothes } from "@/lib/made-for";
 import { umbrella } from "@/lib/today";
 import { cn } from "@/lib/utils";
 
@@ -27,8 +29,8 @@ export const degrees = (n: number) => `${Math.round(n)}°`;
 
 /** The top of Home: the character in today's weather, and the sheet that says what it wears. */
 export function TodayCard({ hello }: { hello: string }) {
-  const today = useToday();
   const [look, setLook] = useFigureLook();
+  const today = useToday({ mixed: !followsClothes(look) });
   const { fit, pieces, weather } = today;
 
   const night = isNight(today.now.getHours());
@@ -50,7 +52,11 @@ export function TodayCard({ hello }: { hello: string }) {
     >
       <div
         data-stage
-        className="relative h-[max(24rem,58svh)] overflow-hidden bg-[#a9d6dc] max-md:[clip-path:inset(0)] md:h-auto md:min-h-[32rem] short:min-h-0 short:overflow-clip"
+        className={cn(
+          // The colour before the sky fades in, as in phone/index.html.
+          night ? "bg-[#1b1f45]" : "bg-[#a9d6dc]",
+          "relative h-[max(24rem,58svh)] overflow-hidden max-md:[clip-path:inset(0)] md:h-auto md:min-h-[32rem] short:min-h-0 short:overflow-clip",
+        )}
       >
         <div className="stage-drift absolute inset-0 short:sticky short:inset-auto short:top-(--top) short:h-[calc(100dvh-var(--top))]">
           {/* The sky of the previous weather is replaced without a cut. */}
@@ -66,14 +72,28 @@ export function TodayCard({ hello }: { hello: string }) {
           )}
         </div>
         {fit && (
-          <TodaySettings today={today} look={look} onLook={setLook}>
-            <button
-              aria-label="Settings"
-              className="glass press absolute bottom-11 right-4 grid size-11 place-items-center rounded-full md:bottom-4 short:bottom-auto short:top-[calc(100dvh-var(--top)-4.25rem)]"
+          <div className="absolute bottom-11 right-4 flex gap-2 md:bottom-4 short:bottom-auto short:top-[calc(100dvh-var(--top)-4.25rem)]">
+            <ShareOutfit
+              title={fit.source === "plan" ? fit.title : "Today's fit"}
+              weather={weather}
+              hour={today.now.getHours()}
             >
-              <SlidersHorizontal className="size-5" strokeWidth={1.9} />
-            </button>
-          </TodaySettings>
+              <button
+                aria-label="Share this outfit"
+                className="glass press grid size-11 place-items-center rounded-full"
+              >
+                <Share2 className="size-5" strokeWidth={1.9} />
+              </button>
+            </ShareOutfit>
+            <TodaySettings today={today} look={look} onLook={setLook}>
+              <button
+                aria-label="Settings"
+                className="glass press grid size-11 place-items-center rounded-full"
+              >
+                <SlidersHorizontal className="size-5" strokeWidth={1.9} />
+              </button>
+            </TodaySettings>
+          </div>
         )}
       </div>
 
@@ -204,9 +224,9 @@ export function TodayCard({ hello }: { hello: string }) {
                 <ChevronRight className="size-5 text-muted-foreground/70" aria-hidden />
               </Link>
               {pieces.length > 0 && (
-                <Link to="/studio" search={{ items: fit.ids.join(",") }} className="row">
-                  <Layers3 className="size-5.5 shrink-0 text-primary" strokeWidth={1.7} />
-                  <span className="flex-1 font-medium">Open in Studio</span>
+                <Link to="/outfits" search={{ items: fit.ids.join(",") }} className="row">
+                  <Shirt className="size-5.5 shrink-0 text-primary" strokeWidth={1.7} />
+                  <span className="flex-1 font-medium">Change this outfit</span>
                   <ChevronRight className="size-5 text-muted-foreground/70" aria-hidden />
                 </Link>
               )}

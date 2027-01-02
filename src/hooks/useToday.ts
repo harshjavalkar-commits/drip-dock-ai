@@ -116,7 +116,10 @@ export function useHomeWeather(date: string) {
   return { city, weather, pickWeather };
 }
 
-export function useToday({ live = false }: { live?: boolean } = {}) {
+export function useToday({
+  live = false,
+  mixed = false,
+}: { live?: boolean; mixed?: boolean } = {}) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const now = useMinute();
@@ -153,8 +156,8 @@ export function useToday({ live = false }: { live?: boolean } = {}) {
     !!user &&
     (!city.data || !!pickWeather || weather.isError);
   const picked = useMemo(
-    () => (settled ? pickToday({ items, date, weather: pickWeather, plan, swaps }) : null),
-    [settled, items, date, pickWeather, plan, swaps],
+    () => (settled ? pickToday({ items, date, weather: pickWeather, plan, swaps, mixed }) : null),
+    [settled, items, date, pickWeather, plan, swaps, mixed],
   );
   // While a new city's or a new day's forecast loads, the previous outfit stays on screen.
   const [shown, setShown] = useState<TodayFit | null>(null);

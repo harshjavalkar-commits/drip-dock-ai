@@ -13,7 +13,7 @@ character is dressed automatically instead of by hand in Blender.
 | Character (`src/lib/figure.ts`, `scripts/figure`) | A sculpted 3D figure drawn like an illustration: three flat tones, ink outlines and a drawn face that blinks. Cloth has softer shading, a weave (denim, knit, jersey, wool), seams and stitching. 24 clothing and accessory shapes with collars, cuffs, folds, buttons and soles, five hairstyles, skin tone and hair colour. The front of a garment is painted with its real cutout. An optional pixel style. |
 | Scene (`src/components/today/Scene.tsx`) | The backdrop follows the day's sky and the hour: clear, cloudy, rain, snow, dusk and night. |
 | Phone display (`/today`) | Full screen, keeps the screen on, changes at midnight, checks for changes every 5 minutes, dims from 11 PM to 6 AM, and drifts a few pixels to protect OLED screens. Portrait and landscape. |
-| Home card | The same outfit, with Wear this, Swap, Open in Studio, Phone display and Settings. |
+| Home card | The same outfit, with Wear this, Swap, Share, Change this outfit, Phone display and Settings. |
 
 **Wear this** saves the outfit as today's plan and logs the wear, so every device then shows the same one. A **swap**
 stays on the device where it was made until then. Character settings are also per device.

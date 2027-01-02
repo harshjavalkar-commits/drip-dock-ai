@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import {
   generateOutfitsLocally,
   outfitKey,
-  slotOf,
   SLOT_LABELS,
   type Slot,
   type StyledOutfit,
@@ -24,13 +23,14 @@ const EXCLUDABLE: Slot[] = ["outer", "shoes", "accessory", "full"];
 export function ShufflePanel({
   doc,
   items,
-  selection,
+  mixed,
   onApply,
   onOccasion,
 }: {
   doc: StudioDoc;
   items: Map<string, ClothingItem>;
-  selection: string[];
+  /** Whether men's and women's pieces may share an outfit. */
+  mixed: boolean;
   onApply: (itemIds: string[]) => void;
   onOccasion: (occasion: string | null) => void;
 }) {
@@ -45,13 +45,9 @@ export function ShufflePanel({
   const [options, setOptions] = useState<StyledOutfit[]>([]);
   const [seen, setSeen] = useState<string[]>([]);
 
-  const garments = doc.objects.filter((o) => o.itemId && items.has(o.itemId));
-  const locked = garments.filter((o) => o.locked).map((o) => o.itemId!);
-  const chosen = garments.filter((o) => selection.includes(o.id) && !o.locked);
-  // With pieces selected, only those are swapped; everything else holds still.
-  const held = chosen.length
-    ? garments.filter((o) => !chosen.includes(o)).map((o) => o.itemId!)
-    : locked;
+  const locked = doc.objects
+    .filter((o) => o.locked && o.itemId && items.has(o.itemId))
+    .map((o) => o.itemId!);
 
   function shuffle() {
     const climate =
@@ -63,22 +59,15 @@ export function ShufflePanel({
             occasion: doc.occasion,
             weather: pickWeather,
           });
-    // Someone who selects a coat to swap wants another coat, whatever the weather.
-    const swapsLayer = chosen.some((o) => slotOf(items.get(o.itemId!)!.category) === "outer");
     const input = {
       items: [...items.values()],
-      locked: held,
+      locked,
       occasion: doc.occasion,
       season: season === "All Season" ? null : season,
       count: 4,
-      excludedSlots: chosen.length
-        ? (Object.keys(SLOT_LABELS) as Slot[]).filter(
-            (slot) => !chosen.some((o) => slotOf(items.get(o.itemId!)!.category) === slot),
-          )
-        : [...excluded, ...(climate?.excludedSlots ?? [])],
-      excludedIds: (climate?.excludedIds ?? []).filter(
-        (id) => !swapsLayer || slotOf(items.get(id)!.category) !== "outer",
-      ),
+      mixed,
+      excludedSlots: [...excluded, ...(climate?.excludedSlots ?? [])],
+      excludedIds: climate?.excludedIds ?? [],
     };
     const current = outfitKey(garmentIds(doc));
     let results = generateOutfitsLocally({ ...input, avoid: [current, ...seen] });
@@ -102,8 +91,7 @@ export function ShufflePanel({
     <section aria-label="Smart shuffle" className="space-y-3.5 p-3.5">
       <Button className="h-12 w-full" disabled={!items.size} onClick={shuffle}>
         <Shuffle />
-        {chosen.length ? `Shuffle ${chosen.length} selected` : "Shuffle"}
-        {!chosen.length && locked.length > 0 && ` around ${locked.length} locked`}
+        Shuffle{locked.length > 0 && ` around ${locked.length} locked`}
       </Button>
       {options.length > 0 && (
         <ul className="stagger space-y-2" aria-label="Alternatives">

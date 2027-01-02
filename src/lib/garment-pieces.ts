@@ -34,6 +34,6 @@ export function visibleRect(alpha: Uint8ClampedArray, width: number, height: num
   return { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
 }
 
-/** Below this, a piece looks soft on the Studio canvas. */
+/** Below this, a piece looks soft in an outfit. */
 export const isSmall = (rect: Pick<PixelRect, "width" | "height">) =>
   Math.max(rect.width, rect.height) < 240;

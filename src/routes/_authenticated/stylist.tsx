@@ -3,7 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { SERVERLESS } from "@/lib/native";
 import { useServerFn } from "@tanstack/react-start";
-import { Bookmark, Check, Layers3, Loader2, Shuffle, Sparkles } from "lucide-react";
+import { Bookmark, Check, Shirt, Loader2, Shuffle, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { primaryImagePath } from "@/lib/atelier";
 import { supabase } from "@/lib/supabase";
@@ -12,6 +12,8 @@ import { useHomeWeather } from "@/hooks/useToday";
 import { localDate } from "@/lib/lookbook";
 import { useItems, useOutfits } from "@/lib/queries";
 import { generateOutfits, type GeneratedOutfit } from "@/lib/stylist.functions";
+import { useFigureLook } from "@/components/today/TodaySettings";
+import { followsClothes } from "@/lib/made-for";
 import { ItemImage } from "@/components/ItemImage";
 import { PageHeader } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
@@ -56,6 +58,7 @@ function Stylist() {
   const [results, setResults] = useState<GeneratedOutfit[]>([]);
 
   const today = localDate();
+  const [look] = useFigureLook();
   const { pickWeather } = useHomeWeather(today);
 
   // New looks land below the fold on a phone, so go to them.
@@ -83,6 +86,7 @@ function Stylist() {
       excludedIds: [...read.excludedIds, ...climate.excludedIds],
       excludedSlots: climate.excludedSlots,
       count: 3,
+      mixed: !followsClothes(look),
       avoid: results.map((r) => outfitKey(r.item_ids)),
     }).filter((outfit) => outfit.ids.length > 1);
     if (!styled.length) {
@@ -211,11 +215,11 @@ function Stylist() {
         </div>
 
         <Link
-          to="/studio"
+          to="/outfits"
           search={outfitId ? { outfit: outfitId } : { items: itemIds.join(","), occasion: madeFor }}
           className="press mt-3 inline-flex min-h-11 items-center gap-2 text-[0.9375rem] font-semibold text-primary"
         >
-          <Layers3 size={17} /> Edit in Studio
+          <Shirt size={17} /> See it on your character
         </Link>
 
         {explanation ? (

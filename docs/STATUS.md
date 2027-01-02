@@ -1,6 +1,6 @@
 # DripDock status
 
-Baseline audit and progress log. Last updated 2027-01-01.
+Baseline audit and progress log. Last updated 2027-01-02.
 
 **Tested** means an automated browser or unit test exercises it, with Supabase simulated. Nothing below has been
 tested with a real account since the 2026-10-06 check described in `LOOK_STUDIO.md`.
@@ -25,6 +25,7 @@ tested with a real account since the 2026-10-06 check described in `LOOK_STUDIO.
 | Deleting a garment leaves its photos in storage | Private files linger | Fixed in app 0.14, tested. Older leftovers can be deleted from Profile |
 | Quick match gave coats in summer and at 25° | Wrong suggestions | Fixed in 0.14, tested. It follows notes, then the occasion, then the forecast at home |
 | With no connection, a wear or plan gave no sign and was lost if the app closed | Lost records | Fixed in 0.14, tested. Kept on the device and sent later (`src/lib/outbox.ts`) |
+| Insights gave a cost per wear to clothes never worn; Ski packed a skirt; Home opened under a daytime sky at night | Wrong or odd | Fixed in 0.15. The first frame at night was not seen on a phone yet |
 | Packing needed the website's server | Broken in the phone app | Fixed in 0.14, tested. Made on the device |
 | Leaked-password check is off; `handle_new_user` is callable through the API | Supabase security warnings | Open |
 
@@ -46,13 +47,14 @@ Plans saved east of UTC before the fix may sit one day early. They were not chan
 | Clothes finder: pieces, category and colour from everyday photos | Built, tested on desktop. Coarse categories, no layers. See [CLOTHES_FINDER.md](CLOTHES_FINDER.md) |
 | Garment details, search, filters, favourites | Working. Secondary colours, size and subcategory missing |
 | Sorting, archive, bulk edit, several photos per item, duplicate detection | Missing |
-| Dock Studio: drag, resize, rotate, multi-select, group, layers, lock, guides, grid, zoom, undo, text, sizes, backgrounds | Done. Tested, except grid snapping and pinch zoom |
-| Structured and freeform layouts | Done, tested |
-| Smart shuffle with locks, exclusions, selected pieces and alternatives | Done. Tested, except shuffling a selection |
+| Outfits: dress the character from the wardrobe, one piece per place, locks, undo, chosen model | Done in 0.15, tested. Replaces Dock Studio, which was removed on 2027-01-02 at Harsh's request. Saved looks and their canvas data are kept, and the code is in Git up to `2fe59fe` |
+| Dresses and other clearly gendered clothes go on the matching character | Done in 0.15, tested. By name and type (`src/lib/made-for.ts`); common clothes stay on the person's own. Settings > "Any clothes on any character" turns it off |
+| Share the character as an image, post or story size, six backgrounds | Done in 0.15, tested in a browser. Android's share sheet through `SharedPicture.java` |
+| Smart shuffle with locks, exclusions and alternatives | Done, tested |
 | Save, rename, duplicate, delete, tag, describe and favourite looks | Done. Tested, except favouriting. `dock_studio.sql` is on the live database |
 | Collections of looks | Missing |
-| PNG export at double size, transparent, titled or labelled | Done. Titles and labels not tested |
-| Outfit generator: occasion, season, colour, formality, pattern | Done without AI, tested. Weather at home counts in Today's fit, the Stylist and the Studio's shuffle. Style input missing |
+| Quick cards: editorial card as PNG | Done, tested |
+| Outfit generator: occasion, season, colour, formality, pattern | Done without AI, tested. Weather at home counts in Today's fit, the Stylist and the shuffle in Outfits. Style input missing |
 | AI stylist | Partial. Three outfits for an occasion; not a conversation. Not tested |
 | Planner, "I wore this", wear history | Month view works, tested. No week view or repeat detection |
 | Packing lists | Done without AI, tested |
@@ -94,3 +96,4 @@ Plans saved east of UTC before the fix may sit one day early. They were not chan
 - **2027-01-01**: Today's fit and the character are always shown. They used to need a whole outfit (a top with a bottom, or a dress with one more piece), so a wardrobe with one piece showed nothing. Plain grey stand-ins, labelled as not owned and never saved, fill the gaps.
 - **2027-01-01**: 0.10 and 0.11: wide trousers are wide from hip to hem; they now end just above each top's own hem, so no skin shows at the waist (`tests/figure-gaps.mjs` checks every top with every bottom). The sample app opens the real app's add screen. New app icon. The redesigned screens are merged in from `claude/redesign`.
 - **2027-01-01**: Trips can be planned in the phone app. Packing lists are made on the device from owned clothes, by weather, trip and length (`src/lib/packing.ts`); what is missing is marked "Not in your wardrobe". The website keeps its AI as a second button. The Stylist's notes now count in Quick match (`src/lib/outfit-notes.ts`), and the page says what it understood. The separate sample app is gone; the web demo stays. Not yet tried on the 5T.
+- **2027-01-02**: 0.14 passed on the 5T except three small faults. 0.15: Outfits replaces Studio, clothes choose the model, the character can be shared as an image, and those faults are fixed.

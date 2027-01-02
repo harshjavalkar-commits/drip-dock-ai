@@ -1,3 +1,4 @@
+import { mixesMadeFor } from "./made-for.ts";
 import {
   BOTTOM_CATEGORIES,
   FULL_BODY_CATEGORIES,
@@ -234,6 +235,8 @@ export type GenerateInput = {
   occasion?: string | null;
   season?: string | null;
   count?: number;
+  /** Lets men's and women's pieces share an outfit. Otherwise only when nothing else is left. */
+  mixed?: boolean;
   /** Outfit keys to skip, so "shuffle again" moves on. */
   avoid?: Iterable<string>;
   random?: () => number;
@@ -299,7 +302,7 @@ export function generateOutfitsLocally(input: GenerateInput): StyledOutfit[] {
       const { score } = scoreOutfit(outfit, context);
       candidates.set(outfitKey(outfit.map((i) => i.id)), {
         items: outfit,
-        rank: score + random() * 8,
+        rank: score + random() * 8 - (!input.mixed && mixesMadeFor(outfit) ? 60 : 0),
       });
     }
   }
@@ -332,6 +335,7 @@ export function generateOutfitsLocally(input: GenerateInput): StyledOutfit[] {
       const current = scoreOutfit(outfit, context).score;
       const options = list
         .filter((item) => !outfit.some((worn) => worn.id === item.id))
+        .filter((item) => input.mixed || mixesMadeFor(outfit) || !mixesMadeFor([...outfit, item]))
         .map((item) => ({
           item,
           score: scoreOutfit([...outfit, item], context).score - (usage.get(item.id) ?? 0) * 10,

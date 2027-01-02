@@ -296,6 +296,33 @@ public final class MainActivity extends Activity {
             });
         }
 
+        /** Opens Android's share sheet for a picture the page made. */
+        @JavascriptInterface
+        public void share(String name, String type, String data) {
+            final Intent send = new Intent(Intent.ACTION_SEND);
+            try {
+                Uri picture = SharedPicture.put(MainActivity.this, name, Base64.decode(data, Base64.DEFAULT));
+                send.setType(type);
+                send.putExtra(Intent.EXTRA_STREAM, picture);
+                send.setClipData(ClipData.newRawUri(null, picture)); // Also gives the chooser its preview.
+                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } catch (IOException full) {
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        tell(R.string.not_shared);
+                    }
+                });
+                return;
+            }
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    startActivity(Intent.createChooser(send, null));
+                }
+            });
+        }
+
         @JavascriptInterface
         public void save(String name, String type, String data) {
             boolean done = false;

@@ -12,7 +12,7 @@ export function tick() {
 }
 
 /** The five places in the dock. Switching between them isn't a step forward or back. */
-export const PLACES = ["/home", "/dock", "/studio", "/stylist", "/calendar"];
+export const PLACES = ["/home", "/dock", "/outfits", "/stylist", "/calendar"];
 
 export const PIECE = "vt-piece";
 let opened: string | null = null;

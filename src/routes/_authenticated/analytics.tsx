@@ -77,8 +77,8 @@ function Analytics() {
       categoryCounts[item.category] = (categoryCounts[item.category] ?? 0) + 1;
     }
     const withCpw = items
-      .filter((i) => i.purchase_price != null)
-      .map((i) => ({ item: i, cpw: Number(i.purchase_price) / Math.max(1, i.wear_count) }))
+      .filter((i) => i.purchase_price != null && i.wear_count > 0)
+      .map((i) => ({ item: i, cpw: Number(i.purchase_price) / i.wear_count }))
       .sort((a, b) => a.cpw - b.cpw);
     const unused = items.filter((i) => i.wear_count === 0 && i.purchase_price != null);
     const missing = ESSENTIALS.filter(
@@ -92,6 +92,7 @@ function Analytics() {
       favoriteColor: topOf(colorCounts),
       favoriteCategory: topOf(categoryCounts),
       withCpw,
+      priced: items.filter((i) => i.purchase_price != null).length,
       unused,
       missing,
       totalWears,
@@ -105,7 +106,7 @@ function Analytics() {
   const mostWorn = stats.totalWears ? stats.worn[0] : undefined;
   const leastWorn =
     stats.totalWears && stats.worn.length > 1 ? stats.worn[stats.worn.length - 1] : undefined;
-  const priced = stats.withCpw.length;
+  const { priced } = stats;
   const noWears = "Log a wear and it shows here.";
 
   return (
@@ -166,7 +167,9 @@ function Analytics() {
                   <ItemRow key={item.id} item={item} meta={`${currency(cpw)}/wear`} />
                 ))}
                 {stats.withCpw.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">Add purchase prices to see this.</p>
+                  <p className="text-sm text-muted-foreground">
+                    {priced ? noWears : "Add purchase prices to see this."}
+                  </p>
                 ) : null}
               </div>
             </section>

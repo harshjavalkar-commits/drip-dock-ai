@@ -8,6 +8,8 @@ type Native = {
   top?: () => number;
   /** Light icons in the status bar, for a dark picture behind them. */
   lightIcons?: (on: boolean) => void;
+  /** Hands a picture, as base64, to Android's share sheet. */
+  share?: (name: string, type: string, data: string) => void;
   /** A short, light vibration, if the phone has touch feedback turned on. */
   tick?: () => void;
 };

@@ -1,10 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { GarmentSticker } from "@/components/LookBoard";
 import { savedFabric, saveFabric } from "@/lib/fabric-store";
 import { FigureStage } from "@/lib/figure";
 import { plainFabric, readFabric, type Fabric } from "@/lib/figure-fabric";
 import type { FigureLook } from "@/lib/figure-look";
+import { lookFor } from "@/lib/made-for";
 import { stickerPath } from "@/lib/stickers";
 import { supabase } from "@/lib/supabase";
 import type { ClothingItem } from "@/lib/wardrobe";
@@ -35,6 +36,12 @@ async function loadFabric(item: ClothingItem): Promise<Fabric> {
 /** The last stage, kept when its page closes, so that coming back to it takes no time. */
 let parked: { stage: FigureStage; canvas: HTMLCanvasElement; pixel: boolean } | null = null;
 
+/** The stage on the page now. */
+let showing: FigureStage | null = null;
+/** The character on the page as a picture, for sharing. */
+export const pictureOfFigure = (width: number, height: number, angle: number) =>
+  showing?.picture(width, height, angle) ?? null;
+
 function takeStage(pixel: boolean) {
   const kept = parked;
   parked = null;
@@ -50,13 +57,18 @@ function takeStage(pixel: boolean) {
 
 export default function TodayFigure({
   items,
-  look,
+  look: own,
+  model,
   className = "",
 }: {
   items: ClothingItem[];
+  /** The person's own character. Men's or women's clothes may put the other model in it. */
   look: FigureLook;
+  /** Chosen for this outfit, whatever its clothes say. */
+  model?: FigureLook["body"] | null;
   className?: string;
 }) {
+  const look = useMemo(() => lookFor(own, items, model), [own, items, model]);
   const place = useRef<HTMLDivElement>(null);
   const stage = useRef<FigureStage | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
@@ -75,7 +87,7 @@ export default function TodayFigure({
     try {
       const here = takeStage(look.pixel);
       place.current!.append(here.canvas);
-      stage.current = here.stage;
+      stage.current = showing = here.stage;
       canvas.current = here.canvas;
       here.stage.wake(() => {
         lost = true;
@@ -85,6 +97,7 @@ export default function TodayFigure({
         here.stage.rest();
         here.canvas.remove();
         stage.current = null;
+        if (showing === here.stage) showing = null;
         if (lost) return here.stage.dispose();
         parked?.stage.dispose();
         parked = here;

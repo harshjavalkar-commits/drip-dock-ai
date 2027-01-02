@@ -5,7 +5,7 @@ The look and the movement of the app. Values live in `src/styles.css`; don't wri
 ## Look
 
 - Green `#14684a` for actions, sun yellow `#ffd873` for the one thing that is on, chosen or next. Both come from the logo. The ground is a pale green grey, cards are white.
-- DM Sans everywhere. The serif (`display`) belongs to outfit cards and Studio text only.
+- DM Sans everywhere. The serif (`display`) belongs to outfit cards only.
 - Building blocks: `surface`, `rows` + `row`, `chip` (`aria-pressed`), `glass` for things that float, `eyebrow` for quiet labels, `Segments` for one choice out of a few.
 - Anything a finger taps is at least 44 px, or has an invisible edge that makes it so.
 

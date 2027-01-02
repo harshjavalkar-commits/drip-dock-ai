@@ -326,9 +326,9 @@ function CalendarPage() {
                 </div>
               ) : (
                 <p className="text-[0.9375rem] leading-relaxed text-muted-foreground">
-                  Looks you save in the{" "}
-                  <Link to="/studio" className="font-medium text-primary underline">
-                    Studio
+                  Looks you save in{" "}
+                  <Link to="/outfits" className="font-medium text-primary underline">
+                    Outfits
                   </Link>{" "}
                   show up here, ready for a day.
                 </p>

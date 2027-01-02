@@ -15,7 +15,7 @@
     "figure": "node scripts/figure/build.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/unit/*.test.ts",
-    "test:browser": "node tests/browser-smoke.mjs && node tests/studio-smoke.mjs && node tests/today-smoke.mjs && node tests/finder-smoke.mjs"
+    "test:browser": "node tests/browser-smoke.mjs && node tests/outfits-smoke.mjs && node tests/today-smoke.mjs && node tests/finder-smoke.mjs"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.1",

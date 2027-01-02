@@ -12,8 +12,10 @@ import {
 } from "@/components/ui/dialog";
 import { Segments } from "@/components/ui/segments";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { useDeviceState, type useToday } from "@/hooks/useToday";
 import { tick } from "@/lib/feel";
+import { followsClothes, withBody } from "@/lib/made-for";
 import { findPlaces } from "@/lib/weather";
 import {
   BODIES,
@@ -140,14 +142,24 @@ export function TodaySettings({
             label="Model"
             options={Object.entries(BODIES)}
             value={look.body}
-            onChange={(value) => {
-              const body = value as FigureLook["body"];
-              // Each model starts with its own hair. A style the person picked stays.
-              const usual = { male: "short", female: "long" } as const;
-              const hair = look.hair === usual[look.body] ? usual[body] : look.hair;
-              onLook({ ...look, body, hair });
-            }}
+            onChange={(body) => onLook(withBody(look, body as FigureLook["body"]))}
           />
+          <label className="flex min-h-13 items-center justify-between gap-4 rounded-2xl bg-muted px-4 py-2.5">
+            <span>
+              <span className="block text-[0.9375rem] font-medium">
+                Any clothes on any character
+              </span>
+              <span className="block text-[0.8125rem] leading-snug text-muted-foreground">
+                {followsClothes(look)
+                  ? "Off: a dress goes on the woman and a sherwani on the man. T-shirts, jeans and other common clothes stay on your own character."
+                  : "On: your own character wears everything."}
+              </span>
+            </span>
+            <Switch
+              checked={!followsClothes(look)}
+              onCheckedChange={(any) => onLook({ ...look, match: !any })}
+            />
+          </label>
           <Swatches
             label="Skin"
             colors={SKIN_TONES}

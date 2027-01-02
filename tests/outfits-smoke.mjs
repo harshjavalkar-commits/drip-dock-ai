@@ -18,6 +18,7 @@ const pieces = [
   ["Black trousers", "Trousers", "Black", "#23211f"], ["Blue jeans", "Jeans", "Blue", "#5a7ba6"],
   ["White sneakers", "Sneakers", "White", "#eeeae2"], ["Brown boots", "Boots", "Brown", "#6d4a33"],
   ["Grey coat", "Coats", "Grey", "#8b8a87"], ["Silver watch", "Watches", "Silver", "#b9bcc0"],
+  ["Red dress", "Dresses", "Red", "#b3202a"],
 ];
 const now = new Date().toISOString();
 const items = pieces.map(([name, category, color], i) => ({
@@ -55,7 +56,8 @@ async function open(options) {
     }
     if (table === "clothing_items") {
       if (method === "PATCH") { items.filter((i) => i.id === id).forEach((i) => Object.assign(i, body)); return json([]); }
-      return json(items);
+      const found = id ? items.filter((i) => id.includes(i.id)) : items;
+      return json(single ? found[0] : found);
     }
     if (table === "calendar_plans") { if (method === "POST") { db.plans.push({ id: `plan-${db.plans.length}`, ...body }); return json([], 201); } return json(db.plans); }
     if (table === "wear_logs") { if (method === "POST") { db.wears.push(...body); return json([], 201); } return json(db.wears.filter((w) => `eq.${w.worn_on}` === url.searchParams.get("worn_on"))); }
@@ -83,10 +85,11 @@ images = (await page.evaluate((colors) => colors.map(([category, color]) => {
 const draft = () => page.evaluate((id) => JSON.parse(localStorage.getItem(`dripdock:studio-draft:${id}`)), userId);
 const settle = () => page.waitForTimeout(420);
 const objects = async () => { await settle(); return (await draft()).objects; };
-const on = (name) => page.locator(`[data-object][aria-label^="${name}"]`).first();
-const center = async (locator) => { const b = await locator.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
-const drag = async (from, to, steps = 8) => { await page.mouse.move(...from); await page.mouse.down(); await page.mouse.move(...to, { steps }); await page.mouse.up(); };
 const button = (name) => page.getByRole("button", { name, exact: true });
+const tab = (name) => page.getByRole("tab", { name });
+const ids = async () => (await objects()).map((o) => o.itemId).sort();
+const figure = (p = page) => p.getByRole("img", { name: /^Character wearing/ });
+const body = async (p = page) => ((await p.getByRole("button", { name: "Woman", exact: true }).getAttribute("aria-pressed")) === "true" ? "woman" : "man");
 
 // Home
 await page.goto(`${base}/home`);
@@ -95,84 +98,56 @@ await page.getByText("More ideas").waitFor();
 await page.waitForTimeout(500);
 await page.screenshot({ path: `${output}/desktop-home.png`, fullPage: true });
 
-// Tray drag places the piece where it is dropped
-await page.goto(`${base}/studio`);
-await button("Add Oxford shirt").waitFor();
-await page.waitForTimeout(400);
-const stage = await page.getByTestId("studio-stage").boundingBox();
-const at = (fx, fy) => [stage.x + stage.width * fx, stage.y + stage.height * fy];
-await drag(await center(button("Add Oxford shirt")), at(0.35, 0.3));
-let [shirt] = await objects();
-assert.ok(Math.abs(shirt.x - 378) < 8 && Math.abs(shirt.y - 405) < 8, `drop position ${shirt.x},${shirt.y}`);
-assert.ok(Math.abs(shirt.w / shirt.h - 280 / 320) < 0.03, "box follows image proportions");
+// Old Studio links open the same pieces in Outfits
+await page.goto(`${base}/studio?items=piece-0,piece-2`);
+await page.waitForURL("**/outfits");
+assert.deepEqual(await ids(), ["piece-0", "piece-2"]);
 
-// Click to add, then move, resize, rotate with the pointer
-await button("Add Black trousers").click();
-await button("Add White sneakers").click();
-assert.equal((await objects()).length, 3);
-await drag(await center(on("Oxford shirt")), at(0.6, 0.35));
-let after = (await objects())[0];
-assert.ok(Math.abs(after.x - 648) < 14, `moved x ${after.x}`);
-const corner = page.locator('[data-handle="resize"]').last();
-const [cx, cy] = await center(corner);
-await drag([cx, cy], [cx + 50, cy + 57]);
-const resized = (await objects())[0];
-assert.ok(resized.w > after.w * 1.15 && Math.abs(resized.w / resized.h - after.w / after.h) < 0.01, "resize keeps ratio");
-const [rx, ry] = await center(page.locator('[data-handle="rotate"]'));
-await drag([rx, ry], [rx + 60, ry + 14]);
-assert.ok(Math.abs((await objects())[0].rotation) > 8, "rotated");
+// Tapping puts on and takes off. One piece per place, and a dress replaces top and bottom.
+await button("New look").click();
+await button("Put on Oxford shirt").click();
+await button("Put on Black trousers").click();
+await button("Put on Navy tee").click();
+assert.deepEqual(await ids(), ["piece-1", "piece-2"]);
+assert.equal(await body(), "man");
+await button("Put on Red dress").click();
+assert.deepEqual(await ids(), ["piece-8"]);
+assert.equal(await body(), "woman", "a dress goes on the woman");
+await figure().and(page.getByLabel("Character wearing Red dress")).waitFor();
+await page.waitForTimeout(1500);
+await page.screenshot({ path: `${output}/desktop-outfits-dress.png` });
+// The model can be chosen, and the choice belongs to the outfit
+await button("Man").click();
+assert.equal((await settle(), await draft()).model, "male");
+await button("Woman").click();
+assert.equal((await settle(), await draft()).model, undefined);
+await page.keyboard.press("Control+z"); await page.keyboard.press("Control+z"); await page.keyboard.press("Control+z");
+assert.deepEqual(await ids(), ["piece-1", "piece-2"], "undo brings the clothes back");
+assert.equal(await body(), "man");
+await button("Take off Navy tee").click();
+assert.deepEqual(await ids(), ["piece-2"]);
 
-// One drag is one undo step
-await page.keyboard.press("Control+z");
-assert.deepEqual((await objects())[0], resized, "undo rotation");
-await page.keyboard.press("Control+Shift+z");
-assert.notEqual((await objects())[0].rotation, 0, "redo rotation");
-
-// Lock: cannot be dragged or deleted, and survives shuffles unchanged
-await on("Black trousers").focus(); await page.keyboard.press("Enter"); await page.keyboard.press("l");
+// A lock holds against tapping, taking off and shuffling
+await button("Put on White sneakers").click();
+await tab(/^Wearing/).click();
+await button("Lock Black trousers").click();
 const locked = (await objects()).find((o) => o.itemId === "piece-2");
 assert.equal(locked.locked, true);
-await drag(await center(on("Black trousers")), at(0.9, 0.2));
-await page.keyboard.press("Delete");
-await page.getByRole("tab", { name: "Shuffle" }).click();
+await button("Take off Black trousers").click();
+await page.getByText("Black trousers is locked. Unlock it to take it off.").waitFor();
+await tab("Wardrobe").click();
+await button("Put on Blue jeans").click();
+await page.getByText("Black trousers is locked. Unlock it to change it.").waitFor();
+await tab("Shuffle").click();
 for (let i = 0; i < 4; i++) {
   await page.getByRole("button", { name: /^Shuffle around 1 locked/ }).click();
   const all = await objects();
   assert.deepEqual(all.find((o) => o.itemId === "piece-2"), locked, "locked piece untouched");
-  assert.ok(!all.some((o) => o.itemId === "piece-3"), "no second pair of trousers");
+  assert.ok(!all.some((o) => ["piece-3", "piece-8"].includes(o.itemId)), "nothing else on the legs");
 }
 await page.getByRole("list", { name: "Alternatives" }).waitFor();
-await page.screenshot({ path: `${output}/desktop-studio.png` });
-
-// Marquee, group, duplicate, layers
-await drag([stage.x + 4, stage.y + 4], [stage.x + stage.width - 4, stage.y + stage.height - 4]);
-const count = (await objects()).length;
-assert.equal(await page.locator('[data-object][aria-pressed="true"]').count(), count, "marquee selects all");
-await button("Group").click();
-assert.equal(new Set((await objects()).map((o) => o.groupId)).size, 1);
-await button("Ungroup").click();
-await page.keyboard.press("Escape");
-const first = (await objects())[0];
-await page.locator(`[data-object="${first.id}"]`).focus(); await page.keyboard.press("Enter");
-await button("Bring to front").click();
-assert.equal((await objects()).at(-1).id, first.id);
-await page.keyboard.press("Control+d");
-assert.equal((await objects()).length, count + 1);
-await page.keyboard.press("Delete");
-assert.equal((await objects()).length, count);
-
-// Text, background, structured mode, size
-await button("Add text").click();
-await page.getByLabel("Text", { exact: true }).fill("Monday");
-await page.getByRole("tab", { name: "Canvas" }).click();
-await button("Olive background").click();
-await button("structured").click();
-await button("Square 1:1").click();
-await settle();
-let doc = await draft();
-assert.deepEqual([doc.background, doc.mode, doc.width, doc.height], ["#dce0cf", "structured", 1080, 1080]);
-assert.equal(doc.objects.at(-1).text, "Monday");
-await button("freeform").click();
+await page.waitForTimeout(900);
+await page.screenshot({ path: `${output}/desktop-outfits.png` });
 
 // Saving: a missing database update is explained and nothing is lost
 await page.getByLabel("Look name").first().fill("Monday look");
@@ -184,8 +159,8 @@ columnsMissing = false;
 await button("Save").click();
 await button("Saved").waitFor();
 assert.equal(db.outfits.length, 1);
-await button("Add Navy tee").or(page.getByRole("tab", { name: "Wardrobe" })).first().click();
-await button("Add Navy tee").click();
+await tab(/^Wearing/).click();
+await button("Unlock Black trousers").click();
 await button("Save").click(); await button("Saved").waitFor();
 assert.equal(db.outfits.length, 1, "second save updates the same look");
 // Undo past the save, save again: still the same row
@@ -194,7 +169,7 @@ assert.equal(db.outfits.length, 1);
 
 // Draft and saved look both survive a reload
 const before = await objects();
-await page.reload(); await on("Black trousers").waitFor();
+await page.reload(); await figure().waitFor();
 assert.deepEqual(await objects(), before);
 await button("New look").click();
 assert.equal((await objects()).length, 0);
@@ -213,15 +188,27 @@ await page.getByRole("button", { name: "Open Tuesday look" }).waitFor({ state: "
 await page.getByRole("button", { name: "Open Monday look" }).click();
 assert.deepEqual(await objects(), before, "reopened look is identical");
 
-// Export
-await button("Export").click();
-const shot = page.getByAltText("Your exported look");
-await shot.waitFor();
-assert.deepEqual(await shot.evaluate((i) => [i.naturalWidth, i.naturalHeight]), [2160, 2160]);
-await page.getByLabel("Transparent").check();
+// The character as an image
 await page.waitForTimeout(1200);
-assert.equal(await shot.evaluate(async (i) => { const c = document.createElement("canvas"); c.width = c.height = 4; const x = c.getContext("2d"); x.drawImage(i, 0, 0, 4, 4, 0, 0, 4, 4); return x.getImageData(0, 0, 1, 1).data[3]; }), 0, "transparent export");
-await page.screenshot({ path: `${output}/desktop-export.png` });
+await button("Share").click();
+const shot = page.getByAltText("Your character wearing this outfit");
+await shot.waitFor();
+// Waits for the next picture after a change.
+const redrawn = async (change) => { const was = await shot.getAttribute("src"); await change(); await page.waitForFunction((was) => { const i = document.querySelector('img[alt="Your character wearing this outfit"]'); return i && i.src !== was && i.complete; }, was); };
+const sizeOf = () => shot.evaluate((i) => [i.naturalWidth, i.naturalHeight]);
+assert.deepEqual(await sizeOf(), [1080, 1350]);
+// How much of the picture differs from its plain backdrop: the character is really in it.
+const filled = () => shot.evaluate((i) => { const c = document.createElement("canvas"); c.width = 108; c.height = 135; const x = c.getContext("2d"); x.drawImage(i, 0, 0, 108, 135); const d = x.getImageData(0, 0, 108, 135).data; let n = 0; for (let p = 0; p < d.length; p += 4) if (Math.abs(d[p] - d[0]) + Math.abs(d[p + 1] - d[1]) + Math.abs(d[p + 2] - d[2]) > 40) n++; return n / (108 * 135); });
+await page.screenshot({ path: `${output}/desktop-share.png` });
+await redrawn(() => button("Paper background").click());
+const part1 = await filled();
+assert.ok(part1 > 0.1 && part1 < 0.6, `character fills ${part1}`);
+await redrawn(() => page.getByLabel(/Show the name/).check());
+await redrawn(() => button("Story").click());
+assert.deepEqual(await sizeOf(), [1080, 1920]);
+const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Save" }).click()]);
+assert.equal(download.suggestedFilename(), "dripdock-monday-look.png");
+await download.saveAs(`${output}/shared-story.png`);
 await page.keyboard.press("Escape");
 
 // Planner uses the local calendar day (UTC+5:30 used to shift plans by one day)
@@ -243,35 +230,44 @@ assert.equal(db.wears.length, logged, "wears are not counted twice");
 // Stylist without AI
 await page.goto(`${base}/stylist`);
 await button("Quick match, no AI").click();
-await page.getByRole("link", { name: "Edit in Studio" }).first().click();
-await page.waitForURL("**/studio");
+await page.getByRole("link", { name: "See it on your character" }).first().click();
+await page.waitForURL("**/outfits");
 assert.ok((await objects()).length >= 2);
+assert.deepEqual(page.errors, []);
+
+// One piece opens as the start of an outfit: locked, with the rest to shuffle
+await page.goto(`${base}/item/piece-3`);
+await page.getByRole("link", { name: "Style it" }).click();
+await page.getByRole("button", { name: /^Shuffle around 1 locked/ }).click();
+assert.ok((await ids()).includes("piece-3"));
+
+// A dress goes on the woman until any clothes may go on any character
+await page.goto(`${base}/home`);
+await button("Settings").click();
+await page.getByLabel(/^Any clothes on any character/).check();
+await page.goto(`${base}/outfits?items=piece-4,piece-8`);
+await figure().waitFor();
+assert.equal(await body(), "man");
 assert.deepEqual(page.errors, []);
 
 // Phone
 const phone = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-await phone.goto(`${base}/studio`);
-await phone.getByRole("button", { name: "Add Oxford shirt" }).tap();
-await phone.getByRole("button", { name: "Add Blue jeans" }).tap();
-const cdp = await phone.context().newCDPSession(phone);
-const touch = async (from, to) => {
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: from[0], y: from[1] }] });
-  for (let i = 1; i <= 6; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: from[0] + ((to[0] - from[0]) * i) / 6, y: from[1] + ((to[1] - from[1]) * i) / 6 }] });
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-};
-const phoneObjects = async () => { await phone.waitForTimeout(450); return phone.evaluate((id) => JSON.parse(localStorage.getItem(`dripdock:studio-draft:${id}`)).objects, userId); };
-const start = await phoneObjects();
-const p = await center(phone.locator('[data-object][aria-label="Oxford shirt"]'));
-await touch(p, [p[0] + 60, p[1] + 20]);
-assert.ok((await phoneObjects())[0].x > start[0].x + 60, "touch drag moves a garment");
-const board = await phone.getByTestId("studio-stage").boundingBox();
-await touch(await center(phone.getByRole("button", { name: "Add Black trousers" })), [board.x + board.width * 0.6, board.y + board.height * 0.7]);
-assert.equal((await phoneObjects()).length, 3, "touch drag from tray");
-assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight + 1), "studio fits the phone screen");
-await phone.screenshot({ path: `${output}/mobile-studio.png` });
+await phone.goto(`${base}/outfits`);
+await phone.getByRole("button", { name: "Put on Oxford shirt" }).tap();
+await phone.getByRole("button", { name: "Put on Black trousers" }).tap();
+await phone.getByRole("button", { name: "Put on White sneakers" }).tap();
+await figure(phone).waitFor();
+await phone.waitForTimeout(1500);
+assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight + 1), "outfits fits the phone screen");
+await phone.screenshot({ path: `${output}/mobile-outfits.png` });
+await phone.getByRole("tab", { name: /^Wearing/ }).tap(); await phone.waitForTimeout(400);
+await phone.screenshot({ path: `${output}/mobile-wearing.png` });
+await phone.getByRole("button", { name: "Share", exact: true }).tap();
+await phone.getByAltText("Your character wearing this outfit").waitFor(); await phone.waitForTimeout(700);
+await phone.screenshot({ path: `${output}/mobile-share.png` });
 await phone.goto(`${base}/home`); await phone.getByText("More ideas").waitFor(); await phone.waitForTimeout(500);
 assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "home fits");
 await phone.screenshot({ path: `${output}/mobile-home.png` });
 assert.deepEqual(phone.errors, []);
-console.log("PASS: studio drag/resize/rotate, undo, locks, shuffle, marquee, groups, layers, text, modes, save/reload/duplicate/delete, export, planner dates, wear logging, stylist hand-off, phone touch.");
+console.log("PASS: put on/take off, model by clothes, locks, undo, shuffle, save/reload/duplicate/delete, share image, planner dates, wear logging, stylist hand-off, phone.");
 await browser.close();

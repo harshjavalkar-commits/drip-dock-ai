@@ -16,6 +16,8 @@ export type FigureLook = {
   hair: keyof typeof HAIR_STYLES;
   hairColor: string;
   pixel: boolean;
+  /** False lets any clothes go on any character. Otherwise a dress goes on the woman. */
+  match?: boolean;
 };
 export const DEFAULT_LOOK: FigureLook = {
   body: "male",

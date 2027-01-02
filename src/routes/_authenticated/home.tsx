@@ -6,9 +6,11 @@ import type { ReactNode } from "react";
 import { GarmentSticker } from "@/components/LookBoard";
 import { PieceTile } from "@/components/PieceTile";
 import { TodayCard } from "@/components/today/TodayCard";
+import { useFigureLook } from "@/components/today/TodaySettings";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { openPiece } from "@/lib/feel";
+import { followsClothes } from "@/lib/made-for";
 import { localDate } from "@/lib/lookbook";
 import { useItems, useOutfits } from "@/lib/queries";
 import { currentSeason, generateOutfitsLocally, seededRandom, slotOf } from "@/lib/styling";
@@ -38,6 +40,7 @@ function Home() {
   });
 
   const today = localDate();
+  const [look] = useFigureLook();
   const items = useMemo(() => wardrobe.data ?? [], [wardrobe.data]);
   const byId = useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
   const suggestions = useMemo(
@@ -48,9 +51,10 @@ function Home() {
             items,
             season: currentSeason(),
             count: 3,
+            mixed: !followsClothes(look),
             random: seededRandom(today),
           }).filter((o) => o.ids.length > 1),
-    [items, today],
+    [items, today, look],
   );
   const worn = items
     .filter((i) => i.last_worn_at)
@@ -91,7 +95,7 @@ function Home() {
               {suggestions.map((outfit) => (
                 <Link
                   key={outfit.ids.join()}
-                  to="/studio"
+                  to="/outfits"
                   search={{ items: outfit.ids.join(",") }}
                   className="surface press w-[72vw] max-w-72 shrink-0 snap-center p-4 sm:w-auto sm:max-w-none"
                 >
@@ -122,7 +126,7 @@ function Home() {
             {(favourites.length ? favourites : outfits).slice(0, 8).map((outfit) => (
               <Link
                 key={outfit.id}
-                to="/studio"
+                to="/outfits"
                 search={{ outfit: outfit.id }}
                 className="surface press w-52 shrink-0 snap-start p-4"
               >

@@ -12,7 +12,7 @@
 /*
  * DripDock design system. Green and sun yellow from the logo, on a pale, slightly green ground, so
  * that the clothes are the only loud thing on the page. One typeface for the app; the serif
- * (`display`) is kept for outfit cards and Studio text, where it is part of the picture.
+ * (`display`) is kept for outfit cards, where it is part of the picture.
  * Never hardcode colors in components.
  */
 
@@ -504,7 +504,7 @@
   outline: 2px solid var(--ring);
   outline-offset: 3px;
 }
-/* Dock Studio fills the space between the status bar and the dock, or the whole desktop height. */
+/* Outfits fills the space between the status bar and the dock, or the whole desktop height. */
 .workspace {
   height: 100dvh;
   padding-top: var(--top);

@@ -9,6 +9,7 @@ import { Scene } from "@/components/today/Scene";
 import { TodaySettings, useFigureLook } from "@/components/today/TodaySettings";
 import { native } from "@/lib/native";
 import { useToday } from "@/hooks/useToday";
+import { followsClothes } from "@/lib/made-for";
 import { umbrella } from "@/lib/today";
 
 export const Route = createFileRoute("/_authenticated/today")({
@@ -58,8 +59,8 @@ function useWakeLock() {
 }
 
 function TodayDisplay() {
-  const today = useToday({ live: true });
   const [look, setLook] = useFigureLook();
+  const today = useToday({ live: true, mixed: !followsClothes(look) });
   const wake = useWakeLock();
   // As Android's screen saver there is nothing to tap: a touch ends it.
   const [controls, setControls] = useState(!location.search.includes("screensaver"));

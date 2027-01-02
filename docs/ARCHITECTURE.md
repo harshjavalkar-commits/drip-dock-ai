@@ -10,9 +10,10 @@ Lovable hosts it and syncs with `main`, so `main` must always work and its histo
 | Navigation and page frame | `src/components/AppShell.tsx` |
 | Screens | `src/routes/_authenticated/*` (sign-in required), `src/routes/{index,auth,reset-password}.tsx` |
 | Garment photos | `src/lib/atelier.ts` (decode, background lift), `src/lib/stickers.ts` (save), `src/components/StickerEditor.tsx` |
-| Dock Studio model | `src/lib/studio.ts`: pure functions for layers, locks, groups, snapping, undo |
-| Dock Studio screen | `src/routes/_authenticated/studio.tsx`, `src/components/studio/*` |
-| PNG export | `src/lib/export-studio.ts` (Studio), `src/lib/export-look.ts` (Quick cards) |
+| Look model | `src/lib/studio.ts`: pure functions for pieces, locks, undo. Keeps the canvas format that Studio saved |
+| Outfits screen | `src/routes/_authenticated/outfits.tsx`, `src/components/outfits/*`. `/studio` redirects there |
+| Which model wears it | `src/lib/made-for.ts` |
+| Images to share | `src/lib/share-outfit.ts` (character), `src/lib/export-look.ts` (Quick cards) |
 | Styling engine | `src/lib/styling.ts`: on-device rules, no AI |
 | AI stylist and packing | `src/lib/stylist.functions.ts`, `src/lib/ai.server.ts` (Lovable AI gateway) |
 | Saved looks and wear logging | `src/lib/outfits.ts` |
