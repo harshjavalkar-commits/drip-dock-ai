@@ -40,7 +40,13 @@ export const TYPES = [
 ];
 
 export type Hint = { type: string; color: string | null };
-export type Seen = { name: string; type: string | null; description: string };
+export type Seen = {
+  name: string;
+  type: string | null;
+  /** Another type it could be, when the picture doesn't settle it. */
+  second?: string | null;
+  description: string;
+};
 
 const words = (value: unknown, most: number) =>
   typeof value === "string"
@@ -54,14 +60,25 @@ const words = (value: unknown, most: number) =>
 const RULES = [
   "a kurta, kurti, saree or sherwani is Ethnic wear",
   "one piece that reaches over the thighs is Dresses",
-  "an open-front layer that ends at or below mid-thigh is Coats, and a shorter one is Jackets",
+  "an open-front layer is Coats when its hem hangs clearly lower than the ends of its sleeves, and Jackets when it stops near the sleeve ends or above",
   "a piece with a waistband but no neckline or armholes is a skirt, shorts or trousers, and trousers show two legs",
-  "open footwear made of straps, or that shows where the toes go, is Sandals",
+  "open footwear made of straps, or that shows where the toes go, is Sandals: so are two flat soles or ovals with a strip across each",
   "a hoop with a stone or setting is Rings, and a plain or wide hoop, cuff or chain for the wrist is Bracelets",
+  "a chain or thin loop with a pendant, drop or charm hanging from its lowest point is Necklaces",
   "earrings are Jewellery",
   "any hat is Caps",
   "a scarf, shawl, tie or pair of gloves is Other accessories: a long strip of cloth, often with fringed ends, is a scarf",
 ];
+
+/** Pairs that differ in length or size, which one picture can't show, however sure the AI is. */
+const UNMEASURED: Record<string, string> = {
+  Jackets: "Coats",
+  Coats: "Jackets",
+  Rings: "Bracelets",
+  Bracelets: "Rings",
+};
+/** Too general to be worth offering next to a better answer. */
+const VAGUE = ["Jewellery", "Shoes", "Tops", null];
 
 /** `brief` leaves the description out, which is what takes the time. */
 export function question({ type, color }: Hint, brief = false) {
@@ -73,8 +90,11 @@ export function question({ type, color }: Hint, brief = false) {
 "description": "at most 60 words for an illustrator who will redraw this one piece: exact colour, garment type, sleeve length (say sleeveless if the armholes show no sleeve), neckline or waistband, closure, length (full length when the edge of the picture cuts off trouser legs), how tight or wide the legs or body are, how the hems and cuffs end (plain, turned up, elastic, gathered or bunched), any drawstring or cord, fabric, pattern or print, colour of trims, and whether its front or its back is seen. Only what is visible. Mention pockets only if you see them. Never mention people, gaps or other clothes, and do not quote any lettering."`;
   return `${what}
 Answer with JSON only:
-{"type": the closest of ${JSON.stringify(TYPES)}, or null when you cannot tell. ${RULES.join("; ")},
-"name": "2 to 4 word shop name with its colour that fits the type, like Cream knit sweater"${brief ? "" : description}}`;
+{"shape": "at most 15 words on the bare shapes before you name it: one or two parts, hoop, strip or body, what crosses or hangs from it, where the hem ends against the sleeves",
+"type": the closest of ${JSON.stringify(TYPES)}, or null when you cannot tell. ${RULES.join("; ")},
+"second": the next most likely type from the same list, such as Bracelets for a ring of unclear size or Coats for a jacket of unclear length,
+"sure": true only if the picture rules the second type out,
+"name": "2 to 4 word shop name with its colour, ending in the everyday word for the type you chose, like Cream knit sweater. Coats are called coat and Sandals are called sandals"${brief ? "" : description}}`;
 }
 
 /** Null when the answer can't be used. Its words go into the next prompt, so they are cleaned. */
@@ -84,7 +104,11 @@ export function readAnswer(text: string): Seen | null {
     const name = words(answer.name, 60);
     const description = words(answer.description, 500);
     const type = TYPES.includes(answer.type) ? (answer.type as string) : null;
-    return name ? { name, type, description } : null;
+    const other = TYPES.includes(answer.second) && answer.second !== type ? answer.second : null;
+    const room =
+      type && !VAGUE.includes(other) && (answer.sure !== true || UNMEASURED[type] === other);
+    if (!name && !type) return null;
+    return { name, type, second: room ? other : null, description };
   } catch {
     return null;
   }
@@ -155,7 +179,7 @@ export async function lookAt(
             ],
           },
         ],
-        max_tokens: 300,
+        max_tokens: 360,
         temperature: 0,
         chat_template_kwargs: { enable_thinking: false },
       }),
@@ -185,5 +209,5 @@ export async function cleanGarment(
   form.set("input_image_0", new Blob([image], { type: mime }), "garment");
   const drawn = await call(home(account), token, DRAWS, { body: form }, 60_000);
   if (typeof drawn.image !== "string") throw new CleanError("No picture came back.", 502);
-  return { image: drawn.image as string, name: seen.name, type: seen.type };
+  return { image: drawn.image as string, name: seen.name, type: seen.type, second: seen.second };
 }

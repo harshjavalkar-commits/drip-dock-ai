@@ -18,7 +18,9 @@ const refill = () => {
 const PAGE = 504;
 const ROOM = 460;
 
-export type CleanPicture = { cutout: Blob; name: string; type: string | null };
+/** What the AI takes a piece for. `second` is another type it could be, when the picture leaves room. */
+export type Seen = { name: string; type: string | null; second?: string | null };
+export type CleanPicture = Seen & { cutout: Blob };
 /** `stop` means that the next pieces would fail in the same way today. */
 export class NoCleanPicture extends Error {
   stop: boolean;
@@ -55,7 +57,12 @@ export async function cleanPicture(
 ): Promise<CleanPicture> {
   const data = await ask(cutout, hint);
   const bytes = Uint8Array.from(atob(data.image), (c) => c.charCodeAt(0));
-  return { cutout: await liftGarment(new Blob([bytes]), cutout), name: data.name, type: data.type };
+  return {
+    cutout: await liftGarment(new Blob([bytes]), cutout),
+    name: data.name,
+    type: data.type,
+    second: data.second,
+  };
 }
 
 /**
@@ -64,9 +71,9 @@ export async function cleanPicture(
 export async function namePiece(
   cutout: Blob,
   hint: { type: string; color: string | null },
-): Promise<{ name: string; type: string | null }> {
-  const { name, type } = await ask(cutout, { ...hint, look: true });
-  return { name, type };
+): Promise<Seen> {
+  const { name, type, second } = await ask(cutout, { ...hint, look: true });
+  return { name, type, second };
 }
 
 async function ask(cutout: Blob, more: object) {

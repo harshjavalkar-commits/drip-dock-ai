@@ -83,7 +83,7 @@ The result is a smooth, front-on picture. The person sees it beside their own cu
 3. The picture comes back on sky blue, or on coral for blue clothes. `src/lib/garment-screen.ts` takes that backdrop and its shadow away on the device. `garment-match.ts` then moves its main colours back to those of the cutout, because the model lets them drift.
    With `look: true` the function only names the piece, in about a second and for a few units. The app uses this for ready cutouts, which are not redrawn
    unless asked, and for pieces that could not be cleaned. One look in 16 counts as a picture, and looks go on up to a count of 84.
-4. Name and type come from the same look at the piece. For a piece laid flat the AI's type is used. For a worn piece only a likely mix-up is corrected, and otherwise the card asks the person to check the type.
+4. Name and type come from the same look at the piece. For a piece laid flat the AI's type is used. For a worn piece only a likely mix-up is corrected, and otherwise the card asks the person to check the type. The AI also names the next most likely type. When it is not sure, or the two differ only in length or size (jacket or coat, ring or bracelet), the card offers both and one tap switches.
 
 To install: run `migrations/clean_pictures.sql`, deploy `supabase/functions/clean-garment` with JWT verification off (it checks the sign-in itself), and set the secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. Until then the finder says that clean pictures can't be reached and keeps the cutouts.
 

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { CATEGORIES } from "@/lib/wardrobe";
-import { COMMON, typeChoices } from "@/lib/garment-types";
+import { COMMON, shortType, typeChoices } from "@/lib/garment-types";
 
 /** Line drawings on a 24 by 24 grid. */
 const DRAWINGS: Record<string, string> = {
@@ -33,20 +33,6 @@ const DRAWINGS: Record<string, string> = {
     "M3 8v9h4v-1.500c3 1 7 1.5 14 1.5 0-3-2.5-3.5-5-4L10 8c-1 2-4 2-7 0ZM9 11.500l3-1.5",
   Boots: "M6 2.500h7V13c4 .5 7 1.5 7 5.500H6ZM6 18.500v2.500h14v-2.500M6 6h7",
   Sandals: "M2.5 17h19v2.500h-19ZM5 17c1-4 4-7 8-7M10 17c0-4 2-6 4-7l5 8",
-};
-const SHORT: Record<string, string> = {
-  "T-Shirts": "T-shirt",
-  Shirts: "Shirt",
-  Polos: "Polo",
-  Hoodies: "Hoodie",
-  Sweaters: "Sweater",
-  Jackets: "Jacket",
-  Coats: "Coat",
-  Tops: "Top",
-  "Ethnic wear": "Ethnic",
-  Skirts: "Skirt",
-  Dresses: "Dress",
-  "Formal shoes": "Formal",
 };
 
 /** Likely types as small pictures, so a wrong guess takes one tap. Every type is under More. */
@@ -117,7 +103,7 @@ export function TypePicker({
             <path d={DRAWINGS[type]} />
           </svg>
           <span className="max-w-full truncate px-0.5 text-[11px] font-medium leading-tight">
-            {SHORT[type] ?? type}
+            {shortType(type)}
           </span>
         </button>
       ))}

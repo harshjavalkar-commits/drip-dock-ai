@@ -19,6 +19,8 @@ export type ReviewPiece = CutPiece & {
   plain?: boolean;
   /** Set once the person has changed the name, type or colour, so nothing overrules them. */
   named?: boolean;
+  /** The AI's first answer and the other type it could be, offered side by side. */
+  either?: { type: string; name: string; second: string };
   /** The AI's quick look at what it is, without a new picture. */
   look?: "working" | "done";
 };

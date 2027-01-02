@@ -283,6 +283,17 @@ await openAll();
 await page.getByRole("button", { name: "Make a clean picture" }).click();
 await page.getByRole("button", { name: "My photo" }).waitFor();
 assert.ok(!asked.at(-1).look);
+// Where a picture leaves room for two types, both are offered, and a tap switches type and name.
+await page.reload();
+shopAnswer = (json) => json({ name: "Navy zip jacket", type: "Jackets", second: "Coats" });
+await first.setInputFiles([{ name: "ready.png", mimeType: "image/png", buffer: ready }]);
+await page.getByText("Tap the other type if this is wrong").waitFor({ timeout: 60000 });
+await page.waitForTimeout(500);
+await page.screenshot({ path: `${out}/finder-either.png` });
+await page.getByRole("button", { name: "Coat", exact: true }).click();
+await page.getByText("Navy coat", { exact: true }).waitFor();
+await page.getByRole("button", { name: "Jacket", exact: true }).click();
+await page.getByText("Navy zip jacket", { exact: true }).waitFor();
 assert.deepEqual(errors, []);
 console.log("other hosts contacted:", [...new Set(outside.map((r) => r.split(" ")[1].split("/")[0]))].join(", "));
 console.log("PASS: finding and cutting with the real models, repeats, empty photo, edge tidy, partial save failure, one download, a responsive page, a piece laid flat, clean pictures with a way back, nothing uploaded before saving.");

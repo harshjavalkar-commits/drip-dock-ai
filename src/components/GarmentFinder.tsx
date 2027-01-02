@@ -25,7 +25,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { cleaningOn, cleanPicture, namePiece, NoCleanPicture } from "@/lib/clean-picture";
+import {
+  cleaningOn,
+  cleanPicture,
+  namePiece,
+  NoCleanPicture,
+  type Seen,
+} from "@/lib/clean-picture";
 import { findGarments, MAX_FINDER_PHOTOS } from "@/lib/garment-finder";
 import { settleType } from "@/lib/garment-types";
 import { looksAlike } from "@/lib/garment-pieces";
@@ -144,13 +150,15 @@ export function GarmentFinder({
   });
 
   /** Takes over what the AI saw, except what the person has already settled. */
-  function told(piece: ReviewPiece, seen: { name: string; type: string | null }): ReviewPiece {
+  function told(piece: ReviewPiece, seen: Seen): ReviewPiece {
     const settled = settleType(piece, seen);
-    const now = piece.named
+    const now: ReviewPiece = piece.named
       ? asksType(piece)
         ? { ...piece, category: settled.category, unsure: settled.unsure }
         : piece
       : { ...piece, ...settled };
+    if (!piece.named && !settled.unsure && seen.second && seen.second !== settled.category)
+      now.either = { type: settled.category, name: settled.name, second: seen.second };
     if (now.alike || asksType(now)) return now;
     const match = ownedRef.current.find((item) => looksAlike(item, now));
     return match ? { ...now, alike: `You may already have this: ${match.name}` } : now;
@@ -163,7 +171,7 @@ export function GarmentFinder({
 
   async function look(piece: ReviewPiece) {
     change(piece.id, { look: "working" });
-    let seen: { name: string; type: string | null } | null = null;
+    let seen: Seen | null = null;
     try {
       seen = await namePiece(piece.cutout, hintFor(piece));
     } catch (error) {
@@ -391,6 +399,7 @@ export function GarmentFinder({
         tidied: true,
         shop: undefined,
         look: undefined,
+        either: undefined,
       };
       if (pieces.some((p) => p.id === editing.id)) change(editing.id, done);
       else {
