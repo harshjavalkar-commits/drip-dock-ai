@@ -52,6 +52,15 @@ adb shell settings put secure screensaver_components $app/.DisplayDream
 adb shell am start -W -n $app/.MainActivity
 expect "Today's fit\|Today&apos;s fit" "home shows today's fit"
 sleep 4; shot 3-home
+# The character as an image, through Android's own share sheet.
+tap "Share this outfit"
+sleep 12; shot 3-share
+tap '"Share"'
+sleep 8; shot 3-share-sheet
+if adb shell dumpsys activity activities | grep -i "ResumedActivity" | grep -q -i "chooser\|resolver"; then echo "PASS: the image opens Android's share sheet"; else echo "FAIL: share sheet"; adb shell dumpsys activity activities | grep -i "ResumedActivity"; fail=1; fi
+adb shell am force-stop $app
+adb shell am start -W -n $app/.MainActivity
+expect "Today's fit\|Today&apos;s fit" "home comes back after sharing"
 for turn in 1 2 3; do dream 30 4-screen-saver; done
 adb shell am start -W -n $app/.MainActivity
 sleep 12
