@@ -11,6 +11,7 @@ Lovable hosts it and syncs with `main`, so `main` must always work and its histo
 | Screens | `src/routes/_authenticated/*` (sign-in required), `src/routes/{index,auth,reset-password}.tsx` |
 | Garment photos | `src/lib/atelier.ts` (decode, background lift), `src/lib/stickers.ts` (save), `src/components/StickerEditor.tsx` |
 | Look model | `src/lib/studio.ts`: pure functions for pieces, locks, undo. Keeps the canvas format that Studio saved |
+| Copy on the device | `src/lib/kept.ts`: items, looks, plans, city and name of the signed-in account in `localStorage`. Shown at once, then replaced by the server's answer. Gone on sign-out |
 | Outfits screen | `src/routes/_authenticated/outfits.tsx`, `src/components/outfits/*`. `/studio` redirects there |
 | Which model wears it | `src/lib/made-for.ts` |
 | Images to share | `src/lib/share-outfit.ts` (character), `src/lib/export-look.ts` (Quick cards) |

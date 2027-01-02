@@ -55,11 +55,10 @@ test("suggestions don't mix men's and women's clothes unless nothing else is lef
       const kinds = new Set(ids.map((id) => madeFor(wardrobe.find((w) => w.id === id)!)));
       assert.ok(!(kinds.has("men") && kinds.has("women")), ids.join());
     }
-  let together = 0;
-  for (let i = 0; i < 40; i++)
-    for (const { ids } of generateOutfitsLocally({ items: wardrobe, count: 2, mixed: true }))
-      if (ids.includes("Men's shirt") && ids.includes("Skirt")) together++;
-  assert.ok(together > 0, "anything goes when the person says so");
+  // Two tops with two bottoms: asking for four shows every pair.
+  const all = generateOutfitsLocally({ items: wardrobe, count: 4, mixed: true });
+  const together = all.some(({ ids }) => ids.includes("Men's shirt") && ids.includes("Skirt"));
+  assert.ok(together, "anything goes when the person says so");
   const forced = generateOutfitsLocally({ items: [wardrobe[0]!, wardrobe[2]!], count: 1 });
   assert.equal(forced[0]!.ids.length, 2);
 });

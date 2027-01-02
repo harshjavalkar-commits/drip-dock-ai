@@ -26,6 +26,7 @@ tested with a real account since the 2026-10-06 check described in `LOOK_STUDIO.
 | Quick match gave coats in summer and at 25° | Wrong suggestions | Fixed in 0.14, tested. It follows notes, then the occasion, then the forecast at home |
 | With no connection, a wear or plan gave no sign and was lost if the app closed | Lost records | Fixed in 0.14, tested. Kept on the device and sent later (`src/lib/outbox.ts`) |
 | Insights gave a cost per wear to clothes never worn; Ski packed a skirt; Home opened under a daytime sky at night | Wrong or odd | Fixed in 0.15. The first frame at night was not seen on a phone yet |
+| Found in the 0.15 test: a slow start, "Add your city" with a city set, Standard face keeping the photo's hair and skin, Outfits in daylight at night, a note staying over the next look, an undone shuffle's occasion staying, the wrong hint in Insights | Wrong or odd | Fixed in 0.16. The one start over 5 s was not caught in the act: every server answer that start waited for now has a copy on the device |
 | Packing needed the website's server | Broken in the phone app | Fixed in 0.14, tested. Made on the device |
 | Leaked-password check is off; `handle_new_user` is callable through the API | Supabase security warnings | Open |
 
@@ -50,6 +51,7 @@ Plans saved east of UTC before the fix may sit one day early. They were not chan
 | Outfits: dress the character from the wardrobe, one piece per place, locks, undo, chosen model | Done in 0.15, tested. Replaces Dock Studio, which was removed on 2027-01-02 at Harsh's request. Saved looks and their canvas data are kept, and the code is in Git up to `2fe59fe` |
 | Dresses and other clearly gendered clothes go on the matching character | Done in 0.15, tested. By name and type (`src/lib/made-for.ts`); common clothes stay on the person's own. Settings > "Any clothes on any character" turns it off |
 | Share the character as an image, post or story size, six backgrounds | Done in 0.15, tested in a browser. Android's share sheet through `SharedPicture.java` |
+| Opens without waiting for the server, and offline, also with an expired sign-in | Done in 0.16, tested in a browser with a slow, a missing and a failing server. Offline, the character and all names show; pictures of pieces do not |
 | Smart shuffle with locks, exclusions and alternatives | Done, tested |
 | Save, rename, duplicate, delete, tag, describe and favourite looks | Done. Tested, except favouriting. `dock_studio.sql` is on the live database |
 | Collections of looks | Missing |
@@ -97,3 +99,4 @@ Plans saved east of UTC before the fix may sit one day early. They were not chan
 - **2027-01-01**: 0.10 and 0.11: wide trousers are wide from hip to hem; they now end just above each top's own hem, so no skin shows at the waist (`tests/figure-gaps.mjs` checks every top with every bottom). The sample app opens the real app's add screen. New app icon. The redesigned screens are merged in from `claude/redesign`.
 - **2027-01-01**: Trips can be planned in the phone app. Packing lists are made on the device from owned clothes, by weather, trip and length (`src/lib/packing.ts`); what is missing is marked "Not in your wardrobe". The website keeps its AI as a second button. The Stylist's notes now count in Quick match (`src/lib/outfit-notes.ts`), and the page says what it understood. The separate sample app is gone; the web demo stays. Not yet tried on the 5T.
 - **2027-01-02**: 0.14 passed on the 5T except three small faults. 0.15: Outfits replaces Studio, clothes choose the model, the character can be shared as an image, and those faults are fixed.
+- **2027-01-02**: 0.15 passed on the 5T without blocking faults. 0.16 fixes what it found and opens from a copy of the wardrobe on the device.
