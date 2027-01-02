@@ -92,12 +92,12 @@ export function typeInName(name: string): string | null {
  * likely mix-up is corrected, and anything else is left for the person to check.
  */
 export function settleType(
-  piece: { name: string; category: string; laidOut?: boolean },
+  piece: { name: string; category: string; laidOut?: boolean; color?: string | null },
   seen: { name: string; type: string | null },
 ) {
   const type = typeInName(seen.name) ?? seen.type;
   if (type && (type === piece.category || piece.laidOut || mixedUp(piece.category, type)))
-    return { name: seen.name, category: type, unsure: false };
+    return { name: seen.name || nameOf(piece.color ?? null, type), category: type, unsure: false };
   return { name: piece.name, category: piece.category, unsure: true };
 }
 
@@ -113,3 +113,27 @@ export function correct<T extends { name: string; category: string; color: strin
   const next = { category: piece.category, color: piece.color, ...patch };
   return automatic ? { ...patch, name: nameOf(next.color, next.category) } : patch;
 }
+
+/** Labels that fit a narrow button. */
+const SHORT: Record<string, string> = {
+  "T-Shirts": "T-shirt",
+  Shirts: "Shirt",
+  Polos: "Polo",
+  Hoodies: "Hoodie",
+  Sweaters: "Sweater",
+  Jackets: "Jacket",
+  Coats: "Coat",
+  Tops: "Top",
+  "Ethnic wear": "Ethnic",
+  Skirts: "Skirt",
+  Dresses: "Dress",
+  "Formal shoes": "Formal",
+  Rings: "Ring",
+  Bracelets: "Bracelet",
+  Necklaces: "Necklace",
+  Caps: "Cap",
+  Bags: "Bag",
+  Belts: "Belt",
+  "Other accessories": "Other",
+};
+export const shortType = (type: string) => SHORT[type] ?? type;

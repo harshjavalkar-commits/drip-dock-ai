@@ -3,7 +3,7 @@ import { Check, Eraser, Loader2, RefreshCw } from "lucide-react";
 import { TypePicker } from "@/components/TypePicker";
 import { Segments } from "@/components/ui/segments";
 import { tick } from "@/lib/feel";
-import { correct, typeInName } from "@/lib/garment-types";
+import { correct, nameOf, shortType, typeInName } from "@/lib/garment-types";
 import { COLORS } from "@/lib/wardrobe";
 import { asksType, chosen, type ReviewPiece } from "@/lib/review-piece";
 
@@ -30,12 +30,14 @@ export function FoundPieceCard({
       ? piece.name.trim()
       : `${piece.color && piece.color !== "Multi" ? piece.color : "New"} piece`
     : piece.name.trim() || "No name yet";
+  const either = piece.either;
   const pick = (category: string) =>
-    onChange({ ...correct(piece, { category }), named: true, unsure: false });
+    onChange({ ...correct(piece, { category }), named: true, unsure: false, either: undefined });
   const note =
     piece.alike ??
     (asking ? "What is it? Pick a type" : null) ??
     (!piece.name.trim() && !working ? "Tap Edit to give it a name" : null) ??
+    (either ? "Tap the other type if this is wrong" : null) ??
     (piece.unsure && !working && !piece.named ? "Check the type. It isn't certain" : null) ??
     (shop ? "Redrawn by AI. Check print and details" : null) ??
     (!piece.clear
@@ -127,6 +129,27 @@ export function FoundPieceCard({
       {note && (
         <p className="px-1 pb-1 text-[0.8125rem] leading-snug text-muted-foreground">{note}</p>
       )}
+      {either && !open && (
+        <div className="fade" role="group" aria-label={`Type of ${title}`}>
+          <fieldset disabled={disabled} className="disabled:opacity-60">
+            <Segments
+              options={[
+                [either.type, shortType(either.type)],
+                [either.second, shortType(either.second)],
+              ]}
+              value={piece.category}
+              onChange={(category) =>
+                onChange({
+                  category,
+                  name: category === either.type ? either.name : nameOf(piece.color, category),
+                  named: true,
+                })
+              }
+              className="[&>button]:px-1 [&>button]:text-[0.8125rem]"
+            />
+          </fieldset>
+        </div>
+      )}
       {asking && !open && <TypePicker value="" piece={title} disabled={disabled} onChange={pick} />}
       {open && (
         <div className="stagger flex flex-col gap-2 pb-1">
@@ -136,7 +159,7 @@ export function FoundPieceCard({
             disabled={disabled}
             placeholder="Name"
             value={asksType(piece) && !piece.named ? "" : piece.name}
-            onChange={(e) => onChange({ name: e.target.value, named: true })}
+            onChange={(e) => onChange({ name: e.target.value, named: true, either: undefined })}
             onBlur={() => {
               // "Navy dress" says what it is as well.
               const category = asksType(piece) && piece.named ? typeInName(piece.name) : null;
@@ -156,7 +179,11 @@ export function FoundPieceCard({
             disabled={disabled}
             value={piece.color ?? ""}
             onChange={(e) =>
-              onChange({ ...correct(piece, { color: e.target.value || null }), named: true })
+              onChange({
+                ...correct(piece, { color: e.target.value || null }),
+                named: true,
+                either: undefined,
+              })
             }
             className={field}
           >

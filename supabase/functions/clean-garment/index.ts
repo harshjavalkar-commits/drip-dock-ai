@@ -1,6 +1,6 @@
 /**
- * POST { image: base64, mime, type, color, seed? } -> { image: base64, name, type }
- * With look: true it only says what the piece is: -> { name, type }
+ * POST { image: base64, mime, type, color, seed? } -> { image: base64, name, type, second }
+ * With look: true it only says what the piece is: -> { name, type, second }
  * Signed-in people only. Needs the secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID, and
  * migrations/clean_pictures.sql. Nothing is stored here apart from the day's count.
  */
@@ -83,8 +83,8 @@ Deno.serve(async (request) => {
       if (uses.error) throw uses.error;
       if (uses.data.reduce((n, row) => n + row.used, 0) >= WITH_LOOKS) return over();
       if (Math.random() * LOOKS_PER_COUNT < 1) await counts(WITH_LOOKS);
-      const { name, type } = await lookAt(image, mime, hint, { account, token }, true);
-      return json({ name, type });
+      const { name, type, second } = await lookAt(image, mime, hint, { account, token }, true);
+      return json({ name, type, second });
     }
 
     // Counted before the work starts, so that many requests at once can't pass the limit.

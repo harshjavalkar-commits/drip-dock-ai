@@ -176,3 +176,20 @@ test("a scarf keeps its name and is filed with the accessories", () => {
   // A quick look has no description.
   assert.equal(readAnswer('{"type":"Rings","name":"Gold ring"}')?.type, "Rings");
 });
+
+test("another type is offered when the picture leaves room for it", () => {
+  const second = (answer: object) =>
+    readAnswer(JSON.stringify({ name: "Piece", ...answer }))?.second;
+  assert.equal(second({ type: "Skirts", second: "Dresses", sure: false }), "Dresses");
+  assert.equal(second({ type: "Skirts", second: "Dresses", sure: true }), null);
+  // Length and size can't be seen, so these are offered even when the AI is sure.
+  assert.equal(second({ type: "Jackets", second: "Coats", sure: true }), "Coats");
+  assert.equal(second({ type: "Bracelets", second: "Jewellery", sure: false }), null);
+  assert.equal(second({ type: "Rings", second: "Rings", sure: false }), null);
+  assert.equal(readAnswer('{"type":null,"name":null}'), null);
+  const unnamed = settleType(
+    { name: "", category: "Tops", laidOut: true, color: "Grey" },
+    { name: "", type: "Coats" },
+  );
+  assert.equal(unnamed.name, "Grey coat");
+});
