@@ -8,6 +8,8 @@ shot() { adb exec-out screencap -p > "out/$1.png"; }
 # Text on screen, as Android's accessibility tree sees it. Web pages take a moment to appear there.
 expect() {
   for _ in $(seq 20); do
+    # Google's services restart now and then on a fresh emulator. Android then closes every app that uses their fonts.
+    if [ "${3:-}" = reopen ] && [ -z "$(adb shell pidof $app)" ]; then echo "LOG the app was closed: opening it again"; adb shell am start -W -n $app/.MainActivity; fi
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
     if adb exec-out cat /sdcard/ui.xml 2>/dev/null | grep -q "$1"; then echo "PASS: $2"; return; fi
     sleep 2
@@ -60,7 +62,7 @@ sleep 8; shot 3-share-sheet
 if adb shell dumpsys activity activities | grep -i "ResumedActivity" | grep -q -i "chooser\|resolver"; then echo "PASS: the image opens Android's share sheet"; else echo "FAIL: share sheet"; adb shell dumpsys activity activities | grep -i "ResumedActivity"; fail=1; fi
 adb shell am force-stop $app
 adb shell am start -W -n $app/.MainActivity
-expect "Today's fit\|Today&apos;s fit" "home comes back after sharing"
+expect "Today's fit\|Today&apos;s fit" "home comes back after sharing" reopen
 for turn in 1 2 3; do dream 30 4-screen-saver; done
 adb shell am start -W -n $app/.MainActivity
 sleep 12
