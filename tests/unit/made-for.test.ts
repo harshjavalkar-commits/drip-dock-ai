@@ -35,8 +35,9 @@ test("the clothes choose the model; plain ones leave the person's own", () => {
   assert.equal(lookFor({ ...DEFAULT_LOOK, hair: "bun" }, skirt).hair, "bun");
   assert.equal(lookFor({ ...DEFAULT_LOOK, match: false }, skirt).body, "male");
   assert.equal(lookFor(DEFAULT_LOOK, skirt, "male").body, "male");
-  const me = { ...DEFAULT_LOOK, face: {} } as typeof DEFAULT_LOOK;
-  assert.ok(!("face" in lookFor(me, skirt)), "one's own face stays on one's own character");
+  const me = { ...DEFAULT_LOOK, face: {}, beard: "full" } as typeof DEFAULT_LOOK;
+  const other = lookFor(me, skirt);
+  assert.ok(!other.face && (other.beard ?? "none") === "none", "one's own face stays one's own");
   assert.equal(lookFor({ ...me, match: false }, skirt).body, "male");
   assert.ok("face" in lookFor({ ...me, match: false }, skirt));
   assert.equal(lookFor(DEFAULT_LOOK, plain), DEFAULT_LOOK);

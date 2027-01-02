@@ -682,6 +682,10 @@ const HEAD: [V3, V3] = [
   [-0.36, 1.2, -0.36],
   [0.36, 1.96, 0.42],
 ];
+const BEARD: [V3, V3] = [
+  [-0.27, 1.25, -0.06],
+  [0.27, 1.62, 0.28],
+];
 /** The line a cap sits on. Hair above it is hidden at run time (see CAP_LINE in figure.ts). */
 const capLine = (z: number) => 1.625 + z * 0.12;
 const capCrown: Sdf = (x, y, z) => {
@@ -751,17 +755,16 @@ const bun: Sdf = (x, y, z) => {
     0.006 * Math.abs(Math.sin(a * 4 + (y - bunCenter[1]) * 34))
   );
 };
-function curls(): Sdf {
+function curls(count = 150, out = 0.244, size = 0.043, low = 1.42): Sdf {
   const balls: [V3, number][] = [];
-  const count = 150;
   for (let i = 0; i < count; i++) {
     const u = 1 - (2 * (i + 0.5)) / count;
     const a = i * 2.399963;
     const s = Math.sqrt(1 - u * u);
     const n: V3 = [Math.cos(a) * s, u, Math.sin(a) * s];
-    const p: V3 = [n[0] * 0.244, 1.572 + n[1] * 0.246, -0.02 + n[2] * 0.244];
-    if (p[1] < 1.42 || (p[2] > 0.02 + Math.max(0, p[1] - 1.62) * 2 && p[1] < 1.72)) continue;
-    balls.push([p, 0.043 + noise(i * 3.1, 2, 5) * 0.022]);
+    const p: V3 = [n[0] * out, 1.572 + n[1] * (out + 0.002), -0.02 + n[2] * out];
+    if (p[1] < low || (p[2] > 0.02 + Math.max(0, p[1] - 1.62) * 2 && p[1] < 1.72)) continue;
+    balls.push([p, size + noise(i * 3.1, 2, 5) * 0.022]);
   }
   return (x, y, z) => {
     let d = scalp(0.02)(x, y, z);
@@ -772,6 +775,46 @@ function curls(): Sdf {
     return d;
   };
 }
+
+/* ------------------------------ Beard, glasses ---------------------------- */
+
+/** How high a beard grows, from under the nose (0) round to the ear. Repeated in figure.ts. */
+const beardTop = curve([
+  [0, 1.424],
+  [0.22, 1.424],
+  [0.42, 1.408],
+  [0.8, 1.406],
+  [1.1, 1.436],
+  [1.35, 1.5],
+  [1.6, 1.58],
+]);
+function beard(thick: number, reach: number): Sdf {
+  const grown = soft(0.03, skull, ell([0, 1.345, 0.1], [0.06, 0.03 + thick, 0.055]));
+  return (x, y, z) => {
+    const ax = Math.abs(x);
+    const a = Math.atan2(ax, z);
+    // Thins out towards the ears.
+    const d = grown(x, y, z) - thick * mix(1, 0.45, step(0.9, 1.5, a));
+    const mouth = (Math.hypot(ax / 0.046, (y - 1.3925) / 0.0135) - 1) * 0.0135;
+    const back = (0.005 - z) * 0.8;
+    const edge = Math.max((y - beardTop(a)) * 0.8, back, (a - reach) * 0.17, -mouth, 1.285 - y);
+    // Strands that run down and towards the chin
+    const strands = Math.sin(a * 46 + noise(x * 22, y * 22, z * 22) * 5) * thick * 0.1;
+    return smax(d + strands, edge, 0.007);
+  };
+}
+const moustache: Sdf = (x, y, z) => {
+  const ax = Math.abs(x);
+  const middle = 1.4215 - 9 * ax * ax + 0.0035 * step(0.012, 0, ax);
+  const half = 0.0125 * step(0.066, 0.03, ax);
+  return smax(skull(x, y, z) - 0.013, Math.max(Math.abs(y - middle) - half, 0.05 - z), 0.006);
+};
+const rim = (w: number, h: number, power: number): Sdf =>
+  mirror((x, y, z) => {
+    const q =
+      ((Math.abs(x - 0.085) / w) ** power + (Math.abs(y - 1.489) / h) ** power) ** (1 / power);
+    return Math.hypot((q - 1) * h, z - (0.226 - x * x * 1.25)) - 0.0046;
+  });
 
 /* ---------------------------------- Parts --------------------------------- */
 
@@ -1097,6 +1140,14 @@ export const PARTS: Record<string, Part[]> = {
     ),
   ],
   "hair-bun": [part("main", combed, HEAD, 0.008), part("main", bun, HEAD, 0.008)],
+  "hair-afro": [part("main", curls(190, 0.285, 0.062, 1.34), HEAD, 0.0105)],
+  "hair-buzz": [part("main", scalp(0.007, 1.4, -0.035), HEAD, 0.008)],
+  "beard-short": [part("main", beard(0.009, 3), BEARD, 0.0062)],
+  "beard-full": [part("main", beard(0.021, 3), BEARD, 0.0068)],
+  "beard-goatee": [part("main", beard(0.014, 0.46), BEARD, 0.0062)],
+  "beard-moustache": [part("main", moustache, BEARD, 0.005)],
+  "glasses-square": [part("dark", union(rim(0.072, 0.05, 4.5), frames), HEAD, 0.005)],
+  "glasses-round": [part("metal", union(rim(0.064, 0.056, 2), frames), HEAD, 0.005)],
   "hair-curls": [part("main", curls(), HEAD, 0.0095)],
 };
 

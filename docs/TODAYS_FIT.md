@@ -35,6 +35,22 @@ stays on the device where it was made until then. Character settings are also pe
 - The male and female models share one set of shapes. The vertex shader changes the build of body and clothes together.
 - Not read from photos: long sleeves on T-shirts and tops, cropped tops, asymmetric necklines.
 
+## A character that looks like the person
+
+Settings > Character > **Look like me** reads one photo of a face and sets the options. Every option can be changed by hand.
+
+- `src/lib/face-reader.ts` runs two MediaPipe models on the device (face points 3.8 MB, hair 0.8 MB, downloaded once).
+  The photo isn't sent or stored. MediaPipe sends Google usage statistics.
+- `src/lib/likeness.ts` turns points and pixels into `FigureLook`: skin, hairstyle and colour, beard, glasses, and
+  `face`, 14 numbers from -1 to 1 plus a few colours. It runs in plain Node, without the models.
+- `figure.ts` draws `face`: width, jaw and chin in the vertex shader, the rest in `drawFace`. Hair, beards and glasses
+  are shapes. Without `face` the character looks exactly as before.
+- It is a likeness in the character's own style, like a cartoon avatar, not a portrait. It suits a clear photo from the
+  front. Hairstyle is a choice out of 12, so a ponytail or braids come out as the nearest one.
+- Tuned on 24 made-up faces, never on a real person's. Known mistakes: shadow taken for stubble, thin moustaches and
+  thin frames missed, white hair a little yellow in warm light. Skin follows the light in the photo.
+- `tests/likeness-smoke.mjs` covers it with two made-up people.
+
 ## Changing the shapes
 
 The body, clothes and hair are written as formulas in `scripts/figure/shapes.ts` and `locks.ts`. `npm run figure` turns

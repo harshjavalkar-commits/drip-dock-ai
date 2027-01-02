@@ -1,5 +1,5 @@
 import { ACCESSORY_CATEGORIES } from "./wardrobe.ts";
-import type { FigureLook } from "./figure-look.ts";
+import { withoutLikeness, type FigureLook } from "./figure-look.ts";
 
 /**
  * Who a piece is clearly made for, by its name and type. Only a default: a setting lets any clothes
@@ -60,6 +60,5 @@ export function lookFor(
   const body = chosen ?? (followsClothes(look) ? modelFor(pieces) : null) ?? look.body;
   if (body === look.body) return look;
   // Someone's own face stays on their own character. A plain one wears the rest.
-  const { face: _own, ...plain } = look as FigureLook & { face?: unknown };
-  return withBody(plain, body);
+  return withBody(withoutLikeness(look), body);
 }

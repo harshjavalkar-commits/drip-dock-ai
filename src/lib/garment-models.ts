@@ -13,7 +13,7 @@ const SEGMENTER = `${HOST}/image_segmenter/selfie_multiclass_256x256/float32/1/s
 const POSE = `${HOST}/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task`;
 
 /** Keeps a model in the browser's own cache, so it is downloaded once per device. */
-async function getModel(url: string): Promise<Uint8Array> {
+export async function getModel(url: string): Promise<Uint8Array> {
   const cache = await globalThis.caches?.open("dripdock-models-1").catch(() => undefined);
   const saved = await cache?.match(url).catch(() => undefined);
   if (saved) return new Uint8Array(await saved.arrayBuffer());
@@ -28,6 +28,18 @@ const WORK_EDGE = 640;
 
 const absolute = (path: string) => new URL(path, self.location.href).href;
 
+/**
+ * The library runs its loader as a classic script, which a module worker can't do. So the loader
+ * is imported here, and handed over again for each model because the library clears it.
+ */
+export async function runtime() {
+  const loader = (await import(/* @vite-ignore */ absolute(wasmLoader))) as { default: unknown };
+  return () => {
+    (globalThis as { ModuleFactory?: unknown }).ModuleFactory = loader.default;
+    return { wasmLoaderPath: "", wasmBinaryPath: absolute(wasmBinary) };
+  };
+}
+
 type Models = { segmenter: ImageSegmenter; pose: PoseLandmarker };
 let loading: Promise<Models> | undefined;
 
@@ -38,13 +50,7 @@ export function loadModels(): Promise<Models> {
       getModel(SEGMENTER),
       getModel(POSE),
     ]);
-    // The library runs its loader as a classic script, which a module worker can't do. So the loader
-    // is imported here, and handed over again for each model because the library clears it.
-    const loader = (await import(/* @vite-ignore */ absolute(wasmLoader))) as { default: unknown };
-    const files = () => {
-      (globalThis as { ModuleFactory?: unknown }).ModuleFactory = loader.default;
-      return { wasmLoaderPath: "", wasmBinaryPath: absolute(wasmBinary) };
-    };
+    const files = await runtime();
     const segmenter = await vision.ImageSegmenter.createFromOptions(files(), {
       baseOptions: { modelAssetBuffer: segmenterModel, delegate: "CPU" },
       runningMode: "IMAGE",

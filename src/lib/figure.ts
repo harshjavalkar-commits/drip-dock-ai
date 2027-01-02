@@ -10,7 +10,7 @@ import {
   type Garment,
 } from "./figure-fabric";
 import { slotOf } from "./styling";
-import type { FigureLook } from "./figure-look";
+import { FACE_PARTS, type FaceShape, type FigureLook } from "./figure-look";
 
 /**
  * The Today's fit character: a small 3D figure dressed from the person's own garments.
@@ -21,7 +21,7 @@ import type { FigureLook } from "./figure-look";
  */
 
 const HEAD_BY = 0.84;
-const HEAD_PIECES = ["cap", "sunglasses", "hair-short", "hair-long"];
+const HEAD_PIECES = ["cap", "sunglasses", "hair", "beard", "glasses"];
 
 /** How the cloth of each shape is drawn: 1 jersey, 2 denim, 3 knit, 4 shirting, 5 wool. */
 const CLOTH: Record<string, number> = {
@@ -102,6 +102,7 @@ const VERTEX = `
   uniform float uSlim;
   uniform float uBack;
   uniform float uHead;
+  uniform vec3 uShape;
   uniform float uLong;
   uniform float uFlare;
   uniform vec2 uBuild;
@@ -166,6 +167,12 @@ const VERTEX = `
     float neck = bump(y, 1.27, 0.05) * (1.0 - smoothstep(0.1, 0.16, x));
     q *= 1.0 + neck * (m * 0.12 - f * 0.1);
     q.x *= 1.0 + uHead * bump(y, 1.4, 0.06) * (m * 0.05 - f * 0.05);
+    if (uHead > 0.5) {
+      // The person's own face: its width, its jaw and the length of its chin
+      q.x *= 1.0 + uShape.x * 0.1 * smoothstep(1.3, 1.42, y) * (1.0 - 0.7 * smoothstep(1.55, 1.75, y));
+      q.x *= 1.0 + uShape.y * 0.15 * bump(y, 1.365, 0.065);
+      y -= uShape.z * 0.028 * smoothstep(1.43, 1.33, y) * smoothstep(-0.02, 0.07, z) * smoothstep(1.24, 1.3, y);
+    }
     return vec3(q.x * side, y, q.y);
   }
   void main() {
@@ -229,6 +236,7 @@ const FRAGMENT = `
   uniform float uRear[CUT_STEPS];
   uniform sampler2D uMap;
   uniform sampler2D uFace;
+  uniform vec4 uStubble;
   varying vec3 vNormal;
   varying vec3 vPoint;
   varying float vOpen;
@@ -380,6 +388,14 @@ const FRAGMENT = `
     return weave(across);
   }
 
+  /** How high a beard grows at this angle from the front. The same line as in shapes.ts. */
+  float beardTop(float a) {
+    float y = mix(1.424, 1.408, smoothstep(0.22, 0.42, a));
+    y = mix(y, 1.436, smoothstep(0.8, 1.1, a));
+    y = mix(y, 1.5, smoothstep(1.1, 1.35, a));
+    return mix(y, 1.58, smoothstep(1.35, 1.6, a));
+  }
+
   void main() {
     // Hair is hidden under a cap.
     if (uCap > 0.0 && vPoint.y > 1.63 + vPoint.z * 0.12) discard;
@@ -436,6 +452,12 @@ const FRAGMENT = `
       // A cool light from behind lifts dark clothes off a dark screen.
       float rim = smoothstep(0.55, 0.62, 1.0 - abs(n.z)) * step(0.15, n.x) * step(0.45, vOpen);
       color += rim * vec3(0.05, 0.065, 0.1) * (1.0 - uSkin * 0.5) * (1.0 - fabric * 0.5);
+      if (uStubble.a > 0.0 && vPoint.z > 0.0 && vPoint.y > 1.29) {
+        float top = beardTop(atan(abs(vPoint.x), vPoint.z));
+        float lips = length(vec2(vPoint.x / 0.048, (vPoint.y - 1.3925) / 0.015));
+        float grown = smoothstep(top + 0.006, top - 0.014, vPoint.y) * smoothstep(0.9, 1.15, lips) * smoothstep(0.0, 0.03, vPoint.z);
+        color = mix(color, color * mix(vec3(0.5), uStubble.rgb, 0.45), grown * uStubble.a);
+      }
       if (uSkin > 0.5 && vPoint.y > 1.27 && vPoint.z > 0.05) {
         vec2 f = vec2(vPoint.x / 0.4 + 0.5, (vPoint.y - 1.3) / 0.4);
         if (f.x > 0.0 && f.x < 1.0 && f.y > 0.0 && f.y < 1.0) {
@@ -450,6 +472,64 @@ const FRAGMENT = `
     }
     #include <colorspace_fragment>
   }`;
+
+const PLAIN = Object.fromEntries(FACE_PARTS.map((part) => [part, 0])) as Record<
+  (typeof FACE_PARTS)[number],
+  number
+>;
+
+/** An iris from its dark top to its light lower edge. */
+function irisTones(color?: string): [number, string][] {
+  if (!color)
+    return [
+      [0, "#2a1712"],
+      [0.5, "#6b3d22"],
+      [1, "#c07a3c"],
+    ];
+  return [
+    [0, blend(color, "#120a0c", 0.8)],
+    [0.5, blend(color, "#120a0c", 0.25)],
+    [1, blend(color, "#ffe2b0", 0.3)],
+  ];
+}
+
+type Tone = (r: number, g: number, b: number) => string;
+/** The wings of the nose, and lips as wide and as full as the person's own. */
+function drawOwnNoseAndMouth(
+  c: CanvasRenderingContext2D,
+  face: FaceShape,
+  female: boolean,
+  tone: Tone,
+) {
+  const nose = 331 + face.noseLong * 9;
+  const wing = 17 + face.noseWide * 9;
+  c.strokeStyle = tone(0.55, 0.32, 0.31);
+  c.lineWidth = 4.5;
+  c.beginPath();
+  c.moveTo(256 - wing, nose - 10);
+  c.quadraticCurveTo(256 - wing - 7, nose + 3, 256 - wing + 6, nose + 4);
+  c.moveTo(256 + wing, nose - 10);
+  c.quadraticCurveTo(256 + wing + 7, nose + 3, 256 + wing - 6, nose + 4);
+  c.moveTo(247, nose + 7);
+  c.quadraticCurveTo(256, nose + 11, 265, nose + 7);
+  c.stroke();
+  const half = 35 + face.lipWide * 8;
+  const full = 1 + face.lipFull * 0.5;
+  const at = 392;
+  c.fillStyle = `${blend(tone(0.86, 0.5, 0.48), face.lips, female ? 0.8 : 0.65)}`;
+  c.beginPath();
+  c.moveTo(256 - half, at);
+  c.quadraticCurveTo(256 - half * 0.4, at - 13 * full, 256, at - 6 * full);
+  c.quadraticCurveTo(256 + half * 0.4, at - 13 * full, 256 + half, at);
+  c.quadraticCurveTo(256, at + 30 * full, 256 - half, at);
+  c.fill();
+  c.strokeStyle = tone(0.32, 0.12, 0.13);
+  c.lineWidth = 4.5;
+  c.beginPath();
+  c.moveTo(256 - half - 2, at - 1);
+  c.quadraticCurveTo(256, at + 7, 256 + half + 2, at - 1);
+  c.stroke();
+}
 
 /** The face is drawn, not sculpted, so that it stays crisp and readable at a small size. */
 function drawFace(look: FigureLook, closed: boolean) {
@@ -476,10 +556,18 @@ function drawFace(look: FigureLook, closed: boolean) {
     c.fillRect(x - 46, 276, 92, 92);
   }
   const female = look.body === "female";
+  // A real face is a little less doll-like than the standard one.
+  const own = look.face ?? PLAIN;
+  const calm = look.face ? 0.93 : 1;
+  const size = calm * (1 + own.eyeSize * 0.16);
+  const thick = own.browThick * 7;
   for (const s of [-1, 1]) {
     c.save();
-    c.translate(256 + s * 108, 268);
-    c.scale(s * 1.2, female ? 1.3 : 1.12); // +x now points to the outer corner
+    c.translate(256 + s * (108 + own.eyeGap * 13), 268);
+    c.save();
+    c.rotate(-s * own.eyeTilt * 0.2);
+    // +x now points to the outer corner
+    c.scale(s * 1.2 * size, (female ? 1.3 : 1.12) * size * (1 + own.eyeOpen * 0.24));
     if (closed) {
       c.strokeStyle = ink;
       c.lineWidth = 9;
@@ -503,9 +591,7 @@ function drawFace(look: FigureLook, closed: boolean) {
       c.fill();
       c.clip();
       const iris = c.createLinearGradient(0, -36, 0, 40);
-      iris.addColorStop(0, "#2a1712");
-      iris.addColorStop(0.5, "#6b3d22");
-      iris.addColorStop(1, "#c07a3c");
+      for (const [at, color] of irisTones(look.face?.eyes)) iris.addColorStop(at, color);
       c.fillStyle = iris;
       c.beginPath();
       c.ellipse(1, 0, 29, 39, 0, 0, 7);
@@ -562,48 +648,60 @@ function drawFace(look: FigureLook, closed: boolean) {
       c.quadraticCurveTo(10, 48, 34, 30);
       c.stroke();
     }
+    c.restore();
     // Brow
-    c.fillStyle = look.hair === "none" ? "#3a2a24" : look.hairColor;
+    c.translate(0, -own.browLift * 11);
+    c.rotate(-s * own.browTilt * 0.17);
+    c.scale(s * 1.2, female ? 1.3 : 1.12);
+    c.fillStyle =
+      look.hair === "none" && !look.face
+        ? "#3a2a24"
+        : look.face
+          ? blend(look.face.brows, "#1c1418", 0.3)
+          : look.hairColor;
     c.beginPath();
     if (female) {
       c.moveTo(-36, -68);
-      c.quadraticCurveTo(10, -96, 56, -68);
-      c.quadraticCurveTo(10, -86, -35, -60);
+      c.quadraticCurveTo(10, -96 - thick * 0.4, 56, -68);
+      c.quadraticCurveTo(10, -86 + thick * 0.6, -35, -60 + thick * 0.7);
     } else {
       c.moveTo(-48, -64);
-      c.quadraticCurveTo(4, -92, 58, -72);
-      c.quadraticCurveTo(6, -74, -45, -47);
+      c.quadraticCurveTo(4, -92 - thick * 0.5, 58, -72);
+      c.quadraticCurveTo(6, -74 + thick, -45, -47 + thick * 0.8);
     }
     c.closePath();
     c.fill();
     c.restore();
   }
-  // Nose shadow and mouth
-  c.fillStyle = tone(0.62, 0.36, 0.34);
-  c.beginPath();
-  c.ellipse(262, 334, 8, 4.5, 0.2, 0, 7);
-  c.fill();
-  if (female) {
-    c.fillStyle = tone(0.86, 0.3, 0.33);
+  if (look.face) drawOwnNoseAndMouth(c, look.face, female, tone);
+  else {
+    // Nose shadow and mouth
+    c.fillStyle = tone(0.62, 0.36, 0.34);
     c.beginPath();
-    c.moveTo(233, 391);
-    c.quadraticCurveTo(250, 384, 258, 389);
-    c.quadraticCurveTo(267, 383, 285, 388);
-    c.quadraticCurveTo(259, 420, 233, 391);
+    c.ellipse(262, 334, 8, 4.5, 0.2, 0, 7);
     c.fill();
+    if (female) {
+      c.fillStyle = tone(0.86, 0.3, 0.33);
+      c.beginPath();
+      c.moveTo(233, 391);
+      c.quadraticCurveTo(250, 384, 258, 389);
+      c.quadraticCurveTo(267, 383, 285, 388);
+      c.quadraticCurveTo(259, 420, 233, 391);
+      c.fill();
+    }
+    c.strokeStyle = tone(0.34, 0.12, 0.13);
+    c.lineWidth = female ? 4.5 : 6.5;
+    c.beginPath();
+    c.moveTo(231, 391);
+    c.quadraticCurveTo(258, 405, 287, 387);
+    c.stroke();
+    c.strokeStyle = tone(0.7, 0.45, 0.42);
+    c.lineWidth = 5;
+    c.beginPath();
+    c.moveTo(246, 415);
+    c.quadraticCurveTo(258, 419, 270, 414);
+    c.stroke();
   }
-  c.strokeStyle = tone(0.34, 0.12, 0.13);
-  c.lineWidth = female ? 4.5 : 6.5;
-  c.beginPath();
-  c.moveTo(231, 391);
-  c.quadraticCurveTo(258, 405, 287, 387);
-  c.stroke();
-  c.strokeStyle = tone(0.7, 0.45, 0.42);
-  c.lineWidth = 5;
-  c.beginPath();
-  c.moveTo(246, 415);
-  c.quadraticCurveTo(258, 419, 270, 414);
-  c.stroke();
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
@@ -619,6 +717,9 @@ const shade = (color: THREE.Color, by: number) => {
   const l = hsl.l < 0.015 ? hsl.l + 0.01 : hsl.l * (hsl.l > 0.75 ? (by + 1) / 2 : by);
   return new THREE.Color().setHSL(hsl.h, hsl.s, l);
 };
+
+const blend = (a: string, b: string, by: number) =>
+  `#${new THREE.Color(a).lerp(new THREE.Color(b), by).getHexString()}`;
 
 export type Figure = {
   root: THREE.Group;
@@ -642,11 +743,17 @@ export async function buildFigure(
   });
   const full = slots.has("full");
   const ethnic = garments.some((g) => g.item.category === "Ethnic wear");
+  const own = look.face ?? PLAIN;
   const names = ["body"];
   // Nothing is invented for a missing garment: the figure shows a plain undersuit there.
   if (!slots.has("top") && !full) names.push("under-top");
   if (!slots.has("bottom") && (!full || ethnic)) names.push("under-bottom");
   if (look.hair !== "none") names.push(`hair-${look.hair}`);
+  const beard = look.beard ?? "none";
+  if (beard !== "none" && beard !== "stubble") names.push(`beard-${beard}`);
+  // Sunglasses take the place of the person's own glasses.
+  if (look.glasses && look.glasses !== "none" && !wearing.some((g) => g.shape === "sunglasses"))
+    names.push(`glasses-${look.glasses}`);
   const shapes = await Promise.all([
     ...names.map(async (name) => ({ name, garment: undefined, pieces: await loadShape(name) })),
     ...wearing
@@ -679,12 +786,16 @@ export async function buildFigure(
     const isHair = name.startsWith("hair");
     const main = new THREE.Color(
       isHair
-        ? look.hairColor
-        : garment
-          ? garment.fabric.color
-          : name === "body"
-            ? look.skin
-            : UNDER,
+        ? look.hair === "buzz"
+          ? blend(look.hairColor, look.skin, 0.25)
+          : look.hairColor
+        : name.startsWith("beard")
+          ? (look.beardColor ?? look.hairColor)
+          : garment
+            ? garment.fabric.color
+            : name === "body"
+              ? look.skin
+              : UNDER,
     );
     let print: Paint["print"];
     const area = PRINT[name];
@@ -733,7 +844,23 @@ export async function buildFigure(
         uUnder: { value: slots.has("outer") && slot === "top" ? 0.16 : 9 },
         uSkin: { value: skin },
         uHead: {
-          value: HEAD_PIECES.includes(name) || (name === "body" && index === HEAD) ? 1 : 0,
+          value:
+            HEAD_PIECES.includes(name.split("-")[0]!) || (name === "body" && index === HEAD)
+              ? 1
+              : 0,
+        },
+        uShape: {
+          // A narrow face is also a longer one.
+          value: new THREE.Vector3(own.wide, own.jaw, own.chin - own.wide * 0.5),
+        },
+        uStubble: {
+          value:
+            name === "body" && index === HEAD && beard !== "none" && beard !== "moustache"
+              ? new THREE.Vector4(
+                  ...new THREE.Color(look.beardColor ?? look.hairColor).toArray(),
+                  beard === "goatee" ? 0 : beard === "stubble" ? 0.5 : 0.8,
+                )
+              : new THREE.Vector4(0, 0, 0, 0),
         },
         uBack: { value: CLOTH[name] ? 0.016 : 0 },
         uCloth: { value: ["main", "trim"].includes(paint) ? (CLOTH[name] ?? 0) : 0 },
@@ -808,6 +935,9 @@ const HEAD = 1;
 /** The bare feet are the fourth piece of the body file. */
 const FOOT = 3;
 
+/** Height of the middle of the face on the finished figure. */
+const FACE_AT = 1.66;
+
 /** How long a flick takes to lose about two thirds of its speed, in milliseconds. */
 const SETTLE = 420;
 /** Faster than this the figure is only a blur. */
@@ -846,6 +976,8 @@ export class FigureStage {
     private canvas: HTMLCanvasElement,
     private pixel: boolean,
     private onFail: () => void,
+    /** Shows the face instead of the whole figure, turning only a little to each side. */
+    private face = false,
   ) {
     // Smooth edges come from drawing at double size. Built-in smoothing leaves pinholes between
     // triangles and would blur the pixel style.
@@ -942,8 +1074,13 @@ export class FigureStage {
     this.camera.aspect = w / h;
     // Fit the whole figure, on narrow screens too.
     const distance = Math.max(2.22, 1.0 / this.camera.aspect) / 2 / Math.tan(Math.PI / 18);
-    this.camera.position.set(0, 1.36, distance);
-    this.camera.lookAt(0, 0.995, 0);
+    if (this.face) {
+      this.camera.position.set(0, FACE_AT + 0.02, distance * 0.34);
+      this.camera.lookAt(0, FACE_AT, 0);
+    } else {
+      this.camera.position.set(0, 1.36, distance);
+      this.camera.lookAt(0, 0.995, 0);
+    }
     this.camera.updateProjectionMatrix();
   }
 
@@ -972,11 +1109,14 @@ export class FigureStage {
     const elapsed = now - this.last;
     // Half the frames are enough for the slow turn. A finger or a flick gets all of them.
     const lively = this.held || Math.abs(this.spin) > 0.0006;
-    if (this.still || !this.seen || busy() || (!lively && elapsed < 32)) return;
+    if (this.still || !this.seen || (!this.face && busy()) || (!lively && elapsed < 32)) return;
     this.last = now;
     this.clock += Math.min(elapsed, 100);
-    // Lingers a little on the front, where the clothes are.
-    if (!this.held) {
+    if (this.face && !this.held) {
+      // Any turn a finger gave it fades, back to a slow look from side to side.
+      this.angle += (0.32 * Math.sin(this.clock / 1500) - this.angle) * 0.06;
+    } else if (!this.held) {
+      // Lingers a little on the front, where the clothes are.
       const step = Math.min(elapsed, 100);
       this.angle += step * (0.00046 - 0.00016 * Math.cos(this.angle));
       // Speed fades evenly with time, whatever the frame rate.

@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { Loader2, SlidersHorizontal } from "lucide-react";
+import { Camera, Loader2, ScanFace, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -17,14 +17,20 @@ import { useDeviceState, type useToday } from "@/hooks/useToday";
 import { tick } from "@/lib/feel";
 import { followsClothes, withBody } from "@/lib/made-for";
 import { findPlaces } from "@/lib/weather";
+import { cn } from "@/lib/utils";
 import {
+  BEARDS,
   BODIES,
   DEFAULT_LOOK,
+  GLASSES,
   HAIR_COLORS,
   HAIR_STYLES,
   SKIN_TONES,
   type FigureLook,
 } from "@/lib/figure-look";
+
+/** Loads the 3D library, so only once it is asked for. */
+const FacePreview = lazy(() => import("@/components/today/FacePreview"));
 
 export function useFigureLook() {
   const [saved, save] = useDeviceState<Partial<FigureLook>>("dripdock:figure", DEFAULT_LOOK);
@@ -138,6 +144,8 @@ export function TodaySettings({
 
         <section className="space-y-4 border-t pt-5">
           <h3 className="eyebrow">Character</h3>
+          <Preview look={look} />
+          {!import.meta.env["VITE_DEMO"] && <LookLikeMe look={look} onLook={onLook} />}
           <Choices
             label="Model"
             options={Object.entries(BODIES)}
@@ -162,11 +170,11 @@ export function TodaySettings({
           </label>
           <Swatches
             label="Skin"
-            colors={SKIN_TONES}
+            colors={withOwn(look.face?.skin, SKIN_TONES)}
             value={look.skin}
             onChange={(skin) => onLook({ ...look, skin })}
           />
-          <Choices
+          <Chips
             label="Hair"
             options={Object.entries(HAIR_STYLES)}
             value={look.hair}
@@ -174,9 +182,21 @@ export function TodaySettings({
           />
           <Swatches
             label="Hair colour"
-            colors={HAIR_COLORS}
+            colors={withOwn(look.face?.hair, HAIR_COLORS)}
             value={look.hairColor}
             onChange={(hairColor) => onLook({ ...look, hairColor })}
+          />
+          <Chips
+            label="Beard"
+            options={Object.entries(BEARDS)}
+            value={look.beard ?? "none"}
+            onChange={(beard) => onLook({ ...look, beard: beard as keyof typeof BEARDS })}
+          />
+          <Choices
+            label="Glasses"
+            options={Object.entries(GLASSES)}
+            value={look.glasses ?? "none"}
+            onChange={(glasses) => onLook({ ...look, glasses: glasses as keyof typeof GLASSES })}
           />
           <Choices
             label="Style"
@@ -190,6 +210,97 @@ export function TodaySettings({
         </section>
       </DialogContent>
     </Dialog>
+  );
+}
+
+const withOwn = (own: string | undefined, colors: string[]) =>
+  own && !colors.includes(own) ? [own, ...colors] : colors;
+
+/** The character's face, up close. It comes once the sheet has arrived, which keeps that smooth. */
+function Preview({ look }: { look: FigureLook }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setReady(true), 450);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <div className="relative h-60 overflow-hidden rounded-3xl bg-accent">
+      {ready && (
+        <Suspense>
+          <FacePreview look={look} />
+        </Suspense>
+      )}
+    </div>
+  );
+}
+
+/** Reads a selfie on this device and turns it into the options below. */
+function LookLikeMe({ look, onLook }: { look: FigureLook; onLook: (look: FigureLook) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
+  const current = useRef(look);
+  current.current = look;
+  const read = useMutation({
+    mutationFn: async (file: File) => (await import("@/lib/face-reader")).readFace(file),
+    onSuccess: (likeness) => {
+      tick();
+      const { body } = current.current;
+      // A shadow on the upper lip is easily taken for stubble. On this model that is the likelier one.
+      const beard = body === "female" && likeness.beard === "stubble" ? "none" : likeness.beard;
+      onLook({ ...current.current, ...likeness, beard });
+    },
+  });
+  return (
+    <div className="space-y-2.5">
+      {[input, camera].map((ref) => (
+        <input
+          key={ref === camera ? "camera" : "photo"}
+          ref={ref}
+          type="file"
+          aria-label={ref === camera ? "Take a selfie" : "Choose a photo of yourself"}
+          accept="image/*"
+          capture={ref === camera ? "user" : undefined}
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (file) read.mutate(file);
+          }}
+        />
+      ))}
+      <div className="flex flex-wrap gap-2">
+        <Button className="flex-1" disabled={read.isPending} onClick={() => input.current?.click()}>
+          {read.isPending ? <Loader2 className="animate-spin" /> : <ScanFace />}
+          {read.isPending ? "Reading your face" : look.face ? "Use another photo" : "Look like me"}
+        </Button>
+        <Button
+          variant="outline"
+          className="pointer-fine:hidden"
+          disabled={read.isPending}
+          onClick={() => camera.current?.click()}
+        >
+          <Camera /> Selfie
+        </Button>
+        {look.face && !read.isPending && (
+          <Button
+            variant="outline"
+            onClick={() => onLook({ ...look, face: null, beard: "none", glasses: "none" })}
+          >
+            Standard face
+          </Button>
+        )}
+      </div>
+      {read.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          {read.error.message}
+        </p>
+      )}
+      <p className="text-xs text-muted-foreground">
+        {look.face
+          ? "Not quite you? Change anything below."
+          : "Use a bright photo of your face from the front, with no cap or sunglasses. It is read on this device. DripDock doesn't send or keep it, though a new selfie stays in your gallery. The first time downloads up to 9 MB. Google's MediaPipe, which does the reading, sends Google usage statistics but never your photo."}
+      </p>
+    </div>
   );
 }
 
@@ -215,6 +326,42 @@ function Swatches(props: {
             style={{ background: color }}
             className="press grid size-11 place-items-center rounded-full ring-1 ring-inset ring-black/10 outline-2 outline-offset-3 outline-transparent aria-pressed:outline-primary"
           />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** One of many, on as many lines as they need. */
+function Chips(props: {
+  label: string;
+  options: [string, string][];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div role="group" aria-label={props.label} className="space-y-2.5">
+      <span className="block text-[0.9375rem] font-medium">{props.label}</span>
+      <div className="flex flex-wrap gap-2">
+        {props.options.map(([key, text]) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={key === props.value}
+            onClick={() => {
+              if (key === props.value) return;
+              tick();
+              props.onChange(key);
+            }}
+            className={cn(
+              "press h-11 rounded-full px-4 text-[0.9375rem] font-medium",
+              key === props.value
+                ? "bg-primary text-primary-foreground"
+                : "bg-muted text-muted-foreground",
+            )}
+          >
+            {text}
+          </button>
         ))}
       </div>
     </div>

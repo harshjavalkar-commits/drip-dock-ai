@@ -4,7 +4,6 @@ import { clamp, mix, noise, step, type V3 } from "./sdf.ts";
 /** Hair made of tapered, faceted locks that flow out of the crown, laid like roof tiles. */
 
 const CENTER: V3 = [0, 1.56, -0.012];
-const CROWN = norm([0.06, 0.9, -0.42]);
 function norm(v: number[]): V3 {
   const l = Math.hypot(...v) || 1;
   return [v[0]! / l, v[1]! / l, v[2]! / l];
@@ -14,16 +13,18 @@ const cross = (a: V3, b: V3): V3 => [
   a[2] * b[0] - a[0] * b[2],
   a[0] * b[1] - a[1] * b[0],
 ];
-const E1 = norm(cross(CROWN, [1, 0, 0]));
-const E2 = cross(CROWN, E1);
-const dirAt = (away: number, around: number): V3 =>
-  norm(
-    CROWN.map(
-      (c, i) =>
-        c * Math.cos(away) +
-        Math.sin(away) * (E1[i]! * Math.cos(around) + E2[i]! * Math.sin(around)),
-    ),
-  );
+/** Directions seen from a crown: how far away from it, and which way around. */
+function around(crown: V3) {
+  const e1 = norm(cross(crown, [1, 0, 0]));
+  const e2 = cross(crown, e1);
+  return (away: number, turn: number): V3 =>
+    norm(
+      crown.map(
+        (c, i) =>
+          c * Math.cos(away) + Math.sin(away) * (e1[i]! * Math.cos(turn) + e2[i]! * Math.sin(turn)),
+      ),
+    );
+}
 
 /** Even spacing along the lock, so that one cut short at the brow still ends in a point. */
 function resample(path: V3[], out: V3[], steps: number) {
@@ -44,31 +45,99 @@ function resample(path: V3[], out: V3[], steps: number) {
   return next;
 }
 
-export type Style = "short" | "long";
-type Lock = { path: V3[]; out: V3[]; width: number; thick: number };
+type Cut = {
+  crown: V3;
+  /** The thin layer under the locks: thickness, nape, and how far back the hairline is. */
+  scalp: [by: number, nape: number, back: number];
+  /** Hangs past the widest part of the head. */
+  hangs: boolean;
+  /** How low it reaches at the back and at the sides. */
+  ends: [back: number, side: number];
+  /** How low it reaches over the brow. */
+  brow: number;
+  /** Falls to both sides of a parting instead of over the brow. */
+  parted?: number;
+  wave?: number;
+  /** Extra height over the brow. */
+  raised?: number;
+  /** Ends cut straight instead of in points. */
+  blunt?: number;
+};
+const CROWN = norm([0.06, 0.9, -0.42]);
+const PARTING = norm([0.03, 0.97, 0.06]);
+export const STYLES = {
+  short: {
+    crown: CROWN,
+    scalp: [0.016, 1.45, 0.05],
+    hangs: false,
+    ends: [1.335, 1.43],
+    brow: 1.52,
+  },
+  long: { crown: CROWN, scalp: [0.016, 1.395, 0.05], hangs: true, ends: [1.0, 1.06], brow: 1.53 },
+  swept: {
+    crown: norm([-0.42, 0.86, 0.12]),
+    scalp: [0.014, 1.42, -0.035],
+    hangs: false,
+    ends: [1.42, 1.5],
+    brow: 1.67,
+    raised: 0.034,
+  },
+  parted: {
+    crown: PARTING,
+    scalp: [0.016, 1.395, 0],
+    hangs: true,
+    ends: [1.0, 1.03],
+    brow: 1.06,
+    parted: 1,
+    blunt: 0.35,
+  },
+  bob: {
+    crown: PARTING,
+    scalp: [0.016, 1.395, 0],
+    hangs: true,
+    ends: [1.3, 1.31],
+    brow: 1.33,
+    parted: 1,
+    blunt: 0.6,
+  },
+  wavy: {
+    crown: PARTING,
+    scalp: [0.018, 1.395, 0],
+    hangs: true,
+    ends: [1.33, 1.37],
+    brow: 1.44,
+    parted: 0.95,
+    wave: 0.016,
+  },
+} satisfies Record<string, Cut>;
+export type Style = keyof typeof STYLES;
+type Lock = { path: V3[]; out: V3[]; width: number; thick: number; blunt: number };
 
 function build(style: Style): Lock[] {
+  const cut: Cut = STYLES[style];
+  const dirAt = around(cut.crown);
   const locks: Lock[] = [];
-  const rows = style === "short" ? [0.06, 0.42, 0.78, 1.12, 1.42] : [0.06, 0.45, 0.85, 1.2];
+  const rows = !cut.hangs ? [0.06, 0.42, 0.78, 1.12, 1.42] : [0.06, 0.45, 0.85, 1.2];
   let seed = 0;
   rows.forEach((start, row) => {
     const count = [7, 13, 18, 22, 22][row]!;
     for (let i = 0; i < count; i++) {
       seed++;
       const rnd = (k: number) => noise(seed * 7.31 + k * 3.7, k * 11.1, 4.2);
-      const around = ((i + (row % 2) * 0.5 + (rnd(1) - 0.5) * 0.45) / count) * Math.PI * 2;
-      const root = dirAt(start, around);
-      const probe = dirAt(1.45, around);
+      const turn = ((i + (row % 2) * 0.5 + (rnd(1) - 0.5) * 0.45) / count) * Math.PI * 2;
+      const root = dirAt(start, turn);
+      const probe = dirAt(1.45, turn);
       const front = step(0.25, 0.8, probe[2]);
       const side = Math.abs(probe[0]);
-      const sweep = (rnd(2) - 0.5) * 0.35 + (front ? 0.22 : 0);
+      const sweep = (rnd(2) - 0.5) * 0.35 + (front && !cut.parted ? 0.22 : 0);
       // How low this lock may reach: brow, ear or nape.
-      const shortEnd = mix(mix(1.335, 1.43, step(0.5, 0.95, side)), 1.52, front);
-      const longEnd = mix(mix(1.0, 1.06, side), 1.53, step(0.45, 0.85, probe[2]));
+      const sides = cut.hangs ? side : step(0.5, 0.95, side);
+      const brow = cut.hangs && !cut.parted ? step(0.45, 0.85, probe[2]) : front;
       const floor =
-        (style === "short" ? shortEnd : longEnd) + (rnd(3) - 0.5) * (front > 0.5 ? 0.13 : 0.09);
-      if (root[1] * 0.25 + CENTER[1] < floor + 0.05 && style === "short") continue;
-      const long = style === "long" && front < 0.6 && row > 0;
+        mix(mix(...cut.ends, sides), cut.brow, brow) +
+        (rnd(3) - 0.5) * (cut.blunt ? 0.03 : front > 0.5 && !cut.raised ? 0.13 : 0.09);
+      if (root[1] * 0.25 + CENTER[1] < floor + 0.05 && !cut.hangs) continue;
+      const long = cut.hangs && (front < 0.6 || !!cut.parted) && row > 0;
       const reach = long
         ? 1.9
         : 0.62 +
@@ -76,9 +145,14 @@ function build(style: Style): Lock[] {
           (1 - front) * 0.12 +
           front * Math.max(0, 1.3 - start) +
           (row === 0 ? 0.1 : 0);
-      if (front > 0.4 && row > 2) continue; // The fringe falls from higher up.
-      const lift = 0.018 + (4 - row) * 0.006 + rnd(5) * 0.012;
-      const flick = style === "short" ? (0.016 + rnd(6) * 0.036) * (row < 2 ? 1.5 : 1) : 0.01;
+      if (front > 0.4 && row > 2 && !cut.raised) continue; // The fringe falls from higher up.
+      const lift =
+        0.018 + (4 - row) * 0.006 + rnd(5) * 0.012 + (cut.raised ?? 0) * step(-0.2, 0.6, probe[2]);
+      const flick = cut.raised
+        ? -0.012 * (1 - front) // The sides lie close to the head.
+        : !cut.hangs
+          ? (0.016 + rnd(6) * 0.036) * (row < 2 ? 1.5 : 1)
+          : 0.01;
       const path: V3[] = [];
       const out: V3[] = [];
       const steps = long ? 12 : 8;
@@ -86,15 +160,27 @@ function build(style: Style): Lock[] {
       for (let s = 0; s <= steps; s++) {
         const t = s / steps;
         const away = start + reach * t;
-        const d = dirAt(Math.min(away, 2.1), around + sweep * t);
-        const r = 0.226 + lift * Math.sin(Math.min(1, t * 1.6 + 0.25) * 1.57) + flick * t ** 3;
+        let d = dirAt(Math.min(away, 2.1), turn + sweep * t);
+        if (cut.parted && d[2] > -0.1) {
+          // Drawn aside, off the face.
+          const push = cut.parted * 1.5 * step(-0.1, 0.5, d[2]) * step(0.02, 0.6, t);
+          d = norm([d[0] + (root[0] < 0.01 ? -1 : 1) * push, d[1], d[2] * (1 - 0.3 * push)]);
+        }
+        // Short at the sides, full on top
+        const full = cut.raised ? mix(0.3, 1, step(0.15, 0.65, d[1])) : 1;
+        const r =
+          0.226 + full * lift * Math.sin(Math.min(1, t * 1.6 + 0.25) * 1.57) + flick * t ** 3;
         let p: V3 = [CENTER[0] + d[0] * r, CENTER[1] + d[1] * r * 0.99, CENTER[2] + d[2] * r];
+        if (cut.wave) {
+          const w = Math.sin(t * 15 + rnd(9) * 6) * cut.wave * step(0.15, 0.5, t);
+          p = [p[0] + d[0] * w, p[1], p[2] + d[2] * w];
+        }
         if (long && last && p[1] < 1.56) {
           // Past the widest part of the head, hair hangs and rests on the shoulders.
           const drop = (1.56 - floor) / (steps * 0.55);
           const y = last[1] - drop;
           const spread = 1 + step(1.35, 1.1, y) * 0.1;
-          const back = Math.min(last[2], 0.035);
+          const back = Math.min(last[2], cut.parted ? 0.09 : 0.035);
           p = [last[0] * mix(1, spread, 0.3), y, mix(last[2], back - 0.004, 0.5)];
         }
         if (p[1] < floor) {
@@ -116,7 +202,7 @@ function build(style: Style): Lock[] {
       if (length < 0.12) continue; // A stub would look like a chopped end.
       const even = resample(path, out, long ? 10 : 8);
       const width = 0.052 * mix(1, 1.1, front) * (0.85 + rnd(7) * 0.4) * (row === 0 ? 0.85 : 1);
-      locks.push({ ...even, width, thick: 0.017 + rnd(8) * 0.006 });
+      locks.push({ ...even, width, thick: 0.017 + rnd(8) * 0.006, blunt: cut.blunt ?? 0 });
     }
   });
   return locks;
@@ -126,7 +212,7 @@ export function lockMesh(style: Style): Mesh {
   const position: number[] = [];
   const normal: number[] = [];
   const index: number[] = [];
-  for (const { path, out, width, thick } of build(style)) {
+  for (const { path, out, width, thick, blunt } of build(style)) {
     const rings: V3[][] = [];
     // Resample so that short and long locks taper the same way.
     path.forEach((p, i) => {
@@ -138,7 +224,9 @@ export function lockMesh(style: Style): Mesh {
       const up = norm(cross(flat, along));
       const w =
         width *
-        (t < 0.35 ? mix(0.55, 1, t / 0.35) : Math.max(0.02, 1 - ((t - 0.35) / 0.65) ** 1.12));
+        (t < 0.35
+          ? mix(0.55, 1, t / 0.35)
+          : Math.max(0.02, 1 - ((t - 0.35) / 0.65) ** (1.12 + blunt * 6)));
       const h = thick * (w / width);
       // A ridge along the top, flat underneath.
       const ring = [

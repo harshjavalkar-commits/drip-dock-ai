@@ -73,7 +73,10 @@ export default defineConfig({
     alias: [
       // The clothes finder needs downloads that the demo page can't make. One piece at a time does not.
       ...(demo
-        ? [{ find: /^@\/lib\/garment-finder$/, replacement: at("./phone/demo/no-finder.ts") }]
+        ? [
+            { find: /^@\/lib\/garment-finder$/, replacement: at("./phone/demo/no-finder.ts") },
+            { find: /^@\/lib\/face-reader$/, replacement: at("./phone/demo/no-finder.ts") },
+          ]
         : []),
       { find: /^@tanstack\/react-start(\/server)?$/, replacement: server },
       { find: /^@\//, replacement: `${at("./src")}/` },
